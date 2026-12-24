@@ -67,5 +67,5 @@ SharpExcel\Exception: Index out of range: -1
 SharpExcel\Exception: Sheet title must be 1-31 characters: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
 SharpExcel\Exception: Sheet title already in use: 'sheet1'
 SharpExcel\Exception: Invalid defined name: 'A1'
-SharpExcel\CalculationException: Formula error: nested too deeply in '=((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('
+SharpExcel\CalculationException: Formula Error: nested too deeply in '=((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('
 no error

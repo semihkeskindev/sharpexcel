@@ -44,10 +44,10 @@ echo show(SharpExcel\Workbook::getFunctionArguments('vlookup')), ' ', show(Sharp
 310
 string(7) "#DIV/0!"
 bool(true)
-=1+ => Formula error: unexpected end in '=1+'
+=1+ => Formula Error: unexpected end in '=1+'
 string(6) "#NAME?"
 =SUM() => Wrong number of arguments for SUM(): 0 given, 1 or more expected
-=A1: => Formula error: unexpected end in '=A1:'
+=A1: => Formula Error: unexpected end in '=A1:'
 Circular reference at Sheet1!F2
 =WENN(A1>0;SUMME(B1:B5);0,5) =IF(A1>0,SUM(B1:B5),0.5)
 en en-gb bg cs da de es fi fr hu it nb nl pl pt pt-br ru sv tr

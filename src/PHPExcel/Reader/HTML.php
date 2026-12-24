@@ -14,6 +14,12 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
     private const MAX_ROWS = 1048576;
     private const MAX_COLUMNS = 16384;
 
+    /** Font sizes of the headings outside the tables, as in PHPExcel */
+    private const HEADINGS = ['h1' => 24, 'h2' => 18, 'h3' => 13.5, 'h4' => 12, 'h5' => 10, 'h6' => 7.5];
+
+    /** Other elements whose text stands on lines of its own */
+    private const BLOCKS = ['address', 'article', 'aside', 'blockquote', 'center', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'header', 'legend', 'main', 'nav', 'pre', 'section'];
+
     /** @var string|null */
     private $inputEncoding;
 
@@ -51,7 +57,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
 
     public function listWorksheetNames($pFilename)
     {
-        return ['Worksheet'];
+        return $this->load($pFilename)->getSheetNames();
     }
 
     /**
@@ -95,21 +101,126 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
 
         $book = Book::create();
         $sheet = $book->native->getSheet(0);
-        $sheet->setTitle('Worksheet');
-        $row = 1;
         $xpath = new DOMXPath($document);
-        // Nested tables are read as the text of the cell they are in.
-        $tables = $xpath->query('//table[not(ancestor::table)]');
-        foreach ($tables as $table) {
-            $row = $this->readTable($sheet, $xpath, $table, $row) + 1;
-        }
-        if ($tables->length === 0) {
-            foreach (preg_split('/\n+/', $this->textOf($document->documentElement), -1, PREG_SPLIT_NO_EMPTY) as $line) {
-                $sheet->setValue('A' . $row++, $line, 'data');
-            }
-        }
+        $title = $xpath->query('//title')->item(0);
+        $sheet->setTitle($title ? self::sheetTitle($title->textContent) : 'Worksheet');
+        $this->readDocument($sheet, $xpath, $document->documentElement);
 
         return PHPExcel::wrap($book);
+    }
+
+    /** The title of the page as far as it may be the name of a sheet: 31 UTF-16 units without * : / \ ? [ ]. */
+    private static function sheetTitle(string $title): string
+    {
+        $title = trim((string) preg_replace('~[\s*:/\\\\?\[\]\x00-\x1F]+~u', ' ', $title), " '");
+        while (strlen(PHPExcel_Shared_String::ConvertEncoding($title, 'UTF-16LE', 'UTF-8')) > 62) {
+            $title = (string) preg_replace('/.$/su', '', PHPExcel_Shared_String::Substring($title, 0, 32));
+        }
+        $title = rtrim($title, " '");
+
+        return $title === '' ? 'Worksheet' : $title;
+    }
+
+    /**
+     * Reads the document from top to bottom: the tables cell by cell, and the text outside them into column A, one line
+     * per row. Rows are counted as in PHPExcel: a paragraph or heading takes up a row even if it is empty, there is an
+     * empty row before a list and after a table.
+     */
+    private function readDocument(SharpExcel\Worksheet $sheet, DOMXPath $xpath, DOMElement $root): void
+    {
+        $row = 1;
+        $last = 0;  // the last row with text
+        $text = '';
+        $link = '';
+        $write = function (array $font = []) use ($sheet, &$row, &$last, &$text, &$link): void {
+            $line = trim((string) preg_replace('/[\s\x{A0}]+/u', ' ', $text));
+            $url = $link;
+            $text = $link = '';
+            if ($line === '') {
+                return;
+            }
+            $row = max($row, $last + 1);
+            if ($row > self::MAX_ROWS) {
+                throw new PHPExcel_Reader_Exception('The HTML document has too many rows.');
+            }
+            if ($this->readFilter->readCell('A', $row, $sheet->getTitle())) {
+                $sheet->setValue("A$row", $line, 'data');
+                $this->format($sheet, "A$row", $font ? ['font' => $font] : [], $url);
+            }
+            $last = $row;
+        };
+
+        $stack = [$root];
+        while ($stack) {
+            $node = array_pop($stack);
+            if (is_string($node)) {  // the end of the element with this name
+                $write(isset(self::HEADINGS[$node]) ? ['bold' => true, 'size' => self::HEADINGS[$node]] : []);
+                if ($node !== 'li' && !in_array($node, self::BLOCKS, true)) {
+                    ++$row;
+                }
+                continue;
+            }
+            if ($node instanceof DOMText) {
+                $text .= $node->data;
+                continue;
+            }
+            $name = $node->nodeName;
+            if (!$node instanceof DOMElement || in_array($name, ['script', 'style', 'head', 'title'], true)) {
+                continue;
+            }
+            if ($name === 'table') {
+                $write();
+                $row = $this->readTable($sheet, $xpath, $node, max($row, $last + 1)) + 1;
+                continue;
+            }
+            if ($name === 'br') {
+                $write();
+                ++$row;
+                continue;
+            }
+            if ($name === 'hr') {
+                $write();
+                if (!$this->readDataOnly && $row < self::MAX_ROWS) {
+                    $sheet->applyStyle('A' . ($row + 1), ['borders' => ['bottom' => ['style' => 'thin', 'color' => ['argb' => 'FF000000']]]]);
+                }
+                $row += 3;
+                continue;
+            }
+            if ($name === 'li' || $name === 'p' || $name === 'ul' || $name === 'ol' || isset(self::HEADINGS[$name]) || in_array($name, self::BLOCKS, true)) {
+                $write();
+                $row = $name === 'li' ? $row + 1 : max($row, $last + 1);
+                $stack[] = $name;
+            }
+            if ($name === 'a' && $link === '') {
+                $link = self::linkOf($node);
+            }
+            for ($child = $node->lastChild; $child; $child = $child->previousSibling) {
+                $stack[] = $child;
+            }
+        }
+        $write();
+    }
+
+    /** The address of a link that may be opened from a spreadsheet: web pages and e-mail, no javascript: or file:. */
+    private static function linkOf(DOMElement $element): string
+    {
+        $url = trim($element->getAttribute('href'));
+
+        return preg_match('~^(?:https?://|mailto:)~i', $url) ? $url : '';
+    }
+
+    private function format(SharpExcel\Worksheet $sheet, string $coordinate, array $style, string $link): void
+    {
+        if ($this->readDataOnly) {
+            return;
+        }
+        if ($link !== '') {
+            $sheet->setHyperlink($coordinate, $link);
+            $style['font'] = ($style['font'] ?? []) + ['underline' => 'single', 'color' => ['argb' => 'FF0000FF']];
+        }
+        if ($style) {
+            $sheet->applyStyle($coordinate, $style);
+        }
     }
 
     /** @return int the first row after the table */
@@ -131,7 +242,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
                     throw new PHPExcel_Reader_Exception('The HTML table has too many columns.');
                 }
                 $coordinate = PHPExcel_Cell::stringFromColumnIndex($column - 1) . $row;
-                if ($this->readFilter->readCell(PHPExcel_Cell::stringFromColumnIndex($column - 1), $row, 'Worksheet')) {
+                if ($this->readFilter->readCell(PHPExcel_Cell::stringFromColumnIndex($column - 1), $row, $sheet->getTitle())) {
                     $this->readCell($sheet, $xpath, $cell, $coordinate);
                 }
                 if ($width > 1 || $height > 1) {
@@ -158,9 +269,6 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         if ($text !== '') {
             $sheet->setValue($coordinate, $text, 'data');
         }
-        if ($this->readDataOnly) {
-            return;
-        }
         $style = [];
         if ($cell->nodeName === 'th' || $xpath->query('./b | ./strong', $cell)->length > 0) {
             $style['font']['bold'] = true;
@@ -172,13 +280,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
             $style['alignment']['wrap'] = true;
         }
         $link = $xpath->query('.//a[@href]', $cell)->item(0);
-        if ($link && preg_match('~^(?:https?://|mailto:)~i', trim($link->getAttribute('href')))) {
-            $sheet->setHyperlink($coordinate, trim($link->getAttribute('href')));
-            $style['font'] = ($style['font'] ?? []) + ['underline' => 'single', 'color' => ['argb' => 'FF0000FF']];
-        }
-        if ($style) {
-            $sheet->applyStyle($coordinate, $style);
-        }
+        $this->format($sheet, $coordinate, $style, $link instanceof DOMElement ? self::linkOf($link) : '');
     }
 
     /** Collapses white space the way browsers do; <br> and block elements become line breaks. */

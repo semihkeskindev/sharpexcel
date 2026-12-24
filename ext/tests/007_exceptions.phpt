@@ -34,6 +34,6 @@ SharpExcel\Exception: Invalid cell coordinate: 'A1048577'
 SharpExcel\Exception: Sheet index out of range: 5 (workbook has 1 sheets)
 SharpExcel\WriterException: Unknown file format: 'Pdf'
 General: Sheet title contains an invalid character (\ / ? * : [ ]): 'a/b'
-Calculation: Formula error: unexpected end in '=1+'
+Calculation: Formula Error: unexpected end in '=1+'
 SharpExcel\Exception: Exception classes must be concrete subclasses of SharpExcel\Exception
 SharpExcel\Exception: Exception classes must be concrete subclasses of SharpExcel\Exception

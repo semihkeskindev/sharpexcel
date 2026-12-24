@@ -160,7 +160,10 @@ class PHPExcel_Cell
         try {
             $value = $this->worksheet->native()->getCalculatedValue($this->coordinate);
         } catch (PHPExcel_Calculation_Exception $e) {
-            throw new PHPExcel_Calculation_Exception($this->worksheet->getTitle() . '!' . $this->coordinate . ' -> ' . $e->getMessage(), 0, $e);
+            $title = $this->worksheet->getTitle();
+            $sheet = '(?:' . preg_quote($title, '/') . '|' . preg_quote("'" . str_replace("'", "''", $title) . "'", '/') . ')';
+            $message = preg_replace("/^$sheet!$this->coordinate: /", '', $e->getMessage());
+            throw new PHPExcel_Calculation_Exception("$title!$this->coordinate -> $message", 0, $e);
         }
 
         return is_array($value) ? implode('', array_column($value, 'text')) : $value;
