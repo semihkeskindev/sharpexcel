@@ -469,6 +469,8 @@ bool readChart(std::string_view xml, Chart& chart) {
         } else if (name == "catAx" || name == "valAx" || name == "dateAx") {
             inAxis = true;
             ++axisIndex;
+        } else if (inAxis && axisIndex == 2 && name == "numFmt" && !r.boolAttr("sourceLinked", false)) {
+            chart.yAxisFormat = r.attr("formatCode", "");
         } else if (name == "legend") {
             chart.legend = LegendPosition::Right;
         } else if (name == "legendPos") {

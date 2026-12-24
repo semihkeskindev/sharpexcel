@@ -949,7 +949,7 @@ void setBookSettings(Workbook& book, std::string_view group, const zval* values)
         if (const zval* v = in.find("created"); v && Z_TYPE_P(v) != IS_NULL) p.created = timeOf(v);
         if (const zval* v = in.find("modified"); v && Z_TYPE_P(v) != IS_NULL) p.modified = timeOf(v);
         if (const zval* custom = subarray(in, "custom")) {
-            std::map<std::string, DocumentProperties::CustomValue> list;
+            CustomProperties list;
             each(Z_ARRVAL_P(custom), [&](const zval* item) {
                 const ArrayIn entry(item, "custom property");
                 std::string name, type = "s";

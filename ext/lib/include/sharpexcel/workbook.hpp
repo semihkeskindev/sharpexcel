@@ -26,9 +26,32 @@ struct DateProperty {
     std::time_t timestamp = 0;
 };
 
+/// Custom document properties in the order in which they were added.
+class CustomProperties {
+public:
+    using Value = std::variant<std::string, double, bool, DateProperty>;
+
+    /// The property with this name; it is added if it does not exist yet.
+    Value& operator[](const std::string& name) {
+        const auto [position, added] = positions_.try_emplace(name, items_.size());
+        if (added) items_.emplace_back(name, Value());
+        return items_[position->second].second;
+    }
+    /// Throws std::out_of_range if there is no such property.
+    const Value& at(const std::string& name) const { return items_[positions_.at(name)].second; }
+    std::size_t size() const noexcept { return items_.size(); }
+    bool empty() const noexcept { return items_.empty(); }
+    auto begin() const noexcept { return items_.begin(); }
+    auto end() const noexcept { return items_.end(); }
+
+private:
+    std::vector<std::pair<std::string, Value>> items_;
+    std::unordered_map<std::string, std::size_t> positions_;
+};
+
 class DocumentProperties {
 public:
-    using CustomValue = std::variant<std::string, double, bool, DateProperty>;
+    using CustomValue = CustomProperties::Value;
 
     DocumentProperties& setCreator(std::string v) {
         creator = std::move(v);
@@ -74,7 +97,7 @@ public:
     std::string creator, lastModifiedBy, title, subject, description, keywords, category, company, manager;
     std::time_t created = std::time(nullptr);
     std::time_t modified = std::time(nullptr);
-    std::map<std::string, CustomValue> custom;
+    CustomProperties custom;
 };
 
 /// Defined name: can be a single cell, a range, a constant or a formula.
