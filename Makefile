@@ -55,7 +55,8 @@ test-lib: lib
 	cd build/lib && ctest --output-on-failure
 
 test-ext: ext
-	cd $(EXT_BUILD) && NO_INTERACTION=1 REPORT_EXIT_STATUS=1 $(MAKE) test
+	cd $(EXT_BUILD) && rm -f tests/*.diff && NO_INTERACTION=1 REPORT_EXIT_STATUS=1 $(MAKE) test || \
+		{ for file in tests/*.diff; do echo "--- $$file"; cat "$$file"; done; false; }
 
 test-package: ext vendor/autoload.php
 	SHARPEXCEL_SO=$(EXTENSION) $(PHP) -d extension=$(EXTENSION) vendor/bin/phpunit
