@@ -59,6 +59,27 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /**
+     * The same value, whatever the type of a number is: PHPExcel returns 6, 6.0 or "6" depending on where the number
+     * comes from. Text such as "007" and booleans still have to be exactly the same.
+     */
+    protected static function assertLike($expected, $actual, string $message = ''): void
+    {
+        self::assertSame(self::plainNumbers($expected), self::plainNumbers($actual), $message);
+    }
+
+    private static function plainNumbers($value)
+    {
+        if (is_array($value)) {
+            return array_map([self::class, 'plainNumbers'], $value);
+        }
+        if (is_int($value) || is_float($value) || (is_string($value) && preg_match('/^-?(0|[1-9]\d*)(\.\d+)?$/D', $value))) {
+            return sprintf('%.12G', $value);
+        }
+
+        return $value;
+    }
+
     /** The call throws an exception of the given class whose message contains $part. */
     protected static function assertThrows(string $class, callable $call, string $part = ''): void
     {

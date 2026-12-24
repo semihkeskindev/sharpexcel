@@ -51,7 +51,12 @@ class PHPExcel_Style_Alignment extends PHPExcel_Style_Supervisor implements PHPE
     /** From -90 to 90 degrees; 255 or -165 stacks the letters vertically. */
     public function setTextRotation($pValue = 0)
     {
-        return $this->set('rotation', $pValue == 255 ? -165 : (int) $pValue);
+        $rotation = $pValue == 255 ? -165 : (int) $pValue;
+        if (abs($rotation) > 90 && $rotation !== -165) {
+            throw new PHPExcel_Exception('Text rotation should be a value between -90 and 90.');
+        }
+
+        return $this->set('rotation', $rotation);
     }
 
     public function getWrapText()

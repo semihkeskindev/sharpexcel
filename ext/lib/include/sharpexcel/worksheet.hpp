@@ -432,7 +432,8 @@ public:
     Workbook& getWorkbook() const noexcept { return *workbook_; }
     const std::string& getTitle() const noexcept { return title_; }
     /// At most 31 characters; must not contain \ / ? * : [ ]. References in formulas are updated too.
-    Worksheet& setTitle(const std::string& title);
+    /// Formulas that refer to the sheet follow it, unless updateReferences is false.
+    Worksheet& setTitle(const std::string& title, bool updateReferences = true);
 
     // Cells. getCell creates the cell if it does not exist, findCell does not.
     Cell& getCell(std::string_view coordinate) { return getCell(CellAddress::parse(coordinate)); }

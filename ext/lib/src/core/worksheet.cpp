@@ -181,7 +181,7 @@ Worksheet::Worksheet(Workbook& workbook, std::string title) : workbook_(&workboo
 
 void Worksheet::touch() noexcept { workbook_->touch(); }
 
-Worksheet& Worksheet::setTitle(const std::string& title) {
+Worksheet& Worksheet::setTitle(const std::string& title, bool updateReferences) {
     if (title == title_) return *this;
     if (title.empty() || text::toUtf16(title).size() > 31)
         throw Exception("Sheet title must be 1-31 characters: '" + title + "'");
@@ -199,8 +199,9 @@ Worksheet& Worksheet::setTitle(const std::string& title) {
     if (!other) workbook_->titles_.emplace(Workbook::titleKey(title), this);
     title_ = title;
     if (Workbook::titleKey(old) != Workbook::titleKey(title)) workbook_->titles_.erase(Workbook::titleKey(old));
-    workbook_->rewriteFormulas(
-        [&](const std::string& formula, const Worksheet*) { return formula::renameSheet(formula, old, title); });
+    if (updateReferences)
+        workbook_->rewriteFormulas(
+            [&](const std::string& formula, const Worksheet*) { return formula::renameSheet(formula, old, title); });
     touch();
     return *this;
 }

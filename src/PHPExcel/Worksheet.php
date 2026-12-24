@@ -366,7 +366,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             $suffix = ' ' . $i;
             $candidate = PHPExcel_Shared_String::Substring($title, 0, 31 - strlen($suffix)) . $suffix;
         }
-        $this->sheet->setTitle($candidate);
+        $this->sheet->setTitle($candidate, (bool) $updateFormulaCellReferences);
 
         return $this;
     }
@@ -487,9 +487,6 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             return $createIfNotExists || $this->sheet->hasCell($pCoordinate) ? PHPExcel_Cell::at($this, $pCoordinate) : null;
         }
         [$sheet, $address] = $this->locate($pCoordinate);
-        if (strpos($address, '$') !== false) {
-            throw new PHPExcel_Exception('Cell coordinate must not be absolute.');
-        }
 
         return $sheet->getCell($address, $createIfNotExists);
     }
@@ -538,11 +535,14 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             }
         }
         $address = strtoupper($coordinate);
-        if (preg_match('/^\$?[A-Z]{1,3}\$?[0-9]+$/D', $address)) {
+        if (preg_match('/^[A-Z]{1,3}[0-9]+$/D', $address)) {
             return [$sheet, $address];
         }
         if (strpbrk($address, ':,') !== false) {
             throw new PHPExcel_Exception('Cell coordinate can not be a range of cells.');
+        }
+        if (strpos($address, '$') !== false) {
+            throw new PHPExcel_Exception('Cell coordinate must not be absolute.');
         }
         $name = $this->parent ? $this->parent->getNamedRange($coordinate, $this) : null;
         if (!$name) {
@@ -1468,7 +1468,16 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
 
     public function getComment($pCellCoordinate = 'A1')
     {
-        $coordinate = Coordinates::cell((string) $pCellCoordinate);
+        $coordinate = strtoupper((string) $pCellCoordinate);
+        if (strpbrk($coordinate, ':,') !== false) {
+            throw new PHPExcel_Exception('Cell coordinate string can not be a range of cells.');
+        }
+        if (strpos($coordinate, '$') !== false) {
+            throw new PHPExcel_Exception('Cell coordinate string must not be absolute.');
+        }
+        if ($coordinate === '') {
+            throw new PHPExcel_Exception('Cell coordinate can not be zero-length string.');
+        }
         $this->getComments();
 
         return $this->comments[$coordinate] ?? $this->comments[$coordinate] = new PHPExcel_Comment();

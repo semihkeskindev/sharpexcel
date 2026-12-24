@@ -57,6 +57,10 @@ class PHPExcel_Worksheet_SheetView
 
     public function setView($pValue = null)
     {
+        if ($pValue !== null && !in_array($pValue, [self::SHEETVIEW_NORMAL, self::SHEETVIEW_PAGE_LAYOUT, self::SHEETVIEW_PAGE_BREAK_PREVIEW], true)) {
+            throw new PHPExcel_Exception('Invalid sheetview layout type.');
+        }
+
         return $this->set('viewMode', $pValue ?? self::SHEETVIEW_NORMAL);
     }
 }

@@ -289,8 +289,8 @@ class PHPExcel_Worksheet_PageSetup
             }
             array_splice($areas, $position, 1, $new);
         } elseif ($method === self::SETPRINTRANGE_INSERT) {
-            $position = $index < 0 ? $count + $index + 1 : $index;
-            if ($position < 0 || $position > $count) {
+            $position = $index < 0 ? -$index - 1 : ($index == 0 ? $count : $index);  // -1 is the first place
+            if ($position > $count) {
                 throw new PHPExcel_Exception('Invalid index for setting print range.');
             }
             array_splice($areas, $position, 0, $new);

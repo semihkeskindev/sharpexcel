@@ -49,7 +49,24 @@ final class ArrayStyle extends StyleStore
         if (isset($changes['borders'])) {
             $changes['borders'] = self::expandBorders($changes['borders']);
         }
-        $this->values = array_replace_recursive($this->values, $changes);
+        if (isset($changes['fill']['color'])) {
+            $changes['fill']['startcolor'] = $changes['fill']['color'];
+            unset($changes['fill']['color']);
+        }
+        $this->values = array_replace_recursive($this->values, self::expandColors($changes));
+    }
+
+    /** ['rgb' => 'FF0000'] → ['argb' => 'FFFF0000'] at any depth */
+    private static function expandColors(array $values): array
+    {
+        if (isset($values['rgb'])) {
+            $values['argb'] = 'FF' . $values['rgb'];
+            unset($values['rgb']);
+        }
+
+        return array_map(static function ($value) {
+            return is_array($value) ? self::expandColors($value) : $value;
+        }, $values);
     }
 
     /** Spreads collective borders such as "allborders" and "outline" over the edges of a single cell. */

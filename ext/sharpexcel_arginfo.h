@@ -1,5 +1,5 @@
 /* This is a generated file, edit sharpexcel.stub.php instead.
- * Stub hash: fd717eea4ffb941b773e7f0d273cc2076c789224 */
+ * Stub hash: a8bf483bc38163b6537aa49d735b88df3ab4a68d */
 
 #include "zend_constants.h"
 
@@ -164,6 +164,7 @@ ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_setTitle, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, title, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, updateReferences, _IS_BOOL, 0, "true")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_setValue, 0, 2, IS_VOID, 0)

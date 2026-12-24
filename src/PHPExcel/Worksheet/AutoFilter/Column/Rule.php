@@ -84,6 +84,9 @@ class PHPExcel_Worksheet_AutoFilter_Column_Rule
         self::AUTOFILTER_COLUMN_RULE_TOPTEN_BY_VALUE, self::AUTOFILTER_COLUMN_RULE_TOPTEN_PERCENT,
     ];
 
+    private const GROUPINGS = '/^(year|month|day|hour|minute|second|top|bottom|M([1-9]|1[0-2])|Q[1-4]|yesterday|today|tomorrow|yearToDate'
+        . '|(this|last|next)(Year|Quarter|Month|Week)|(above|below)Average)$/D';
+
     /** @var PHPExcel_Worksheet_AutoFilter_Column|null */
     private $parent;
 
@@ -165,6 +168,9 @@ class PHPExcel_Worksheet_AutoFilter_Column_Rule
 
     public function setGrouping($pGrouping = null)
     {
+        if ($pGrouping !== null && !preg_match(self::GROUPINGS, (string) $pGrouping)) {
+            throw new PHPExcel_Exception('Invalid rule type for column AutoFilter Rule.');
+        }
         $this->grouping = $pGrouping;
 
         return $this;

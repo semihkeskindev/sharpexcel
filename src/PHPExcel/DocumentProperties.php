@@ -13,7 +13,8 @@ class PHPExcel_DocumentProperties
     /** Type names used in files (docProps/custom.xml) */
     private const TYPES = [
         'i1' => 'i', 'i2' => 'i', 'i4' => 'i', 'i8' => 'i', 'int' => 'i', 'ui1' => 'i', 'ui2' => 'i', 'ui4' => 'i', 'ui8' => 'i', 'uint' => 'i',
-        'r4' => 'f', 'r8' => 'f', 'decimal' => 'f', 'lpstr' => 's', 'lpwstr' => 's', 'bstr' => 's', 'date' => 'd', 'filetime' => 'd', 'bool' => 'b',
+        'r4' => 'f', 'r8' => 'f', 'decimal' => 'f', 'empty' => 's', 'null' => 's', 'lpstr' => 's', 'lpwstr' => 's',
+        'bstr' => 's', 'date' => 'd', 'filetime' => 'd', 'bool' => 'b',
     ];
 
     /** @var array */
@@ -223,7 +224,7 @@ class PHPExcel_DocumentProperties
     {
         switch (self::convertPropertyType($propertyType)) {
             case self::PROPERTY_TYPE_INTEGER:
-                return (int) $propertyValue;
+                return $propertyType[0] === 'u' ? abs((int) $propertyValue) : (int) $propertyValue;
             case self::PROPERTY_TYPE_FLOAT:
                 return (float) $propertyValue;
             case self::PROPERTY_TYPE_DATE:

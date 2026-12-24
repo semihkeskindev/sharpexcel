@@ -186,7 +186,7 @@ CellValue valueOf(const zval* value, std::string_view type) {
         return formula.empty() ? CellValue() : CellValue(Formula(formula));
     }
     if (type == "e") return parseErrorText(textOf(value)).value_or(ErrorCode::Null);
-    throw Exception("Invalid data type: '" + std::string(type) + "'");
+    throw Exception("Invalid datatype: " + std::string(type));
 }
 
 // --- Arrays -----------------------------------------------------------------------------------------------

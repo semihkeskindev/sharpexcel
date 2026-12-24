@@ -149,6 +149,7 @@ class PHPExcel_Worksheet_AutoFilter
             $pColumn = new PHPExcel_Worksheet_AutoFilter_Column($letter, $this);
         }
         $this->columns[strtoupper($letter)] = $pColumn;
+        ksort($this->columns);
 
         return $this;
     }
@@ -170,6 +171,7 @@ class PHPExcel_Worksheet_AutoFilter
             $column->setColumnIndex($to);
             $column->setParent($this);
             $this->columns[$to] = $column;
+            ksort($this->columns);
         }
 
         return $this;

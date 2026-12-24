@@ -331,6 +331,9 @@ class PHPExcel
     /** Lets go of the sheets; gives memory back immediately if the workbook is not going to be used again. */
     public function disconnectWorksheets()
     {
+        foreach ($this->worksheets as $worksheet) {
+            $worksheet->disconnectCells();
+        }
         $this->worksheets = [];
         $this->calculation = null;
         $this->book = Book::create();

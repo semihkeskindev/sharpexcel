@@ -147,8 +147,10 @@ ZEND_METHOD(SharpExcel_Worksheet, getTitle) {
 ZEND_METHOD(SharpExcel_Worksheet, setTitle) {
     SHARPEXCEL_SHEET;
     zend_string* title;
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &title) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).setTitle(std::string(viewOf(title))); });
+    sharpexcel_bool updateReferences = true;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|b", &title, &updateReferences) == FAILURE) return;
+    run(return_value, owner, Use::Change,
+        [&] { resolve(object).setTitle(std::string(viewOf(title)), updateReferences); });
 }
 
 // --- Cells -----------------------------------------------------------------------------------------

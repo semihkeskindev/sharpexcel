@@ -1,5 +1,5 @@
 /* This is a generated file, edit sharpexcel.stub.php instead.
- * Stub hash: fd717eea4ffb941b773e7f0d273cc2076c789224 */
+ * Stub hash: a8bf483bc38163b6537aa49d735b88df3ab4a68d */
 
 #include "zend_constants.h"
 
@@ -152,7 +152,10 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_SharpExcel_Worksheet_getTitle arginfo_SharpExcel_memory_usage
 
-#define arginfo_class_SharpExcel_Worksheet_setTitle arginfo_class_SharpExcel_Workbook_findSheet
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Worksheet_setTitle, 0, 0, 1)
+	ZEND_ARG_INFO(0, title)
+	ZEND_ARG_INFO(0, updateReferences)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Worksheet_setValue, 0, 0, 2)
 	ZEND_ARG_INFO(0, cell)

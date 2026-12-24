@@ -130,7 +130,7 @@ namespace SharpExcel {
         public function isAttached(): bool {}
         public function getIndex(): int {}
         public function getTitle(): string {}
-        public function setTitle(string $title): void {}
+        public function setTitle(string $title, bool $updateReferences = true): void {}
 
         // Cells. Types: "s" text, "n" number, "b" boolean, "f" formula, "e" error, "null", "inlineStr" rich
         // text.
