@@ -6,7 +6,7 @@ Please do not publish the details in an issue. Open an issue that only asks for 
 
 ## What was tested
 
-This document describes what was tested, what was found and what is left to your application. The tests were done during development; the package has not been audited independently.
+This document describes what was tested, what was found and what is left to your application. The tests were done during development on Linux; the package has not been audited independently.
 
 The assumption is that Excel files, cell text, formulas and file paths may come from an attacker. Your own PHP code, and the functions you pass to `registerFunction()`, are trusted.
 
@@ -36,21 +36,21 @@ Unless stated otherwise, the tests ran on builds with sanitizers that detect mem
 - **Running out of memory:** 159 different memory limits in the extension, and every single allocation in the library made to fail in turn; each time there was an error that could be caught, and nothing leaked.
 - **PHP-FPM:** 450 mixed requests to a single worker (fatal errors, timeouts, `exit`, damaged files); the worker survived, and no state or memory was carried over between requests.
 - **Real files:** 268 xlsx, xls and ods files from open source projects were opened, and their 60,553 formulas recalculated.
-- **Known attacks:** `tests/security_test.php` (18 tests) and `ext/tests` (16 tests), on PHP 7.4 – 8.6.
+- **Known attacks:** `tests/SecurityTest.php` (18 tests) and `ext/tests` (16 tests), on PHP 7.4 – 8.6. GitHub runs them again on every change, along with two minutes of fuzzing and the engine's tests under the sanitizers.
 - **Static analysis:** cppcheck and clang-tidy.
 
 The compiled `sharpexcel.so` is hardened (full RELRO, stack protection, non-executable stack, `_FORTIFY_SOURCE`). The bounds checks of the standard library are on as well: an overflow that was missed stops the request instead of reading memory.
 
 ## Published vulnerabilities of PHPExcel
 
-`composer audit` lists 20 entries for PHPExcel 1.8.2, which is no longer maintained. `tests/security_test.php` tries their counterparts here:
+`composer audit` lists 20 entries for PHPExcel 1.8.2, which is no longer maintained. `tests/SecurityTest.php` tries their counterparts here:
 
 | Entries | Subject |
 |---|---|
 | CVE-2019-12331, 2024-45048, 2024-45293, 2024-47873, 2024-48917 | XXE with various encodings |
 | CVE-2024-45290, 2024-45291 | SSRF and reading files through picture paths in a file |
 | CVE-2020-7776, 2024-45046, 2024-45292, 2024-56410, 2024-56411, 2024-56412, 2025-22131, 2025-23210 | XSS in HTML output (comments, styles, hyperlinks, document properties, sheet names) |
-| CVE-2024-45060, 2024-56365, 2024-56366, 2024-56408, 2024-56409 | Example files reachable from the web; this package has none, and its test scripts only run on the command line |
+| CVE-2024-45060, 2024-56365, 2024-56366, 2024-56408, 2024-56409 | Example files reachable from the web; this package has none |
 
 Because of the `replace` entry, `composer audit` does not show the entries of PHPExcel for this package. Keeping PHP and the PDF libraries up to date is up to you.
 

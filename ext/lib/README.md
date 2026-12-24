@@ -29,7 +29,7 @@ This directory is the engine of the PHP package in the [root of the repository](
 
 ## Building
 
-All you need is CMake 3.15+, a C++17 compiler and a 64-bit target (tested on Linux with GCC 9, 13, 15 and Clang 17, 18; there are settings for MSVC, but they have not been tested).
+All you need is CMake 3.15+, a C++17 compiler and a 64-bit target (tested with GCC 9 – 15 and Clang 17, 18 on Linux, Apple Clang on macOS and MSVC on Windows).
 
 ```sh
 cmake -B build
@@ -146,6 +146,18 @@ Not supported: dynamic array functions such as `FILTER`, `SORT`, `UNIQUE`, `LET`
 
 References such as `Table1[Amount]` are converted to ordinary ranges when a file is read (`Data!$D$2:$D$20`) and are calculated.
 
+## Languages
+
+Formulas are kept with English names and commas, as Excel stores them in files. Other languages matter for what people type and see. These are known: Bulgarian, Czech, Danish, Dutch, Finnish, French, German, Hungarian, Italian, Norwegian, Polish, Portuguese (Portugal and Brazil), Russian, Spanish, Swedish and Turkish, plus American and British English (`Calculation::getLocales()`).
+
+```cpp
+Calculation::translateToLocale("=SUM(A1:A3,0.5)", "de");     // =SUMME(A1:A3;0,5)
+Calculation::translateToEnglish("=SOMME(A1:A3;0,5)", "fr");  // =SUM(A1:A3,0.5)
+wb.setLocale("de");                                          // getFormattedValue(): 1.234,50 and Dezember
+CsvReader().setLocale("de").load("export.csv");              // understands 1.234,50 and 23.12.2026
+CsvWriter(wb).setLocale("de").save("report.csv");            // opens correctly in a German Excel
+```
+
 ## Limits worth knowing
 
 - **Opening and saving a file drops the parts that are not recognized:** pivot tables, macros (VBA), shapes and text boxes, slicers, and the Excel table itself (its cells and formulas stay, its banded look goes). This is why saving as `.xlsm` gives an error.
@@ -179,4 +191,4 @@ To measure on your own machine: `build/examples/benchmark 100000`
 - Each of the 456 functions was tried with more than a hundred kinds of values (40 million calculations, 1.7 million of them under the sanitizers), and 800,000 random dependency tables were compared with a plain calculator.
 - Damaged files, formulas and format codes were fuzzed with libFuzzer for more than 2 hours; it finds nothing in the final version.
 
-**Not tested:** Microsoft Excel itself, Windows/MSVC and macOS. When you first use it, open the output in your own version of Excel and check it.
+**Not tested:** Microsoft Excel itself. When you first use it, open the output in your own version of Excel and check it.

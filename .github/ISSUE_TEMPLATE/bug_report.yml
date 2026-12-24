@@ -1,0 +1,23 @@
+name: Bug
+description: Something gives a wrong result, an error or a crash
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happens?
+      description: What did you expect instead? If Excel or PHPExcel does it differently, say how.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Code that shows the problem
+      description: The shorter, the better. You can attach a file to your issue; remove private data first.
+      render: php
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Versions
+      description: Output of `php -r 'echo PHP_VERSION, " ", phpversion("sharpexcel"), " ", php_uname();'`
+    validations:
+      required: true

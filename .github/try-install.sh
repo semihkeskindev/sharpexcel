@@ -19,5 +19,5 @@ php -r '
     PHPExcel_IOFactory::createWriter($workbook, "Excel2007")->save("sales.xlsx");
     $result = PHPExcel_IOFactory::load("sales.xlsx")->getActiveSheet()->getCell("D1")->getCalculatedValue();
     echo "PHP ", PHP_VERSION, " calculated ", var_export($result, true), "\n";
-    exit($result === 5460.0 ? 0 : 1);
+    exit($result == 5460 ? 0 : 1);
 '

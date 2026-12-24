@@ -1,0 +1,10 @@
+name: Request
+description: A feature, or a part of PHPExcel or Excel that is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What would you like to do?
+      description: Describe the task rather than the solution; an example of code or a file helps.
+    validations:
+      required: true

@@ -24,7 +24,7 @@ struct Locale {
     std::string_view booleans[2];  ///< FALSE, TRUE
     std::string_view errors[7];    ///< in the order of ErrorCode
     /// Functions whose names differ from English, one "SUM=SUMME" per line. The names come from PhpSpreadsheet
-    /// (see THIRD-PARTY.md); functions that are not listed keep their English names.
+    /// (see ext/THIRD-PARTY.md); functions that are not listed keep their English names.
     std::string_view functions;
 
     /// Between the arguments of a function; a comma would clash with a decimal comma.

@@ -47,7 +47,7 @@ jobs:
             packages: &docker apt-get update && apt-get install -y --no-install-recommends git unzip
             composer: true
           - image: php:7.4-cli
-            packages: *docker
+            packages: 'true'  # its Debian is too old for apt-get; only a compiler is needed here, and it is there
             composer: true
           - image: php:8.5-cli-alpine
             packages: apk add --no-cache $PHPIZE_DEPS libstdc++ git unzip
