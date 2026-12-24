@@ -30,7 +30,8 @@ final class SecurityTest extends TestCase
     public function testPathsWithStreamWrappersAreRefused(): void
     {
         $paths = ['phar://x.phar/a.xlsx', 'PHAR://x', 'http://127.0.0.1/a.xlsx', 'https://example.com/a', 'ftp://a/b', 'data:text/plain,1', 'data://text/plain,1', 'php://filter/read=string.rot13/resource=/etc/passwd',
-            'php://fd/3', 'zip://a#b', 'glob:///etc/*', 'expect://id', 'compress.zlib:///etc/passwd', 'ssh2.exec://a/ls', "/etc/passwd\0.xlsx"];
+            'php://fd/3', 'zip://a#b', 'glob:///etc/*', 'expect://id', 'compress.zlib:///etc/passwd', 'ssh2.exec://a/ls', "/etc/passwd\0.xlsx",
+            '/dev/zero', 'file:///dev/zero'];
         foreach ($paths as $path) {
             self::assertThrows(PHPExcel_Reader_Exception::class, function () use ($path) {
                 PHPExcel_IOFactory::load($path);
@@ -43,9 +44,11 @@ final class SecurityTest extends TestCase
                     PHPExcel_IOFactory::createReader($type)->load($path);
                 });
             }
-            self::assertThrows(PHPExcel_Writer_Exception::class, function () use ($path) {
-                PHPExcel_IOFactory::createWriter(new PHPExcel(), 'CSV')->save($path);
-            });
+            if (strpos($path, '/dev/') === false) {
+                self::assertThrows(PHPExcel_Writer_Exception::class, function () use ($path) {
+                    PHPExcel_IOFactory::createWriter(new PHPExcel(), 'CSV')->save($path);
+                });
+            }
             self::assertThrows(PHPExcel_Exception::class, function () use ($path) {
                 (new PHPExcel_Worksheet_Drawing())->setPath($path);
             });

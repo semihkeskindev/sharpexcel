@@ -89,9 +89,10 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         if (!preg_match('/<\s*(?:html|body|table|tr|div|p)\b/i', $html)) {
             throw new PHPExcel_Reader_Exception('The file is not an HTML document.');
         }
+        // The text is UTF-8 now, whatever the document says about itself.
+        $html = (string) preg_replace('/(<meta\b[^>]*\bcharset\s*=\s*["\']?)[\w\-]+/i', '$1utf-8', $html);
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
-        // The encoding declaration takes precedence over the (now wrong) <meta charset> in the document.
         $loaded = $document->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_COMPACT);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
@@ -300,6 +301,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
                 }
                 $block = $current !== $node && in_array($current->nodeName, ['p', 'div', 'li', 'tr', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'], true);
                 if ($block) {
+                    $text .= "\n";
                     $stack[] = "\n";
                 }
                 for ($child = $current->lastChild; $child; $child = $child->previousSibling) {

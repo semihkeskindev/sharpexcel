@@ -151,7 +151,7 @@ final class Book
         foreach (['format', 'properties', 'security'] as $group) {
             $copy->native->set($group, $this->native->get($group));
         }
-        $copy->native->getSheet(0)->setTitle("\u{2063}");
+        $copy->native->getSheet(0)->setTitle("\u{2063}\u{2063}");  // no sheet has this name, not even in a workbook without sheets
         for ($i = 0, $count = $this->native->getSheetCount(); $i < $count; ++$i) {
             $source = $this->native->getSheet($i);
             $copy->native->copySheet($source, $source->getTitle());
