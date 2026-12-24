@@ -69,13 +69,15 @@ const std::vector<Part>& xlsxParts() {
             "<chartSpace><chart><plotArea><barChart><ser><val><numRef><f>S!$A$1:$A$2</f></numRef></val></ser></barChart></plotArea></chart></chartSpace>"},
         {"xl/comments1.xml",
             "<comments><authors><author>a</author></authors><commentList><comment ref=\"A1\" authorId=\"0\"><text><t>x</t></text></comment></commentList></comments>"},
+        {"xl/drawings/vmlDrawing1.vml",
+            "<xml><v:shape style=\"width:99pt;visibility:visible\" fillcolor=\"#ffffe1\"><x:ClientData><x:Row>0</x:Row><x:Column>0</x:Column></x:ClientData></v:shape></xml>"},
         {"xl/tables/table1.xml",
             "<table displayName=\"T\" ref=\"A1:B3\"><tableColumns><tableColumn name=\"a\"/><tableColumn name=\"b\"/></tableColumns></table>"},
         {"xl/theme/theme1.xml", "<theme><clrScheme><lt1><srgbClr val=\"FFFFFF\"/></lt1></clrScheme></theme>"},
         {"docProps/core.xml",
             "<coreProperties><title>x</title><created>2026-01-01T00:00:00Z</created></coreProperties>"},
         {"xl/worksheets/_rels/sheet1.xml.rels",
-            "<Relationships><Relationship Id=\"rId1\" Type=\"x/drawing\" Target=\"../drawings/drawing1.xml\"/><Relationship Id=\"rId2\" Type=\"x/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"x/table\" Target=\"../tables/table1.xml\"/></Relationships>"},
+            "<Relationships><Relationship Id=\"rId1\" Type=\"x/drawing\" Target=\"../drawings/drawing1.xml\"/><Relationship Id=\"rId2\" Type=\"x/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"x/table\" Target=\"../tables/table1.xml\"/><Relationship Id=\"rId4\" Type=\"x/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/></Relationships>"},
     };
     return parts;
 }
@@ -290,6 +292,13 @@ void tryFormat(const std::string& data, std::uint8_t how) {
     try {
         parseRangeList(value);
     } catch (const Exception&) {
+    }
+    if (how % 4 == 0) {
+        // ods describes a number format with elements, so it is taken apart and put together again.
+        Workbook wb;
+        wb.getActiveSheet().setCellValue("A1", number).getStyle("A1").getNumberFormat().setFormatCode(code);
+        const auto back = OdsReader().loadFromMemory(OdsWriter(wb).saveToMemory());
+        back->getSheet(0).getCell("A1").getFormattedValue();
     }
 }
 
