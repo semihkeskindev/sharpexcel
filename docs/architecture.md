@@ -61,8 +61,11 @@ The interface is declared in `sharpexcel.stub.php`; `make arginfo` generates `sh
 
 | Where | What |
 |---|---|
-| `ext/lib/tests` | The engine. `data/formulas.tsv` has formulas with verified results, `security_test.cpp` and `robustness_test.cpp` malicious input, `oom_test.cpp` makes every single allocation fail once, and `fuzz/` damages files at random |
+| `ext/lib/tests` | The engine. `data/formulas.tsv` has formulas with verified results; `xls_test.cpp`, `xlsx_test.cpp` and `ods_test.cpp` build files as other programs write them; `security_test.cpp` and `robustness_test.cpp` have malicious input, `oom_test.cpp` makes every single allocation fail once, and `fuzz/` damages files at random |
 | `ext/tests` | The extension: conversions, limits, exceptions, garbage collection, callbacks |
-| `tests` | The PHPExcel classes: compatibility, and the published vulnerabilities of PHPExcel |
+| `tests/Compatibility` | What PHPExcel does. These tests run with this package and with PHPExcel 1.8.2 itself |
+| `tests` | Intentional differences, additions, wrong input, the installer, PDF output, and the published vulnerabilities of PHPExcel |
+
+`make coverage` lists the lines that no test reaches. What remains are safeguards that cannot be triggered from a test, such as running out of disk space or a file of more than 4 GB.
 
 The workflows in `.github/workflows` run all of them on every change, and `install.yml` follows the installation steps of the README on the systems it names.

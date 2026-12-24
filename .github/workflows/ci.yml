@@ -68,6 +68,50 @@ jobs:
       - run: make sanitize
       - run: make fuzz FUZZ_CXX=clang++-18 FUZZ_SECONDS=120
 
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+      - run: pipx install gcovr==8.9
+      - run: make coverage
+
+  original:
+    name: Compatibility tests with PHPExcel 1.8.2 itself
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - run: make test-original
+
+  pdf:
+    name: PDF libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer require --dev --no-update mpdf/mpdf dompdf/dompdf tecnickcom/tcpdf:^6
+      - run: make test-package
+
   php:
     name: PHP ${{ matrix.php }} (${{ matrix.name || 'Linux' }})
     runs-on: ${{ matrix.os || 'ubuntu-24.04' }}

@@ -13,6 +13,7 @@
 #
 # Another version of PHP:  make test PHP_CONFIG=/usr/bin/php-config8.4
 # A single test:           make test-ext TESTS=tests/003_formulas.phpt
+#                          make test-package TESTS=tests/SecurityTest.php
 
 PHP_CONFIG ?= php-config
 COMPOSER ?= composer
@@ -40,7 +41,13 @@ FORMATTED := $(filter-out %_arginfo.h,$(wildcard ext/*.cpp ext/*.hpp ext/*.h $(f
 
 ext: $(EXT_BUILD)/Makefile
 	@cp -Rp ext/. $(EXT_BUILD)
+	@$(call forget_objects,$(EXT_BUILD))
 	$(MAKE) -C $(EXT_BUILD) -j$(JOBS)
+
+# The makefiles of older versions of PHP do not know which files include a header (there are no .dep files), so
+# everything is compiled again when a header has changed.
+forget_objects = if test -f $(1)/modules/sharpexcel.so && test -z "$$(find $(1) -name '*.dep' | head -1)" && \
+	test -n "$$(find ext -name '*.h*' -newer $(1)/modules/sharpexcel.so | head -1)"; then $(MAKE) -C $(1) clean; fi
 
 # "configure" lists the source files, so it runs again when one is added or removed.
 $(EXT_BUILD)/.sources: FORCE
@@ -65,7 +72,7 @@ test-ext: ext
 		{ for file in tests/*.diff; do echo "--- $$file"; cat "$$file"; done; false; }
 
 test-package: ext $(VENDOR)
-	SHARPEXCEL_SO=$(EXTENSION) $(PHP) -d extension=$(EXTENSION) vendor/bin/phpunit
+	SHARPEXCEL_SO=$(EXTENSION) $(PHP) -d extension=$(EXTENSION) vendor/bin/phpunit $(TESTS)
 
 test-original: build/phpexcel $(VENDOR)
 	$(PHP) -d memory_limit=1G vendor/bin/phpunit --bootstrap tests/original.php tests/Compatibility
@@ -91,6 +98,7 @@ coverage: $(VENDOR)
 	@cp -Rp ext/. $(COVERAGE)/ext
 	test -f $(COVERAGE)/ext/Makefile || { cd $(COVERAGE)/ext && $(PHPIZE) && \
 		CXXFLAGS="--coverage -O0" LDFLAGS=--coverage ./configure --with-php-config=$(PHP_CONFIG); }
+	@$(call forget_objects,$(COVERAGE)/ext)
 	$(MAKE) -C $(COVERAGE)/ext -j$(JOBS)
 	find $(COVERAGE) -name '*.gcda' -delete
 	cd $(COVERAGE)/lib && ctest --output-on-failure

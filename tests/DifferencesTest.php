@@ -92,6 +92,15 @@ final class DifferencesTest extends TestCase
         self::assertEquals(10, $row[3]);
     }
 
+    public function testExcel2007FilesContainTheResultsOfFormulas(): void
+    {
+        $file = $this->temporary('results.xlsx');
+        $writer = new PHPExcel_Writer_Excel2007(self::sheet([[2, '=A1*21']])->getParent());
+        self::assertTrue($writer->getPreCalculateFormulas());
+        $writer->save($file);
+        self::assertStringContainsString('<f>A1*21</f><v>42</v>', file_get_contents("zip://$file#xl/worksheets/sheet1.xml"));
+    }
+
     public function testTextThatLooksLikeAFormula(): void
     {
         $sheet = (new PHPExcel_Reader_CSV())->loadString("=1+1,\"=HYPERLINK(\"\"http://x\"\")\"\n")->getActiveSheet();

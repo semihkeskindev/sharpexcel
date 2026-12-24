@@ -36,7 +36,7 @@ Unless stated otherwise, the tests ran on builds with sanitizers that detect mem
 - **Running out of memory:** 159 different memory limits in the extension, and every single allocation in the library made to fail in turn; each time there was an error that could be caught, and nothing leaked.
 - **PHP-FPM:** 450 mixed requests to a single worker (fatal errors, timeouts, `exit`, damaged files); the worker survived, and no state or memory was carried over between requests.
 - **Real files:** 268 xlsx, xls and ods files from open source projects were opened, and their 60,553 formulas recalculated.
-- **Known attacks:** `tests/SecurityTest.php` (18 tests) and `ext/tests` (16 tests), on PHP 7.4 – 8.6. GitHub runs them again on every change, along with two minutes of fuzzing and the engine's tests under the sanitizers.
+- **Known attacks:** `tests/SecurityTest.php` (18 tests) and `ext/tests` (23 tests), on PHP 7.4 – 8.6. GitHub runs them again on every change, along with two minutes of fuzzing and the engine's tests under the sanitizers.
 - **Static analysis:** cppcheck and clang-tidy.
 
 The compiled `sharpexcel.so` is hardened (full RELRO, stack protection, non-executable stack, `_FORTIFY_SOURCE`). The bounds checks of the standard library are on as well: an overflow that was missed stops the request instead of reading memory.

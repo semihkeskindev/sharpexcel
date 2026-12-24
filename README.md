@@ -207,12 +207,15 @@ Good to know:
 - PHPExcel 1.8.2's own unit tests were run with both libraries in the same environment: of 3,829 tests, 214 fail in PHPExcel and 192 in this package. Most of the 60 tests that fail only here expect values in which PHPExcel differs from Excel.
 - 250 real files were read with both libraries, and 19,091 cells were compared along with their formats and settings. This package opened all of the files and PHPExcel 244; the differences that remain in xls and xlsx are things PHPExcel cannot read or gets wrong.
 - PHPExcel's example scripts were run and their output was compared with the originals.
+- The tests in `tests/Compatibility` also pass with PHPExcel itself: they expect nothing that PHPExcel does not do. GitHub checks both.
 
 ### Intentional differences
 
 - **References in formulas move correctly.** When rows or columns are inserted or deleted, formulas on other sheets, references with `$` and conditional formats are updated too, and a reference to a deleted cell becomes `#REF!`. PHPExcel left these as they were.
 - **CSV and HTML cells that start with `=` are text**, not formulas.
 - **Looking does not change anything.** `getCell('Z99')` does not create a cell, and `getStyle()` does not change the active sheet.
+- **Whole numbers read from a file are `int`** (`5`), where PHPExcel gives `float` (`5.0`). This only matters for code that compares with `===` or calls `is_float()`.
+- **xlsx files contain the results of formulas**, so that other programs can read them. In PHPExcel this has to be turned on; to write only the formulas, call `$writer->setPreCalculateFormulas(false)`.
 - Circular formulas throw an exception; there is no iterative calculation.
 - Where PHPExcel and Excel disagree (bonds, dates and similar functions), you get Excel's result. `MAXIF`/`MINIF` do not exist (nor do they in Excel; use `MAXIFS`).
 - 3D charts are written as flat ones; bubble and surface charts are not supported.
@@ -259,6 +262,7 @@ Bug reports, corrections and new features are welcome. [CONTRIBUTING.md](CONTRIB
 ```sh
 git clone https://github.com/semihkeskindev/sharpexcel && cd sharpexcel
 make test                               # builds the engine and the extension, and runs all tests
+make coverage                           # shows the lines that no test reaches
 ```
 
 | Directory | Content |
@@ -268,7 +272,7 @@ make test                               # builds the engine and the extension, a
 | `ext/lib/` | The engine: a C++17 library that can also be used without PHP ([documentation](ext/lib/README.md)) |
 | `docs/` | How the parts work together |
 
-Every change is tested on GitHub with PHP 7.4 – 8.6 on Linux, on macOS and on ARM processors; the engine is also tested on Windows. The output has not been opened in Microsoft Excel itself (it was checked with LibreOffice, openpyxl, xlrd and the ISO schema), so when you first use it, open one of your files in your own Excel and have a look.
+Every change is tested on GitHub with PHP 7.4 – 8.6 on Linux, on macOS and on ARM processors; the engine is also tested on Windows. The tests reach at least 98% of the lines of the engine, of the extension and of the PHP classes; with less, the check on GitHub fails. The output has not been opened in Microsoft Excel itself (it was checked with LibreOffice, openpyxl, xlrd and the ISO schema), so when you first use it, open one of your files in your own Excel and have a look.
 
 ## License
 

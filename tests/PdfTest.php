@@ -39,7 +39,7 @@ final class PdfTest extends TestCase
         if (PHP_VERSION_ID < 80100) {
             $property->setAccessible(true);
         }
-        PHP_VERSION_ID < 70400 ? $property->setValue($name) : $property->setValue(null, $name);
+        $property->setValue(null, $name);
     }
 
     private static function workbook(): PHPExcel

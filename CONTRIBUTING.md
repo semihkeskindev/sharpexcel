@@ -23,13 +23,15 @@ make test
 | `make` | builds the extension: `build/ext-<PHP version>/modules/sharpexcel.so` |
 | `make test-lib` | tests of the engine (`ext/lib/tests`), without PHP |
 | `make test-ext` | tests of the extension (`ext/tests`); one of them: `make test-ext TESTS=tests/003_formulas.phpt` |
-| `make test-package` | tests of the PHPExcel classes (`tests`), with PHPUnit |
+| `make test-package` | tests of the PHPExcel classes (`tests`), with PHPUnit; one of them: `make test-package TESTS=tests/SecurityTest.php` |
+| `make test-original` | runs `tests/Compatibility` with PHPExcel 1.8.2 itself (needs PHP 7.4) |
+| `make coverage` | runs all tests and lists the lines that none of them reaches (needs `gcovr` and the PHP extension `pcov`); fails below 98% |
 | `make format` | formats the C++ and PHP code |
 | `make check` | fails if something is not formatted |
 | `make sanitize` | tests of the engine with the address and undefined behavior sanitizers |
 | `make fuzz` | feeds damaged files and formulas to the engine for a minute (needs `clang++`) |
 
-- For another version of PHP: `make test PHP_CONFIG=/usr/bin/php-config8.4`. Run `composer update` after switching, because `vendor/` is made for one version.
+- For another version of PHP: `make test PHP_CONFIG=/usr/bin/php-config8.4`. `vendor/` is made for one version, so Composer runs again after switching.
 - If your PHP already loads an installed `sharpexcel`, turn it off while you work: `make test-package` would test the installed one.
 - `make format` needs clang-format 23.1.8, the version the CI uses; other versions format some lines differently. `pipx install clang-format==23.1.8` installs it.
 
@@ -58,9 +60,11 @@ make test
 
 **A method of the extension.** Declare it in `ext/sharpexcel.stub.php`, run `make arginfo` (with PHP 8.5 or newer, because the generator of older versions gives a different result), and write the method in `ext/workbook.cpp` or `ext/worksheet.cpp`. The rules at the top of `ext/runtime.hpp` are important: the body of every method goes inside `run()`, and calls that use PHP's memory inside `protect()`.
 
-**A difference from PHPExcel.** Fix it in `src/PHPExcel/` and add a test to `tests/CompatibilityTest.php`. Do not copy code from PHPExcel or PhpSpreadsheet: PHPExcel has a different license (LGPL), and this project was written without its source.
+**A difference from PHPExcel.** Fix it in `src/PHPExcel/` and add a test to the class of its subject in `tests/Compatibility`. These tests also run with PHPExcel itself, so they may only expect what PHPExcel does. A difference that is intended goes into `tests/DifferencesTest.php` and the list in the README, and something PHPExcel does not have into `tests/AdditionsTest.php`. Do not copy code from PHPExcel or PhpSpreadsheet: PHPExcel has a different license (LGPL), and this project was written without its source.
 
 **A file that crashes the engine or keeps it busy.** Add the smallest version of the file to `ext/lib/tests/security_test.cpp`, then fix it.
+
+**A file that is read wrongly.** `xls_test.cpp`, `xlsx_test.cpp` and `ods_test.cpp` in `ext/lib/tests` build such files record by record or part by part, so there is no need to add the file itself.
 
 ## Rules
 

@@ -183,7 +183,7 @@ To measure on your own machine: `build/examples/benchmark 100000`
 
 ## Verification
 
-- 119 tests (with GCC and Clang, and also under AddressSanitizer and UBSan) run with `ctest`.
+- 183 tests (with GCC and Clang, and also under AddressSanitizer and UBSan) run with `ctest`. They reach more than 99% of the lines and every function.
 - 6,672 rows of function data (tests of the PhpSpreadsheet project that were compared with Excel) were calculated, and the differences examined one by one.
 - 60,553 formulas in 268 real xlsx, xls and ods files from open source projects were recalculated. Of the 23 that differ from the stored result, 9 are `TODAY`/`NOW`; the rest are cells where other programs wrote a boolean as a number or stored a different error code.
 - The same files were written again and compared with the originals using openpyxl and xlrd: no value was lost in 3.3 million cells.
