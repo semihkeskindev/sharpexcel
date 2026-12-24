@@ -1,4 +1,6 @@
 // CSV (encoding, delimiter, quotes, locale) and HTML output.
+#include <functional>
+
 #include "check.hpp"
 #include "util/text.hpp"
 
@@ -178,4 +180,81 @@ TEST(html_hidden_rows_and_merges) {
     s.getRowDimension(1).setVisible(false);
     const std::string html = HtmlWriter(wb).saveToMemory();
     CHECK(contains(html, "colspan=\"2\" rowspan=\"2\">title<"));
+}
+
+TEST(html_styles) {
+    // The style that a cell gets in a fragment, where it is written inline
+    const auto css = [](const std::function<void(StyleEditor)>& change) {
+        Workbook wb;
+        wb.getActiveSheet().setCellValue("A1", "x");
+        change(wb.getActiveSheet().getStyle("A1"));
+        HtmlWriter writer(wb);
+        const std::string html = writer.setFragment().saveToMemory();
+        const std::size_t cell = html.find("<td"), at = html.find("style=\"", cell);
+        return at < html.find('>', cell) ? html.substr(at + 7, html.find('"', at + 7) - at - 7) : "";
+    };
+    using S = StyleEditor;
+    EQUAL(css([](S s) { s.getFont().setUnderline(Underline::Single); }), "text-decoration:underline;");
+    EQUAL(css([](S s) { s.getFont().setStrikethrough().setName("Arial").setSize(20); }), "font-family:'Arial',sans-serif;font-size:20pt;text-decoration:line-through;");
+    EQUAL(css([](S s) { s.getFont().setUnderline(Underline::Double).setStrikethrough().setItalic(); }), "font-style:italic;text-decoration:underline line-through;");
+    EQUAL(css([](S s) { s.getFont().setSuperscript(); }), "vertical-align:super;font-size:smaller;");
+    EQUAL(css([](S s) { s.getFont().setSubscript(); }), "vertical-align:sub;font-size:smaller;");
+    EQUAL(css([](S s) { s.getFill().setSolid("FF8000"); }), "background-color:#ff8000;");
+    EQUAL(css([](S s) { s.getFill().setFillType(FillType::GradientLinear).setStartColor("FF0000").setEndColor("0000FF").setRotation(45); }), "background:linear-gradient(135deg,#ff0000,#0000ff);");
+    EQUAL(css([](S s) { s.getFill().setFillType(FillType::GradientPath).setStartColor("FF0000").setEndColor("0000FF"); }), "background:radial-gradient(#ff0000,#0000ff);");
+    EQUAL(css([](S s) { s.getFill().setFillType(FillType::DarkGrid).setStartColor("FF0000").setEndColor("0000FF"); }), "background-color:#0000ff;");
+    EQUAL(css([](S s) { s.getBorders().getLeft().set(BorderStyle::Thick, Color::red()); }), "border-left:3px solid #ff0000;");
+    EQUAL(css([](S s) { s.getBorders().getAllBorders().set(BorderStyle::DashDotDot, Color::blue()); }), "border-left:1px dotted #0000ff;border-right:1px dotted #0000ff;border-top:1px dotted #0000ff;border-bottom:1px dotted #0000ff;");
+    EQUAL(css([](S s) { s.getAlignment().setHorizontal(HorizontalAlignment::Center).setVertical(VerticalAlignment::Top).setWrapText(); }), "text-align:center;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;");
+    EQUAL(css([](S s) { s.getAlignment().setHorizontal(HorizontalAlignment::Left).setIndent(2); }), "text-align:left;padding-left:21px;");
+    EQUAL(css([](S s) { s.getAlignment().setHorizontal(HorizontalAlignment::Right).setIndent(1); }), "text-align:right;padding-right:12px;");
+    EQUAL(css([](S s) { s.getAlignment().setTextRotation(90); }), "writing-mode:vertical-rl;transform:rotate(180deg);");
+    EQUAL(css([](S s) { s.getAlignment().setTextRotation(-90); }), "writing-mode:vertical-rl;");
+    EQUAL(css([](S s) { s.getNumberFormat().setFormatCode("0;0;0;[Red]@"); }), "color:#ff0000;");
+}
+
+TEST(html_content) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    RichText rich("a & b\n");
+    Font bold = wb.getStyleByIndex(0).font;
+    bold.bold = true;
+    rich.addRun("bold\tend", bold);
+    s.setCellValue("A1", rich).setCellValue("B1", true).setCellValue("C1", ErrorCode::NA);
+    s.setCellValue("A2", "mail").setHyperlink("A2", {"mailto:ann@example.com"});
+    s.setCellValue("B2", "relative").setHyperlink("B2", {"other.html"});
+    s.setCellValue("A9", "in a hidden row").getRowDimension(9).setVisible(false);
+    s.setCellValue("A10", "x").mergeCells("A9:B9");
+    s.rightToLeft = true;
+    wb.getProperties().title = "A <title>";
+    wb.createSheet("Hidden").setCellValue("A1", "from the hidden sheet").setSheetState(SheetState::Hidden);
+    const std::string html = HtmlWriter(wb).saveToMemory();
+    CHECK(contains(html, "a &amp; b<br><span style=\"font-weight:bold;\">bold&emsp;end</span>"));
+    CHECK(contains(html, ">TRUE<") && contains(html, ">#N/A<"));
+    CHECK(contains(html, "href=\"mailto:ann@example.com\"") && contains(html, "href=\"other.html\""));
+    CHECK(contains(html, "<title>A &lt;title&gt;</title>") && contains(html, " dir=\"rtl\""));
+    CHECK(!contains(html, "in a hidden row") && !contains(html, "from the hidden sheet"));
+    HtmlWriter second(wb);
+    CHECK(contains(second.setSheetIndex(1).saveToMemory(), "from the hidden sheet"));
+}
+
+TEST(csv_details) {
+    CsvReader reader;
+    EQUAL(readCell(reader, "a,\"b,c\nd", "B1"), "text 'b,c\nd'");  // the quote is never closed
+    EQUAL(readCell(reader, "\"a\"b,c", "A1"), "text 'ab'");
+    EQUAL(readCell(reader, "\"say \"\"hi\"\"\"\r1", "A1"), "text 'say \"hi\"'");
+    EQUAL(readCell(reader, "a\r1", "A2"), "number '1'");
+    CsvReader plain;
+    plain.setEnclosure('\0').setConvertValues(false);
+    EQUAL(readCell(plain, "\"1\",2", "A1"), "text '\"1\"'");
+    EQUAL(readCell(plain, "\"1\",2", "B1"), "text '2'");
+    EQUAL(reader.listWorksheetNamesFromMemory("").at(0), "Sheet1");
+    // The byte order mark of every encoding that has one
+    Workbook wb;
+    wb.getActiveSheet().setCellValue("A1", "ğ");
+    for (const auto& [name, start] : {std::pair("UTF-8", "\xEF\xBB\xBF"), std::pair("UTF-16", "\xFF\xFE"), std::pair("UTF-16BE", "\xFE\xFF"), std::pair("windows-1254", "\xF0")}) {
+        const std::string data = CsvWriter(wb).setUseBom().setOutputEncoding(name).saveToMemory();
+        EQUAL(data.substr(0, std::string(start).size()), start);
+        if (std::string(name) != "windows-1254") EQUAL(readCell(reader, data, "A1"), "text 'ğ'");
+    }
 }

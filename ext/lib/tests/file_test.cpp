@@ -1,8 +1,12 @@
 // File formats: write → read comparisons and files produced by other programs.
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <sstream>
 
 #include "check.hpp"
+#include "io/common.hpp"
+#include "util/ole.hpp"
 #include "util/text.hpp"
 #include "util/zip.hpp"
 
@@ -471,6 +475,19 @@ TEST(writing_to_disk) {
         IOFactory::save(wb, path);
         EQUAL(IOFactory::load(path)->getActiveSheet().getCell("A1").getValue(), "Hello");
     }
+    std::ostringstream stream;
+    IOFactory::createWriter(wb, FileFormat::Csv)->save(stream);
+    EQUAL(stream.str(), "Hello\r\n");
+    stream.setstate(std::ios::badbit);
+    THROWS(IOFactory::createWriter(wb, FileFormat::Csv)->save(stream), WriterException);
+    EQUAL(XlsxReader().load(folder / "sample.xlsx")->getActiveSheet().getCell("A1").getValue(), "Hello");
+    for (const char* extension : {"xlsx", "xls", "ods", "csv"}) {
+        const auto path = folder / (std::string("sample.") + extension);
+        EQUAL(IOFactory::createReaderForFile(path)->listWorksheetNames(path).at(0), "Sheet1");
+    }
+    { std::ofstream(folder / "noise.xlsx", std::ios::binary) << "\x01\x02\x03"; }
+    THROWS(IOFactory::createReaderForFile(folder / "noise.xlsx"), ReaderException);
+    THROWS(IOFactory::load(folder / "noise.xlsx"), ReaderException);
     // The content decides: a file with the wrong extension opens too.
     std::filesystem::rename(folder / "sample.xls", folder / "wrong.xlsx");
     EQUAL(IOFactory::identify(folder / "wrong.xlsx"), FileFormat::Xls);
@@ -479,7 +496,12 @@ TEST(writing_to_disk) {
     THROWS(IOFactory::load(folder / "missing.xlsx"), ReaderException);
     THROWS(IOFactory::save(wb, folder / "file.unknown"), Exception);
     THROWS(IOFactory::save(wb, folder / "macros.xlsm"), WriterException);
-    THROWS(IOFactory::createWriter(wb, "PDF"), Exception);
+    THROWS(IOFactory::save(wb, folder / "no folder" / "file.xlsx"), WriterException);
+    THROWS(IOFactory::createWriter(wb, "PDF"), WriterException);
+    THROWS(IOFactory::createWriter(wb, FileFormat::Unknown), WriterException);
+    THROWS(IOFactory::createReader("PDF"), ReaderException);
+    THROWS(IOFactory::createReader(FileFormat::Unknown), ReaderException);
+    THROWS(IOFactory::createReader(FileFormat::Html), ReaderException);
 }
 
 TEST(xls_split_picture_store) {
@@ -551,4 +573,21 @@ TEST(binary_data_is_not_taken_for_csv) {
              std::string("\xEF\xBB\xBF"
                          "a,b")})
         EQUAL(IOFactory::identifyData(data), FileFormat::Csv);
+    for (const char* data : {"<!DOCTYPE HTML><p>", " <html>", "<TABLE>"}) EQUAL(IOFactory::identifyData(data), FileFormat::Html);
+    EQUAL(IOFactory::identifyData(""), FileFormat::Unknown);
+    EQUAL(IOFactory::identifyData(std::string("\x09\x08\x10\0\0\x06\x05\0\0", 9)), FileFormat::Xls);
+    EQUAL(IOFactory::identifyData("\xFF\xFE" + std::string("a\0", 2)), FileFormat::Csv);
+    // Containers of other programs
+    zip::ZipWriter archive;
+    archive.add("word/document.xml", "<w/>");
+    EQUAL(IOFactory::identifyData(archive.finish()), FileFormat::Unknown);
+    EQUAL(IOFactory::identifyData(ole::write({{"WordDocument", "x"}})), FileFormat::Unknown);
+    EQUAL(IOFactory::identifyData(ole::write({{"EncryptedPackage", "x"}})), FileFormat::Xlsx);
+}
+
+TEST(kinds_of_pictures) {
+    const std::pair<std::string, const char*> cases[] = {{"\x89PNG", "png"}, {"\xFF\xD8\xFF", "jpeg"}, {"GIF89a", "gif"}, {"BM", "bmp"}, {"RIFF1234WEBP", "webp"}, {std::string("II*\0", 4), "tiff"}, {std::string("MM\0*", 4), "tiff"},
+        {std::string("\x01\0\0\0", 4) + std::string(36, '\0') + " EMF", "emf"}, {"\xD7\xCD\xC6\x9A", "wmf"}, {"other", "svg"}};
+    for (const auto& [data, extension] : cases) EQUAL(io::imageExtension(data, "folder/name.svg"), extension);
+    for (const char* path : {"noextension", "x.verylong", "x.p<p", "x."}) EQUAL(io::imageExtension("other", path), "bin");
 }

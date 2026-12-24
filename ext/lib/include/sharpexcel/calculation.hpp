@@ -35,7 +35,8 @@ public:
 
     /// Adds a new function that formulas can use. maxArguments = -1: unlimited. If a single-value argument is
     /// an error, the function is not called and the error becomes the result; errors inside ranges are passed
-    /// through as they are.
+    /// through as they are. The function may read the workbook but must not change it; the calculation fails
+    /// if it does.
     void registerFunction(std::string name, int minArguments, int maxArguments, UserFunction function);
 
     /// The cache refreshes itself whenever the workbook changes; this is only needed to recalculate functions

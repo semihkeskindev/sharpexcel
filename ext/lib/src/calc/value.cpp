@@ -24,9 +24,7 @@ double toNumber(const Value& v) {
             fail(ErrorCode::Value);
         }
         case Value::Type::Array:
-            if (!v.array().items.empty()) return toNumber(v.array().items.front());
-            fail(ErrorCode::Value);
-        case Value::Type::Reference: fail(ErrorCode::Value);
+        case Value::Type::Reference: break;  // the caller has turned them into single values
     }
     fail(ErrorCode::Value);
 }
@@ -50,8 +48,6 @@ std::string toText(const Value& v) {
         case Value::Type::Missing: return "";
         case Value::Type::Error: fail(v.error());
         case Value::Type::Array:
-            if (!v.array().items.empty()) return toText(v.array().items.front());
-            return "";
         case Value::Type::Reference: break;
     }
     fail(ErrorCode::Value);
@@ -106,7 +102,6 @@ CellValue toCellValue(const Value& v) {
         case Value::Type::Boolean: return v.boolean();
         case Value::Type::String: return v.sharedText();
         case Value::Type::Error: return v.error();
-        case Value::Type::Array: return v.array().items.empty() ? CellValue() : toCellValue(v.array().items.front());
         default: return CellValue();
     }
 }

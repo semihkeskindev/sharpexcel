@@ -95,6 +95,8 @@ private:
     struct NeedCell {
         const Cell* cell;
     };
+    /// A custom function has changed the workbook. The cells of the calculation may be gone, so all of it is given up.
+    struct WorkbookChanged {};
     /// A cell that could not be calculated. Without remembering it, every cell that depends on it would repeat
     /// the same failed calculation: a balance column of 50,000 rows with a broken first cell would take half an
     /// hour.
@@ -114,6 +116,10 @@ private:
         std::string error;  ///< if the formula could not be parsed
     };
 
+    /// Every calculation starts here.
+    template <class F>
+    auto enter(const F& calculate);
+    Value textValue(std::string_view formula, const Worksheet& sheet, CellAddress at, bool arrayMode);
     void refresh();
     Value formulaValue(const Cell& cell);
     void resolve(const Cell& cell);

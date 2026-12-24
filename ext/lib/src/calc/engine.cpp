@@ -152,15 +152,28 @@ std::size_t Engine::stackUsed() const noexcept {
     return stackBase_ == 0 ? 0 : stackBase_ > here ? stackBase_ - here : here - stackBase_;
 }
 
-CellValue Engine::calculateCell(const Cell& cell) {
+template <class F>
+auto Engine::enter(const F& calculate) {
     const StackMark mark(stackBase_);
-    refresh();
-    return toCellValue(cellValue(cell.getWorksheet(), cell.getAddress()));
+    try {
+        refresh();
+        return calculate();
+    } catch (const WorkbookChanged&) {
+        if (nesting_ > 0) throw;
+        clearCache();
+        throw CalculationException("The workbook was changed while it was being calculated");
+    }
+}
+
+CellValue Engine::calculateCell(const Cell& cell) {
+    return enter([&] { return toCellValue(cellValue(cell.getWorksheet(), cell.getAddress())); });
 }
 
 Value Engine::calculateText(std::string_view formula, const Worksheet& sheet, CellAddress at, bool arrayMode) {
-    const StackMark mark(stackBase_);
-    refresh();
+    return enter([&] { return textValue(formula, sheet, at, arrayMode); });
+}
+
+Value Engine::textValue(std::string_view formula, const Worksheet& sheet, CellAddress at, bool arrayMode) {
     const Node root = formula::parse(formula);
     if (nesting_ == 0) {
         nameUses_ = 0;
@@ -222,9 +235,8 @@ Value Engine::formulaValue(const Cell& cell) {
             {std::make_shared<const std::string>("Circular reference at " + locationOf(cell)), it->second});
     if (nesting_ >= kMaxNesting || stackUsed() > kMaxStack / 3) throw NeedCell{&cell};
     resolve(cell);
-    if (const auto it = results_.find(&cell); it != results_.end()) return it->second;
     failure(&cell);
-    throw CalculationException("The workbook was changed while it was being calculated");
+    return results_.at(&cell);
 }
 
 /// Calculates the cell and everything it depends on; the outcome is in results_ or failures_.
@@ -713,7 +725,10 @@ Value Engine::userFunction(const UserFunction& f, const Node& node, Context& con
         for (std::size_t i = 0; i < array.items.size(); ++i) converted.values[i] = toCellValue(array.items[i]);
         arguments.push_back(std::move(converted));
     }
-    return fromCellValue(f.call(arguments));
+    const std::uint64_t revision = workbook_.revision();
+    Value result = fromCellValue(f.call(arguments));
+    if (workbook_.revision() != revision) throw WorkbookChanged{};
+    return result;
 }
 
 Value Engine::function(const Node& node, Context& context) {

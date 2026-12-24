@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "check.hpp"
+#include "formula/lexer.hpp"
 #include "formula/rewrite.hpp"
 #include "util/text.hpp"
 
@@ -247,6 +248,33 @@ TEST(custom_function) {
     s.setCellValue("A1", 100).setCellValue("A2", "=WITHVAT(A1,0.2)");
     EQUAL(s.getCell("A2").getCalculatedValue(), 120);
     EQUAL(wb.getCalculation().calculate("=SUM(A1:A2)", s), 220);
+    for (const char* formula : {"WITHVAT(1)", "WITHVAT(1,2,3)"}) THROWS(wb.getCalculation().calculate(formula, s), CalculationException);
+    EQUAL(wb.getCalculation().calculate("WITHVAT(NA(),1)", s), ErrorCode::NA);
+    CHECK(Calculation::isFunctionSupported("sum") && !Calculation::isFunctionSupported("WITHVAT"));
+    // It may return the content of a cell and calculate others, but not change the workbook.
+    wb.getCalculation().registerFunction("CONTENT", 0, -1, [&](const std::vector<CellArray>&) { return s.getCell("C9").getValue(); });
+    Formula stored("1+1");
+    stored.cached = 7.0;
+    s.setCellValueExplicit("C9", CellValue(stored), DataType::Formula);
+    EQUAL(wb.getCalculation().calculate("CONTENT()", s), 7);  // of a formula, the result that came with it
+    int calls = 0;
+    wb.getCalculation().registerFunction("INTERFERE", 0, 0, [&](const std::vector<CellArray>&) -> CellValue {
+        if (++calls > 5) return 1;
+        s.setCellValue("C1", calls);
+        return s.getCell("A2").getCalculatedValue();
+    });
+    s.setCellValue("B1", "=INTERFERE()").setCellValue("B2", "=B1+1").setCellValue("B3", "=INTERFERE(1)");
+    for (const char* cell : {"B1", "B2", "B3"}) THROWS(s.getCell(cell).getCalculatedValue(), CalculationException);
+    THROWS(wb.getCalculation().calculate("INTERFERE()", s), CalculationException);
+    // Not even if the cells that are being calculated disappear
+    wb.getCalculation().registerFunction("REMOVE", 0, 0, [&](const std::vector<CellArray>&) -> CellValue {
+        s.removeRow(1, 9);
+        return 1;
+    });
+    s.setCellValue("B1", "=REMOVE()").setCellValue("B2", "=B1+1").setCellValue("B9", "=SUM(B1:B2)");
+    const Cell& last = s.getCell("B9");
+    THROWS(last.getCalculatedValue(), CalculationException);
+    EQUAL(s.getCellCount(), 0);
 }
 
 TEST(names) {
@@ -309,6 +337,124 @@ TEST(formula_rewriting) {
     EQUAL(applyEdit("SUM(A1:A10)", "S", {"S", true, 11, 1, true}), "SUM(A1:A10)");
     EQUAL(applyEdit("SUM(A1:A10)", "S", {"S", true, 1, 10, false}), "SUM(#REF!)");
     EQUAL(applyEdit("A:C", "S", {"S", false, 2, 1, true}), "A:D");
+    EQUAL(shiftReferences("A1+$B2+C$3+1:2+D:E", 0, 0), "A1+$B2+C$3+1:2+D:E");
+    EQUAL(shiftReferences("A1048576+XFD1+A:A+1:1", 1, 1), "#REF!+#REF!+B:B+2:2");
+    EQUAL(renameSheet("Old!Rate+New!A1+SUM(Old:New!A1)+[1]Old!A1+Rate", "old", "It's"), "'It''s'!Rate+New!A1+SUM('It''s:New'!A1)+[1]Old!A1+Rate");
+    EQUAL(removeSheet("Old!Rate+SUM(New:Old!A1)+[1]Old!A1+Other!A1", "Old"), "#REF!+SUM(#REF!)+[1]Old!A1+Other!A1");
+    // What cannot be parsed stays as it is.
+    for (const char* f : {"\"Old!A1", "Old!A1+'"}) EQUAL(renameSheet(f, "Old", "New"), f);
+    EQUAL(externalLinkOf("SUM([2]Data!A1:B2,[3]!Rate)+Data!A1"), 3);
+    EQUAL(externalLinkOf("[Book.xlsx]Data!A1"), 1000000);
+    EQUAL(externalLinkOf("Table1[Amount]"), 0);
+}
+
+TEST(tokens) {
+    using namespace formula;
+    const auto errorOf = [](const char* text) { return tokenize(text).at(0).type == TokenType::Error ? std::string(errorText(tokenize(text).at(0).error)) : "no error"; };
+    for (const char* error : {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"}) EQUAL(errorOf(error), error);
+    EQUAL(errorOf("#n/a"), "#N/A");
+    EQUAL(errorOf("#REF!A1:B2"), "#REF!");
+    EQUAL(errorOf("Data!#REF!"), "#REF!");
+    for (const char* error : {"#SPILL!", "#CALC!", "#GETTING_DATA", "#BLOCKED!"}) EQUAL(errorOf(error), "#N/A");  // newer than this library
+    EQUAL(tokenize("#REF!A1:B2").size(), 1);
+    for (const char* reference : {"A1", "$A$1:B$2", "A:$C", "$1:2", "Data!A1", "'It''s'!A1:B2", "Data:Other!A1", "'It''s:Other'!A1", "'[1]Data'!A1"}) {
+        const auto tokens = tokenize(reference);
+        EQUAL(tokens.size(), 1);
+        CHECK(tokens.at(0).type == TokenType::Reference);
+        EQUAL(tokens.at(0).reference.toString(), reference);
+    }
+    for (const char* unsupported : {"Table1[[#Data],[a'[b]:[c]]", "A1#", "[@Amount]"}) {
+        CHECK(tokenize(unsupported).at(0).type == TokenType::Unsupported);
+        EQUAL(tokenize(unsupported).at(0).text, unsupported);
+    }
+    for (const char* name : {"Rate", "Data!Rate", "XFE1", "A1048577", "_a.b", "größe"}) CHECK(tokenize(name).at(0).type == TokenType::Name);
+}
+
+TEST(syntax_errors) {
+    // Messages as in PHPExcel, but they say what is wrong and where.
+    const std::pair<const char*, const char*> cases[] = {{"1+", "Formula Error: unexpected end in '1+'"}, {"\"a", "Formula Error at position 1: unterminated string in '\"a'"},
+        {"'a!A1", "Formula Error at position 1: unterminated sheet name in ''a!A1'"}, {"'a'A1", "Formula Error at position 1: expected '!' after sheet name in ''a'A1'"}, {"1+2a", "Formula Error at position 3: invalid number in '1+2a'"},
+        {"1e999", "Formula Error at position 1: invalid number in '1e999'"}, {"#", "Formula Error at position 1: unexpected '#' in '#'"}, {"Data!", "Formula Error at position 6: expected a reference in 'Data!'"},
+        {"A$B1", "Formula Error at position 1: invalid reference 'A$B1' in 'A$B1'"}, {"[1", "Formula Error at position 1: unterminated '[' in '[1'"}, {"T[[a]", "Formula Error at position 1: unterminated '[' in 'T[[a]'"},
+        {"1~2", "Formula Error at position 2: unexpected character '~' in '1~2'"}, {"SUM(1", "Formula Error: expected ')' in 'SUM(1'"}, {")", "Formula Error: unexpected ')' in ')'"}, {"1 2", "Formula Error: unexpected '2' in '1 2'"},
+        {"{1,2;3}", "Formula Error: array rows have different lengths in '{1,2;3}'"}, {"{A1}", "Formula Error: array constants may only hold values in '{A1}'"}, {"{1", "Formula Error: expected '}' in '{1'"},
+        {"IF()", "Wrong number of arguments for IF(): 0 given, 1-3 expected"}};
+    Workbook wb;
+    for (const auto& [formula, message] : cases) {
+        try {
+            wb.getCalculation().calculate(formula, wb.getActiveSheet());
+            check::fail(__FILE__, __LINE__, std::string(formula) + " was accepted");
+        } catch (const CalculationException& e) {
+            check::equal(__FILE__, __LINE__, formula, std::string(e.what()), message);
+        }
+    }
+}
+
+TEST(what_cannot_be_calculated) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.setCellValue("B1", 2).setCellValue("B2", 3);
+    const auto value = [&](const char* formula) { return wb.getCalculation().calculate(formula, s); };
+    for (const char* formula : {"[1]Data!A1", "[1]!Rate", "SUM(A1#)", "Table1[Amount]", "Nowhere!A1"}) EQUAL(value(formula), ErrorCode::Ref);
+    EQUAL(value("NOFUNCTION(1)"), ErrorCode::Name);
+    EQUAL(value("SUM(,)"), 0);
+    EQUAL(value("@B1"), 2);
+    EQUAL(value("_xlfn.CONCAT(1,2)"), "12");
+    for (const char* formula : {"SUBTOTAL(12,B1)", "SUBTOTAL(99,B1)", "AGGREGATE(20,1,B1)", "NOT(\"x\")", "\"a\"+1"}) EQUAL(value(formula), ErrorCode::Value);
+    EQUAL(value("NOT(\"false\")"), true);
+    EQUAL(value("MATCH(\"z*\",B1:B2,0)"), ErrorCode::NA);
+    EQUAL(value("CONVERT(0,\"C\",\"K\")"), 273.15);
+    EQUAL(value("GAMMADIST(1E10,1E10,1,TRUE)"), ErrorCode::Num);   // would take too many steps
+    EQUAL(value("GAMMADIST(1E12,1.0000001E12,1,TRUE)"), ErrorCode::Num);
+    EQUAL(value("GAMMADIST(1E11,1E10,1,TRUE)"), 1);
+    // Results that would not fit into memory
+    wb.createSheet("Large").setCellValue("XFD1048576", 1);
+    THROWS(value("SUMPRODUCT(Large!A:XFD*1)"), CalculationException);
+    THROWS(wb.getCalculation().calculateArray("Large!A:XFD*1", s), CalculationException);
+    EQUAL(value("SUMPRODUCT(Large!A:A*Large!1:1)"), ErrorCode::Num);
+    EQUAL(wb.getCalculation().calculateArray("Large!A:A*Large!1:1", s).at(0, 0), ErrorCode::Num);
+    s.setArrayFormula("D1:E2", "=Large!A:A*Large!1:1");
+    EQUAL(s.getCell("E2").getCalculatedValue(), ErrorCode::Num);
+    // Arrays that are used again are kept, up to a limit.
+    EQUAL(value("SUMPRODUCT(Large!A:A+0)+SUMPRODUCT(Large!B:B+0)+SUMPRODUCT(Large!C:C+0)+SUMPRODUCT(Large!D:D+0)+SUMPRODUCT(Large!A:A+0)"), 0);
+}
+
+TEST(hidden_dependencies) {
+    // INDIRECT hides what a formula depends on; long chains and circles are found nevertheless.
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    const auto indirect = [](std::uint32_t row) { return "INDIRECT(\"A" + std::to_string(row) + "\")"; };
+    for (std::uint32_t row = 1; row < 300; ++row) s.setCellValue(1, row, "=" + indirect(row + 1) + "+1");
+    s.setCellValue("A300", 1);
+    EQUAL(wb.getCalculation().calculate(indirect(1), s), 300);
+    EQUAL(wb.getCalculation().calculateArray(indirect(2) + "+{1,2}", s).at(0, 1), 301);
+    s.setCellValue("A300", "=" + indirect(1));
+    try {
+        wb.getCalculation().calculate(indirect(1), s);
+        check::fail(__FILE__, __LINE__, "the circle was not found");
+    } catch (const CalculationException& e) {
+        CHECK(std::string(e.what()).find("Circular reference at Sheet1!A") != std::string::npos);
+    }
+    // A formula that can be calculated on its own can also be calculated at the end of a long chain, where part of
+    // the stack is in use. Whether a very deep one can be calculated at all depends on the compiler.
+    const auto result = [&](const std::string& formula) {
+        try {
+            return wb.getCalculation().calculate(formula, s).toString();
+        } catch (const CalculationException& e) {
+            return std::string(e.what());
+        }
+    };
+    for (int i = 0; i < 16; ++i) {
+        const std::string name = "Deep" + std::to_string(i);
+        std::string deep = i == 0 ? "1" : "Deep" + std::to_string(i - 1);
+        for (int k = 0; k < 90; ++k) deep = "ABS(" + deep + ")";
+        wb.addDefinedName({name, deep});
+        for (std::uint32_t row = 1; row < 40; ++row) s.setCellValue(1, row, "=" + indirect(row + 1) + "+" + name);
+        s.setCellValue("A40", 0);
+        const std::string alone = result(name);
+        CHECK(alone == "1" || (i > 0 && alone == "Formula is nested too deeply"));
+        EQUAL(result(indirect(1)), alone == "1" ? "39" : alone);
+    }
 }
 
 TEST(prefixes_of_new_functions) {
@@ -347,6 +493,23 @@ TEST(table_references) {
     EQUAL(resolve("SUM(Verkäufe['Unit '[USD']])"), "SUM($D$4:$D$9)");
     EQUAL(resolve("SUM(Verkäufe[Missing])"), "SUM(#REF!)");
     EQUAL(resolve("SUM(Other[Amount])"), "SUM(Other[Amount])");
+    EQUAL(resolve("Verkäufe[@Amount]+Verkäufe[@[Unit '[USD']]]"), "$E5+$D5");
+    EQUAL(resolve("COUNTA(Verkäufe[@])"), "COUNTA($B5:$E5)");
+    EQUAL(resolve("COUNTA(Verkäufe[[#Data],[#Totals]])"), "COUNTA($B$4:$E$10)");
+    for (const char* f : {"Verkäufe[[#Nothing],[Month]]", "Verkäufe[[Month]x]"}) EQUAL(resolve(f), f);
+    Table bare = t;
+    bare.name = "Bare";
+    bare.headerRows = bare.totalsRows = 0;
+    bare.range = CellRange::parse("B3:B3");
+    tables.add(bare);
+    EQUAL(resolve("Bare[#Headers]"), "#REF!");
+    EQUAL(resolve("Bare[[#Totals],[Month]]"), "#REF!");
+    EQUAL(resolve("Bare[Amount]"), "#REF!");  // a column beyond the table
+    EQUAL(resolve("Bare[Month]"), "$B$3");
+    bare.name = "Empty";
+    bare.headerRows = 1;
+    tables.add(bare);
+    EQUAL(resolve("Empty[Month]"), "#REF!");  // there are no rows
     EQUAL(resolve("\"Verkäufe[Amount]\""), "\"Verkäufe[Amount]\"");
     EQUAL(resolveTables("Verkäufe[[#This Row],[Quantity]]", tables, "Data 1", CellAddress::parse("G20")), "#VALUE!");
 }
@@ -385,6 +548,7 @@ TEST(localized_formulas) {
     const auto german = [](const char* formula) { return Calculation::translateToEnglish(formula, "de"); };
     EQUAL(german("=SUM(A1;,5;1,5E-3)"), "=SUM(A1,.5,1.5E-3)");  // English names are accepted too
     EQUAL(german("=Monat+monat(A1)"), "=Monat+MONTH(A1)");      // only calls are translated
+    EQUAL(german("=A1#+#+\"open"), "=A1#+#+\"open");             // what is not understood stays as it is
     EQUAL(evaluate(german("=RUNDEN(MITTELWERT(1,5;2,25);1)")), 1.9);
     // In Turkish the difference between ı and i does not matter.
     EQUAL(Calculation::translateToEnglish("=eğer(a1;min(1;2);MİN(3;4))", "tr"), "=IF(a1,MIN(1,2),MIN(3,4))");
