@@ -48,8 +48,6 @@ public:
     std::string readText();
     /// After a Start event: skips the element with its children.
     void skip();
-    /// After a Start event: raw XML of the element (including itself).
-    std::string_view readRaw();
 
     /// After a Start event, advances to the next direct child.
     /// parentDepth = depth() while the parent is open. Returns false once the parent is closed.
@@ -67,7 +65,6 @@ private:
     std::string owned_;
     std::string_view data_;
     std::size_t at_ = 0;
-    std::size_t tagStart_ = 0;
     std::vector<std::string_view> stack_;
     std::vector<Attribute> attributes_;
     std::string_view qualified_;

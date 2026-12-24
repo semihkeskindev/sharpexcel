@@ -172,7 +172,7 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
                 for (char c : s)
                     named |= !text::isDigit(c) && std::string_view("-/.: T,Z").find(c) == std::string_view::npos;
                 if (named) format = "d mmm yyyy";
-                else if (s.size() > 4 && !text::isDigit(s[4])) format = "yyyy-mm-dd";
+                else if (s.find_first_not_of("0123456789") == 4) format = "yyyy-mm-dd";
                 else if (s.find('/') != std::string_view::npos) format = dayFirst ? "dd/mm/yyyy" : "m/d/yyyy";
                 else if (s.find('.') != std::string_view::npos) format = "dd.mm.yyyy";
                 else format = "dd-mm-yyyy";

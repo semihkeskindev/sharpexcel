@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 
 #include "util/codepages.hpp"
+#include "util/letter_tables.hpp"
 
 namespace sharpexcel::text {
 
@@ -151,47 +153,32 @@ bool isValidUtf8(std::string_view s) noexcept {
 
 // --- Upper and lower case ------------------------------------------------------
 
+namespace {
+
+/// The row of a table that has the letter; nullptr if there is none.
+template <typename Range, std::size_t N>
+const Range* findLetter(const Range (&table)[N], char32_t c) noexcept {
+    const Range* const row = std::lower_bound(
+        std::begin(table), std::end(table), c, [](const Range& r, char32_t letter) { return r.last < letter; });
+    return row != std::end(table) && c >= row->first && (c - row->first) % row->step == 0 ? row : nullptr;
+}
+
+template <std::size_t N>
+char32_t changeCase(const CaseRange (&table)[N], char32_t c) noexcept {
+    const CaseRange* const row = findLetter(table, c);
+    return row ? static_cast<char32_t>(static_cast<std::int32_t>(c) + row->distance) : c;
+}
+
+}  // namespace
+
 char32_t toUpper(char32_t c) noexcept {
     if (c < 0x80) return (c >= 'a' && c <= 'z') ? c - 32 : c;
-    if ((c >= 0xE0 && c <= 0xFE && c != 0xF7)) return c - 32;
-    if (c == 0xFF) return 0x178;
-    if (c == 0x131) return 'I';
-    if (c >= 0x100 && c <= 0x137 && c != 0x130) return c & ~char32_t{1};
-    if (c >= 0x139 && c <= 0x148) return (c & 1) ? c : c - 1;
-    if (c >= 0x14A && c <= 0x177) return c & ~char32_t{1};
-    if (c >= 0x179 && c <= 0x17E) return (c & 1) ? c : c - 1;
-    if (c == 0x3AC) return 0x386;
-    if (c >= 0x3AD && c <= 0x3AF) return c - 37;
-    if (c == 0x3C2) return 0x3A3;
-    if (c >= 0x3B1 && c <= 0x3CB) return c - 32;
-    if (c == 0x3CC) return 0x38C;
-    if (c == 0x3CD || c == 0x3CE) return c - 63;
-    if (c >= 0x430 && c <= 0x44F) return c - 32;
-    if (c >= 0x450 && c <= 0x45F) return c - 80;
-    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return c & ~char32_t{1};
-    if ((c >= 0x1E00 && c <= 0x1E95) || (c >= 0x1EA0 && c <= 0x1EFF)) return c & ~char32_t{1};
-    return c;
+    return changeCase(kToUpper, c);
 }
 
 char32_t toLower(char32_t c) noexcept {
     if (c < 0x80) return (c >= 'A' && c <= 'Z') ? c + 32 : c;
-    if (c >= 0xC0 && c <= 0xDE && c != 0xD7) return c + 32;
-    if (c == 0x178) return 0xFF;
-    if (c == 0x130) return 'i';
-    if (c >= 0x100 && c <= 0x137 && c != 0x131) return c | 1;
-    if (c >= 0x139 && c <= 0x148) return (c & 1) ? c + 1 : c;
-    if (c >= 0x14A && c <= 0x177) return c | 1;
-    if (c >= 0x179 && c <= 0x17E) return (c & 1) ? c + 1 : c;
-    if (c == 0x386) return 0x3AC;
-    if (c >= 0x388 && c <= 0x38A) return c + 37;
-    if (c == 0x38C) return 0x3CC;
-    if (c == 0x38E || c == 0x38F) return c + 63;
-    if (c >= 0x391 && c <= 0x3AB && c != 0x3A2) return c + 32;
-    if (c >= 0x410 && c <= 0x42F) return c + 32;
-    if (c >= 0x400 && c <= 0x40F) return c + 80;
-    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return c | 1;
-    if ((c >= 0x1E00 && c <= 0x1E95) || (c >= 0x1EA0 && c <= 0x1EFF)) return c | 1;
-    return c;
+    return changeCase(kToLower, c);
 }
 
 bool isAlpha(char32_t c) noexcept {
@@ -251,16 +238,10 @@ bool iequals(std::string_view a, std::string_view b) noexcept {
 
 namespace {
 
-/// Base letter of an accented Latin letter that is already in lower case. Others are returned unchanged.
+/// The letter that an accented lowercase letter is sorted with. Others are returned unchanged.
 char32_t baseLetter(char32_t c) noexcept {
-    if (c == 0xDF) return 's';
-    if (c < 0xE0 || c > 0x17F || c == 0xF7) return c;
-    static constexpr char kLatin1[] = "aaaaaaaceeeeiiiidnooooo/ouuuuyty";
-    static constexpr char kExtendedA[] =
-        "aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkkllllllllllnnnnnnnnnoooooooo"
-        "rrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
-    static_assert(sizeof kLatin1 == 33 && sizeof kExtendedA == 129);
-    return static_cast<char32_t>(c < 0x100 ? kLatin1[c - 0xE0] : kExtendedA[c - 0x100]);
+    const BaseRange* const row = c < 0x80 ? nullptr : findLetter(kBaseLetters, c);
+    return row ? row->base : c;
 }
 
 }  // namespace
@@ -276,7 +257,7 @@ int compare(std::string_view a, std::string_view b) noexcept {
         const char32_t bx = baseLetter(x);
         const char32_t by = baseLetter(y);
         if (bx != by) return bx < by ? -1 : 1;
-        if (accent == 0) accent = x < y ? -1 : 1;
+        if (accent == 0) accent = x == bx || (y != by && x < y) ? -1 : 1;  // the letter without an accent comes first
     }
     if (i < a.size()) return 1;
     if (j < b.size()) return -1;
@@ -363,15 +344,9 @@ std::optional<double> parseNumber(std::string_view s) noexcept {
 #ifdef SHARPEXCEL_FLOAT_CHARCONV
     double value = 0;
     const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (result.ec == std::errc::result_out_of_range) {
-        // Underflow goes to zero; overflow is not accepted as a number.
-        const std::size_t e = s.find_first_of("eE");
-        if (e != std::string_view::npos && e + 1 < s.size() && s[e + 1] == '-') return 0.0;
-        return std::nullopt;
-    }
-    if (result.ec != std::errc()) return std::nullopt;
-    return value;
-#else
+    if (result.ec == std::errc()) return value;
+    // Out of range. strtod tells whether it is too small (which is zero) or too large (which is not a number).
+#endif
     // strtod expects the decimal separator of the current locale; convert the dot to it.
     char probe[8];
     std::snprintf(probe, sizeof probe, "%.1f", 0.5);
@@ -380,10 +355,9 @@ std::optional<double> parseNumber(std::string_view s) noexcept {
     std::replace_copy(s.begin(), s.end(), copy, '.', point);
     copy[s.size()] = '\0';
     char* end = nullptr;
-    const double value = std::strtod(copy, &end);
-    if (end != copy + s.size() || !std::isfinite(value)) return std::nullopt;
-    return value;
-#endif
+    const double converted = std::strtod(copy, &end);
+    if (end != copy + s.size() || !std::isfinite(converted)) return std::nullopt;
+    return converted;
 }
 
 std::optional<long long> parseInteger(std::string_view s) noexcept {

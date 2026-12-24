@@ -225,15 +225,6 @@ void CellStore::erase(std::uint32_t column, std::uint32_t row) {
     }
 }
 
-void CellStore::clear() {
-    rows_.clear();
-    pool_.clear();
-    free_.clear();
-    columns_.clear();
-    count_ = 0;
-    last_ = nullptr;
-}
-
 }  // namespace detail
 
 }  // namespace sharpexcel

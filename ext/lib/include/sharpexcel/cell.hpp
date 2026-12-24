@@ -105,7 +105,6 @@ public:
     Cell* find(std::uint32_t column, std::uint32_t row) const noexcept;
     Cell& obtain(Worksheet& sheet, std::uint32_t column, std::uint32_t row, std::uint32_t style);
     void erase(std::uint32_t column, std::uint32_t row);
-    void clear();
 
     const Rows& rows() const noexcept { return rows_; }
     std::size_t size() const noexcept { return count_; }

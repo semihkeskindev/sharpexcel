@@ -133,6 +133,16 @@ TEST(dates) {
         if (parsed) check::equal(__FILE__, __LINE__, s, *parsed, day);
         CHECK(std::string(s).find("Dec") != std::string::npos || !Date::parse(s).has_value());
     }
+    EQUAL(*Date::parse("Dec 2026"), Date::toSerial(2026, 12, 1) * 1.0);
+    EQUAL(*Date::parse("2026 Dec"), Date::toSerial(2026, 12, 1));
+    EQUAL(*Date::parse("24 Dec"), Date::toSerial(Date::fromSerial(Date::now()).year, 12, 24));
+    EQUAL(*Date::parse("2 PM"), 14.0 / 24);
+    EQUAL(*Date::parse("12 am"), 0);
+    EQUAL(*Date::parse("24.12.26 12:30:15Z"), Date::toSerial(2026, 12, 24, 12, 30, 15));
+    EQUAL(*Date::parse("1.2.31"), Date::toSerial(1931, 2, 1));
+    // Half a millisecond before midnight is midnight.
+    EQUAL(Date::fromSerial(46379.99999999999).day, 24);
+    EQUAL(Date::fromSerial(46379.99999999999).hour, 0);
     EQUAL(*Date::parse("3/4/2026"), Date::toSerial(2026, 3, 4));
     EQUAL(*Date::parse("3/4/2026", true), Date::toSerial(2026, 4, 3));
     NEAR(*Date::parse("2:30 PM"), 14.5 / 24);
@@ -154,6 +164,28 @@ TEST(input_parsing) {
         check::near(__FILE__, __LINE__, c.text, r->value, c.value, 1e-9);
         check::equal(__FILE__, __LINE__, c.text, r->format, c.format);
     }
+    const FormatOptions english;
+    const struct {
+        const FormatOptions& options;
+        const char* text;
+        double value;
+        const char* format;
+    } others[] = {{english, "(1,250.50)", -1250.5, "#,##0.00"}, {english, "(5)", -5, ""}, {english, "1 3/4", 1.75, "# ?/?"}, {english, "-2 5/16", -2.3125, "# ?\?/?\?"},
+        {english, "1.5e3", 1500, "0.00E+00"}, {english, "$1,250", 1250, "\"$\"#,##0"}, {english, "-$5.25", -5.25, "\"$\"#,##0.00"}, {english, "$-5", -5, "\"$\"#,##0"},
+        {english, "50%", 0.5, "0%"}, {english, "1/23/25", 45680, "m/d/yyyy"}, {english, "2025-01-23", 45680, "yyyy-mm-dd"}, {english, "23.1.25", 45680, "dd.mm.yyyy"},
+        {english, "23-1-2025", 45680, "dd-mm-yyyy"}, {english, "Jan 23, 2025", 45680, "d mmm yyyy"}, {english, "2 PM", 14.0 / 24, "hh:mm"}, {english, "1:02:03", 3723.0 / 86400, "hh:mm:ss"},
+        {english, "2025-01-23 14:30", 45680 + 14.5 / 24, "yyyy-mm-dd hh:mm"}, {kGerman, "1,5e3", 1500, "0.00E+00"}, {kGerman, "1.5", 1.5, ""}, {kGerman, "23/1/2025", 45680, "dd/mm/yyyy"}};
+    for (const auto& c : others) {
+        const auto r = detail::parseInput(c.text, c.options);
+        if (!r) {
+            check::fail(__FILE__, __LINE__, std::string(c.text) + " is not recognized");
+            continue;
+        }
+        check::near(__FILE__, __LINE__, c.text, r->value, c.value, 1e-9);
+        check::equal(__FILE__, __LINE__, c.text, r->format, c.format);
+    }
+    for (const char* s : {"()", "1 3/0", "1 3/x", "$", "$5%", "1 /4", "$abc"}) CHECK(!detail::parseInput(s, english).has_value());
+    CHECK(!detail::parseInput("2025-01-23", english, false).has_value());
     CHECK(detail::parseInput("₺1.250,00", kGerman).has_value());
     EQUAL(detail::parseInput("125,50 zł", FormatOptions::forLanguage("pl"))->format, "#,##0.00\\ \"zł\"");
     CHECK(!detail::parseInput("125 zł", kGerman).has_value());

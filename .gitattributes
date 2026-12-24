@@ -20,3 +20,4 @@
 /ext/lib/CMakeLists.txt export-ignore
 /ext/lib/examples export-ignore
 /ext/lib/tests export-ignore
+/ext/lib/tools export-ignore

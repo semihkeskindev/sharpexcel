@@ -160,7 +160,6 @@ Reader::Event Reader::next() {
 }
 
 void Reader::readStartTag() {
-    tagStart_ = at_;
     ++at_;
     const std::size_t nameStart = at_;
     const auto more = [&] { return at_ < data_.size(); };
@@ -271,12 +270,6 @@ void Reader::skip() {
         const Event event = next();
         if (event == Event::Eof || (event == Event::End && depth() <= target)) return;
     }
-}
-
-std::string_view Reader::readRaw() {
-    const std::size_t start = tagStart_;
-    skip();
-    return data_.substr(start, at_ - start);
 }
 
 bool Reader::nextChild(int parentDepth) {
