@@ -24,6 +24,7 @@ class PHPExcel_Style extends PHPExcel_Style_Supervisor implements PHPExcel_IComp
     {
         $style = new self();
         $style->store = new DefaultStyle($book);
+        $style->index = 0;
 
         return $style;
     }
