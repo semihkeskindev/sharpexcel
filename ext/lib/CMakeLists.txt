@@ -60,13 +60,13 @@ if(SHARPEXCEL_FUZZ)
     return()
 endif()
 
-if(SHARPEXCEL_BUILD_EXAMPLES)
-    add_subdirectory(examples)
-endif()
-
 if(SHARPEXCEL_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+if(SHARPEXCEL_BUILD_EXAMPLES)
+    add_subdirectory(examples)
 endif()
 
 include(GNUInstallDirs)

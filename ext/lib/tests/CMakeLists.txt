@@ -28,3 +28,16 @@ add_test(NAME sharpexcel_tests COMMAND sharpexcel_tests)
 add_executable(sharpexcel_oom_tests oom_test.cpp)
 target_link_libraries(sharpexcel_oom_tests PRIVATE sharpexcel::sharpexcel)
 add_test(NAME sharpexcel_oom COMMAND sharpexcel_oom_tests 7)
+
+# The library is installed, and a project of its own uses it to run the examples of the README.
+if(SHARPEXCEL_TOPLEVEL)
+    add_test(NAME install COMMAND ${CMAKE_COMMAND} --install ${PROJECT_BINARY_DIR} --config $<CONFIG> --prefix ${CMAKE_CURRENT_BINARY_DIR}/installed)
+    set_tests_properties(install PROPERTIES FIXTURES_SETUP installed)
+    set(options -DCMAKE_PREFIX_PATH=${CMAKE_CURRENT_BINARY_DIR}/installed "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
+    if(NOT CMAKE_CONFIGURATION_TYPES)
+        list(APPEND options -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER})
+    endif()
+    add_test(NAME readme COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/readme ${CMAKE_CURRENT_BINARY_DIR}/readme
+        --build-generator ${CMAKE_GENERATOR} --build-config $<CONFIG> --build-options ${options})
+    set_tests_properties(readme PROPERTIES FIXTURES_REQUIRED installed)
+endif()
