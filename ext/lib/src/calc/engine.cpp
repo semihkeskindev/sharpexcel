@@ -84,11 +84,11 @@ void LookupIndex::add(const Value& v, std::uint32_t position) {
 std::int64_t LookupIndex::find(const Value& v) const {
     if (v.isNumber()) {
         const auto it = numbers_.find(v.number() == 0 ? 0.0 : v.number());
-        return it == numbers_.end() ? -1 : it->second;
+        return it == numbers_.end() ? std::int64_t{-1} : std::int64_t{it->second};
     }
     if (v.isString()) {
         const auto it = strings_.find(text::lower(v.string()));
-        return it == strings_.end() ? -1 : it->second;
+        return it == strings_.end() ? std::int64_t{-1} : std::int64_t{it->second};
     }
     return v.isBoolean() ? boolean_[v.boolean()] : -1;
 }

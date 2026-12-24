@@ -17,7 +17,7 @@ std::string borders(Worksheet& sheet, const std::string& cell) {
 
 }  // namespace
 
-TEST(colors) {
+TEST(kinds_of_colors) {
     EQUAL(Color("FF0000").toHex(), "FFFF0000");
     EQUAL(Color("#80ff0000").toHex(), "80FF0000");
     EQUAL(Color::rgb(1, 2, 3).toHex(), "FF010203");

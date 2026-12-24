@@ -65,7 +65,7 @@ bool decompress(std::string_view data, unsigned minimum, std::vector<std::uint8_
     std::size_t out = 0;
     Poll poll;
     for (const char c : data) {
-        bits |= static_cast<unsigned char>(c) << count;
+        bits |= static_cast<unsigned>(static_cast<unsigned char>(c)) << count;
         count += 8;
         while (count >= width) {
             unsigned code = bits & ((1u << width) - 1);

@@ -177,7 +177,7 @@ std::string fromOpenFormula(std::string_view s) {
         if (c == '"') {
             std::size_t end = i + 1;
             while (end < s.size() && (s[end] != '"' || (end + 1 < s.size() && s[end + 1] == '"')))
-                end += s[end] == '"' ? 2 : 1;
+                end += s[end] == '"' ? 2u : 1u;
             end = std::min(end + 1, s.size());
             out += s.substr(i, end - i);
             i = end;

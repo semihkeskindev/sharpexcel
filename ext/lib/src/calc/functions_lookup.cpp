@@ -305,8 +305,8 @@ Value offset(Call& c) {
     const CellRange& r = areas[0].range;
     const std::int64_t row = static_cast<std::int64_t>(r.first.row) + c.integer(1);
     const std::int64_t column = static_cast<std::int64_t>(r.first.column) + c.integer(2);
-    const std::int64_t height = c.has(3) ? c.integer(3) : r.rowCount();
-    const std::int64_t width = c.has(4) ? c.integer(4) : r.columnCount();
+    const std::int64_t height = c.has(3) ? std::int64_t{c.integer(3)} : std::int64_t{r.rowCount()};
+    const std::int64_t width = c.has(4) ? std::int64_t{c.integer(4)} : std::int64_t{r.columnCount()};
     if (height == 0 || width == 0) return ErrorCode::Ref;
     // A negative height/width extends up and to the left.
     const std::int64_t row2 = row + height + (height > 0 ? -1 : 1), column2 = column + width + (width > 0 ? -1 : 1);

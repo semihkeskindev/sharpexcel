@@ -603,9 +603,11 @@ std::string fractionText(const Section& section, double value) {
     }
     out += numerator;
     out += blank ? " " : "/";
+    const auto missing = std::max(0, (fixed > 0 ? static_cast<int>(fixedText.size()) : slots) - static_cast<int>(denominator.size()));
+    const bool zeros = !blank && slots > 0 && tokens[denominatorEnd - static_cast<std::size_t>(slots)].type == T::Zero;
+    if (zeros) out.append(static_cast<std::size_t>(missing), '0');
     out += denominator;
-    const int denominatorWidth = fixed > 0 ? static_cast<int>(fixedText.size()) : slots;
-    for (int i = static_cast<int>(denominator.size()); i < denominatorWidth; ++i) out += ' ';
+    if (!zeros) out.append(static_cast<std::size_t>(missing), ' ');
     out += afterFixed;
     for (std::size_t i = denominatorEnd; i < tokens.size(); ++i) out += tokens[i].text;
     return out;
@@ -703,7 +705,7 @@ std::string renderNumber(const Section& section, double value, const FormatOptio
         case Kind::Number: return numberText(section, value, options);
         case Kind::Scientific: return scientificText(section, value, options);
         case Kind::Fraction: return fractionText(section, value);
-        case Kind::Date: return dateText(section, value, options);
+        case Kind::Date:  // see formatNumber
         case Kind::General:
         case Kind::Text:
         case Kind::Literal: break;

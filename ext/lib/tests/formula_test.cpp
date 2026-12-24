@@ -56,6 +56,116 @@ TEST(function_table) {
     CHECK(row > 600);
 }
 
+namespace {
+
+/// Calculates each formula in a cell of its own, far away from the data, and compares the result.
+void checkTable(Worksheet& s, int line, std::initializer_list<std::pair<const char*, CellValue>> table) {
+    std::uint32_t row = 1000;
+    for (const auto& [formula, expected] : table) {
+        ++row;
+        const CellValue actual = s.setCellValue(20, row, "=" + std::string(formula)).getCell(20, row).getCalculatedValue();
+        if (actual.isNumber() && expected.isNumber()) check::near(__FILE__, line, formula, actual.number(), expected.number(), 1e-9);
+        else check::equal(__FILE__, line, formula, actual, expected);
+    }
+}
+
+}  // namespace
+
+TEST(subtotals_and_criteria) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.fromArray({{2, "apple", true, 1}, {3, "Banana", false, 1}, {4, "cherry", 5, 1}, {"=1/0", nullptr, "TRUE", 1}, {"=SUBTOTAL(9,A1:A3)", "5", ErrorCode::NA, 1}});
+    s.getRowDimension(2).setVisible(false);
+    checkTable(s, __LINE__, {{"SUBTOTAL(6,A1:A3)", 24}, {"SUBTOTAL(6,F1:F9)", 0}, {"SUBTOTAL(7,A1:A3)", 1}, {"SUBTOTAL(8,A1:A3)", 0.816496580927726}, {"SUBTOTAL(10,A1:A3)", 1}, {"SUBTOTAL(11,A1:A3)", 2.0 / 3},
+        {"SUBTOTAL(8,F1:F9)", ErrorCode::Div0}, {"SUBTOTAL(12,A1:A3)", ErrorCode::Value}, {"SUBTOTAL(9,A1:A3,A5)", 9}, {"SUBTOTAL(109,A1:A3)", 6}, {"SUBTOTAL(9,A1:A4)", ErrorCode::Div0},
+        {"AGGREGATE(9,6,A1:A4)", 9}, {"AGGREGATE(9,7,A1:A4)", 6}, {"AGGREGATE(9,3,A1:A5)", 6}, {"AGGREGATE(12,6,A1:A4)", 3}, {"AGGREGATE(14,6,A1:A4,1)", 4}, {"AGGREGATE(15,6,A1:A4,2)", 3},
+        {"AGGREGATE(16,6,A1:A4,0.5)", 3}, {"AGGREGATE(17,6,A1:A4,1)", 2.5}, {"AGGREGATE(18,6,A1:A4,0.5)", 3}, {"AGGREGATE(19,6,A1:A4,1)", 2}, {"AGGREGATE(20,6,A1:A4)", ErrorCode::Value},
+        {"COUNTIF(B1:B5,\">b\")", 2}, {"COUNTIF(B1:B5,\">=cherry\")", 1}, {"COUNTIF(B1:B5,\"<banana\")", 2}, {"COUNTIF(B1:B5,\"<=banana\")", 3}, {"COUNTIF(B1:B5,\"=5\")", 1}, {"COUNTIF(B1:B5,\">4\")", 0},
+        {"COUNTIF(C1:C5,TRUE)", 1}, {"COUNTIF(C1:C5,\"TRUE\")", 1}, {"COUNTIF(C1:C5,\"<>TRUE\")", 4}, {"COUNTIF(C1:C5,\"#N/A\")", 1}, {"COUNTIF(C1:C5,\"<>#N/A\")", 4}, {"COUNTIF(B1:B5,\"=\")", 1}, {"COUNTIF(B1:B5,\"<>\")", 4},
+        {"COUNTIF(B1:B5,\"\")", 1}, {"COUNTIF(B1:B5,\"?a*\")", 1}, {"COUNTIF(B1:B5,\"<>*an*\")", 4}, {"COUNTIF(A1:A3,\"<=3\")", 2}, {"COUNTIF(A1:A3,\">=3\")", 2}, {"COUNTIF(A1:A3,\"<3\")", 1}, {"SUMIF(B1:B3,\"*e*\",A1:A3)", 6}});
+}
+
+TEST(lookups_in_long_ranges) {
+    // Long ranges are searched with an index; the results have to be the same as without one.
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    for (std::uint32_t i = 1; i <= 40; ++i) s.setCellValue(1, i, i % 2 ? CellValue(i) : CellValue("Text" + std::to_string(i))).setCellValue(2, i, i * 10).setCellValue(2 + i, 50, i * 3);
+    s.setCellValue("A21", true).setCellValue("A25", false).setCellValue("A27", 0).setCellValue("A31", 3).setCellValue("A33", ErrorCode::NA);
+    checkTable(s, __LINE__, {{"MATCH(39,A1:A40,0)", 39}, {"MATCH(3,A1:A40,0)", 3}, {"MATCH(\"text8\",A1:A40,0)", 8}, {"MATCH(TRUE,A1:A40,0)", 21}, {"MATCH(FALSE,A1:A40,0)", 25}, {"MATCH(-0,A1:A40,0)", 27},
+        {"MATCH(41,A1:A40,0)", ErrorCode::NA}, {"MATCH(\"none\",A1:A40,0)", ErrorCode::NA}, {"MATCH(\"text1*\",A1:A40,0)", 10}, {"VLOOKUP(\"TEXT4\",A1:B40,2,FALSE)", 40}, {"HLOOKUP(60,C50:AP50,1,FALSE)", 60},
+        {"MATCH(60,C50:AP50,0)", 20}, {"XLOOKUP(60,C50:AP50,C50:AP50)", 60}, {"ISREF(XLOOKUP(60,C50:AP50,C50:AP50))", true}, {"XLOOKUP(61,C50:AP50,C50:AP50,\"none\")", "none"}, {"XLOOKUP(39,A1:A40,B1:B40)", 390}});
+}
+
+TEST(references_as_text) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.setCellValue("A1", 1).setCellValue("B2", 22).setCellValue("C3", "text");
+    wb.createSheet("Other").setCellValue("A1", "there");
+    s.getColumnDimension("B").setWidth(20.4);
+    s.getStyle("B2").getProtection().setLocked(false);
+    s.setCellValue("E5", "=INDIRECT(\"R[-3]C[-3]\",FALSE)").setCellValue("B5", "=INDIRECT(\"R[-3]C\",FALSE)").setCellValue("E2", "=INDIRECT(\"RC2\",FALSE)");
+    EQUAL(s.getCell("E5").getCalculatedValue(), 22);
+    EQUAL(s.getCell("B5").getCalculatedValue(), 22);
+    EQUAL(s.getCell("E2").getCalculatedValue(), 22);
+    checkTable(s, __LINE__, {{"INDIRECT(\"R2C2\",FALSE)", 22}, {"SUM(INDIRECT(\"R1C1:R2C2\",FALSE))", 23}, {"INDIRECT(\"Other!R1C1\",FALSE)", "there"}, {"INDIRECT(\"Missing!R1C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R[1\",FALSE)", ErrorCode::Ref},
+        {"INDIRECT(\"R[]C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R0C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R1C1x\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R99999999999999999999C1\",FALSE)", ErrorCode::Ref},
+        {"INDIRECT(\"1+1\")", ErrorCode::Ref}, {"INDIRECT(\"1+\")", ErrorCode::Ref}, {"INDIRECT(\"Other!A1\")", "there"}, {"INDIRECT(\"B2\")", 22},
+        {"ADDRESS(2,3)", "$C$2"}, {"ADDRESS(2,3,1,FALSE)", "R2C3"}, {"ADDRESS(2,3,2,FALSE)", "R2C[3]"}, {"ADDRESS(2,3,3,FALSE)", "R[2]C3"}, {"ADDRESS(2,3,4,FALSE)", "R[2]C[3]"}, {"ADDRESS(2,3,4,TRUE,\"My sheet\")", "'My sheet'!C2"}, {"ADDRESS(0,1)", ErrorCode::Value},
+        {"CELL(\"type\",A1)", "v"}, {"CELL(\"type\",C3)", "l"}, {"CELL(\"type\",D9)", "b"}, {"CELL(\"contents\",B2)", 22}, {"CELL(\"contents\",D9)", 0}, {"CELL(\"row\",B2)", 2}, {"CELL(\"col\",B2)", 2}, {"CELL(\"address\",B2)", "$B$2"},
+        {"CELL(\"address\",Other!A1)", "Other!$A$1"}, {"CELL(\"sheet\",Other!A1)", 2}, {"CELL(\"protect\",A1)", 1}, {"CELL(\"protect\",B2)", 0}, {"CELL(\"width\",A1)", 8}, {"CELL(\"width\",B2)", 20}, {"CELL(\"color\",B2)", ErrorCode::Value}});
+}
+
+TEST(comparisons_with_empty_cells) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    RichText rich;
+    rich.addText("ri").addRun("ch");
+    s.setCellValue("A1", "a").setCellValue("A2", rich).setCellValue("A3", ErrorCode::Num);
+    checkTable(s, __LINE__, {{"B1=\"\"", true}, {"B1<\"a\"", true}, {"B1=FALSE", true}, {"B1<TRUE", true}, {"B1=0", true}, {"0=B1", true}, {"B1<>B2", false}, {"A1<>\"A\"", false}, {"A1>=\"a\"", true}, {"A1>=\"b\"", false}, {"TRUE>=\"z\"", true},
+        {"A2=\"rich\"", true}, {"LEN(A2)", 4}, {"ISERROR(A3)", true}, {"A3=1", ErrorCode::Num}, {"\"a\"&{\"x\",\"y\"}", "ax"}, {"-\"5\"", -5}, {"-\"x\"", ErrorCode::Value}, {"\"2026-01-01\"+0", 46023}, {"\"x\"+1", ErrorCode::Value}, {"\"50%\"*2", 1}});
+}
+
+TEST(rarely_used_functions) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    checkTable(s, __LINE__, {{"ARABIC(\"-MDCLXVI\")", -1666}, {"ARABIC(\"mcmlxxxiv\")", 1984}, {"ARABIC(\"\")", 0}, {"ARABIC(\"ABC\")", ErrorCode::Value}, {"LCM(9007199254740881,3)", ErrorCode::Num}, {"NUMBERVALUE(\"3.5%\")", 0.035},
+        {"NUMBERVALUE(\"9%%\")", 0.0009}, {"NUMBERVALUE(\"2.500,27\",\",\",\".\")", 2500.27}, {"CONVERT(9,\"Rank\",\"K\")", 5}, {"CONVERT(8,\"Reau\",\"C\")", 10}, {"DDB(1000,100,1,1)", 900}, {"CHISQ.INV.RT(0.9,3)", 0.5843743741551833},
+        {"CHISQ.INV.RT(0.4,3)", 2.946166073101952}, {"CHISQ.TEST({58,35;11,25;10,23},{45.35,47.65;17.56,18.44;16.09,16.91})", 0.00030819201700832726}, {"CHISQ.TEST({1,2},{1;2})", ErrorCode::NA},
+        // y = 1 + 2a + 3b with the variables in rows
+        {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5;6}))", 29}, {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5,6}))", ErrorCode::Ref}, {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5,6}))", 29}, {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5;6}))", ErrorCode::Ref}});
+    // A bill of more than half a year: the yield of a bond that pays interest after six months costs the same.
+    const double y = s.setCellValue("A1", "=TBILLEQ(DATE(2025,1,1),DATE(2025,12,31),0.05)").getCell("A1").getCalculatedValue().number();
+    const double price = 1 - 0.05 * 364 / 360, years = 364.0 / 365;
+    NEAR(price * (1 + y / 2) * (1 + y * (years - 0.5)), 1);
+    NEAR(s.setCellValue("A2", "=TBILLEQ(DATE(2025,1,1),DATE(2025,3,1),0.05)").getCell("A2").getCalculatedValue().number(), 365 * 0.05 / (360 - 0.05 * 59));
+}
+
+TEST(names_and_operators_of_references) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    Worksheet& other = wb.createSheet("Other");
+    s.setCellValue("A1", 1).setCellValue("A2", 2).setCellValue("B1", 3);
+    wb.addNamedRange("Rate", s, "A2");
+    wb.addNamedRange("Rate", other, "B7", true);
+    other.setCellValue("B7", 77);
+    wb.addDefinedName({"Broken", "1+"});
+    checkTable(s, __LINE__, {{"Rate", 2}, {"Other!Rate", 77}, {"Missing!Rate", ErrorCode::Ref}, {"NoSuchName", ErrorCode::Name}, {"SUM(A1:A2:B1)", 6}, {"SUM((A1,A2):B1)", ErrorCode::Value}, {"SUM(Other!A1:Other!B2)", 0}, {"SUM(A1:A2 A2:B2)", 2},
+        {"SUM(A1 B1)", ErrorCode::Null}, {"SUM((A1,B1,A2))", 6}, {"SUM((A1,1/0))", ErrorCode::Div0}, {"SUM((A1,5))", ErrorCode::Value},
+        {"SUM(OFFSET(A1,1,0))", 2}, {"SUM(OFFSET(A2,0,0,-2,1))", 3}, {"SUM(OFFSET(B1,0,0,1,-2))", 4}, {"SUM(OFFSET(B1,0,0,-2,1))", ErrorCode::Ref}, {"SUM(OFFSET(A1:B1,1,0))", 2}, {"OFFSET(A1,0,0,0)", ErrorCode::Ref}});
+    s.setCellValue("C1", "=Broken");
+    THROWS(s.getCell("C1").getCalculatedValue(), CalculationException);
+    // References that are only known while calculating
+    s.setCellValue("E1", "=INDIRECT(\"E2\")").setCellValue("E2", "=INDIRECT(\"E1\")");
+    THROWS(s.getCell("E1").getCalculatedValue(), CalculationException);
+    s.setCellValue("F1", 1);
+    for (std::uint32_t r = 2; r <= 3000; ++r) s.setCellValue(6, r, "=INDIRECT(\"F" + std::to_string(r - 1) + "\")+1");
+    EQUAL(wb.getCalculation().calculate("=INDIRECT(\"F3000\")", s), 3000);
+    EQUAL(wb.getCalculation().calculateArray("=1/0", s).at(0, 0), ErrorCode::Div0);
+    EQUAL(wb.getCalculation().calculate("=G9", s), 0);
+    s.setCellValue("XFD1048576", 1);
+    THROWS(wb.getCalculation().calculate("=SUMPRODUCT(A1:XFD1048576*1)", s), CalculationException);
+}
+
 TEST(basic_operations) {
     EQUAL(evaluate("=1+2*3^2"), 19);
     EQUAL(evaluate("=-2^2"), 4);

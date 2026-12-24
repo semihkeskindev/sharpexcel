@@ -265,7 +265,7 @@ struct Selector {
             }
             if (inner[i] != '[') return false;
             const std::size_t start = ++i;
-            while (i < inner.size() && inner[i] != ']') i += inner[i] == '\'' ? 2 : 1;
+            while (i < inner.size() && inner[i] != ']') i += inner[i] == '\'' ? 2u : 1u;
             if (i >= inner.size() || !add(inner.substr(start, i - start))) return false;
             ++i;
         }

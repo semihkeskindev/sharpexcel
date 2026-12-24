@@ -30,6 +30,32 @@ TEST(addresses) {
     EQUAL(splitSheetReference("'Ann''s'!B2").first, "Ann's");
 }
 
+TEST(unusual_number_formats) {
+    const struct {
+        double value;
+        const char* code;
+        const char* expected;
+    } cases[] = {{5, "[0", "[5"}, {5, ",0", ",5"}, {1.25, "0.0.0", "1.2.5"}, {5, ".", "."}, {5, "x/0", "x/5"}, {5, "E+0", "E+5"}, {5, "0\\", "5"}, {5, "0_", "5"},
+        {12.5, "0.0%%", "125000.0%%"}, {5, ";;;", ""}, {-5, "0;", ""}, {0, "0;0;", ""},
+        // Fractions
+        {0.25, "# ?\?/100", " 25/100"}, {0.5, "# ?/10", " 5/10"}, {0.25, "?/4\" l\"", "1/4 l"}, {0.1, "# ?/?", " 1/9"}, {0.96, "# ?/?", "1    "}, {0, "# ?/?", "0    "}, {3, "# ?/?", "3    "},
+        {0.5, "# 00/00", " 01/02"}, {0.5, "# #/#", " 1/2"}, {1234.5, "#,##0 ?/?", "1,234 1/2"}, {0.333, "?\?/?\?", " 1/3 "},
+        // Conditions
+        {5, "[=5]\"five\";0", "five"}, {5, "[>=5]\"five or more\";0", "five or more"}, {4, "[<>5]\"not five\";0", "not five"}, {5, "[<>5]\"not five\";0", "5"}, {5, "[<=5]\"small\";0", "small"},
+        {5, "[>100]\"a\";[>50]\"b\"", "b"}, {5, "[>100]\"a\"", "5"}, {-5, "[>=100]0;0", "-5"}, {-5, "[>0]0;0", "5"}, {-1234.5, "General;General", "1234.5"}, {-5, "General\"x\"", "-5x"},
+        // Dates
+        {0.75, "h:mm a/p", "6:00 p"}, {0.25, "h:mm A/P", "6:00 A"}, {0.5, "AM/PM", "PM"}, {46015, "yyyy0", "20250"}, {46015, "yyyy#?", "2025"}, {46015, "yyyy,mm", "2025,12"}, {46015, "yyyy/mm.dd", "2025/12.24"},
+        {46015, "mmmmm", "D"}, {46015, "bbbb", "2568"}, {1.5, "[ss]", "129600"}, {1.5, "[mm]:ss", "2160:00"}, {60, "d.m.yyyy", "29.2.1900"}, {-1, "yyyy", "########"}, {2958466, "yyyy", "########"}};
+    for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
+    CHECK(NumberFormat::format(5, "[Color5]0").color == Color::blue());
+    CHECK(NumberFormat::format(5, "[Color 3]0").color == Color::red());
+    CHECK(!NumberFormat::format(5, "[Color57]0").color);
+    Formula formula("1+1");
+    formula.cached = 2.0;
+    EQUAL(NumberFormat::format(CellValue(formula), "0.0").text, "2.0");
+    EQUAL(NumberFormat::toText(46015, "mmmmm", FormatOptions::forLanguage("ru")), "д");
+}
+
 TEST(number_formats) {
     const struct {
         double value;

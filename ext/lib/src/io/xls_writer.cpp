@@ -267,7 +267,8 @@ private:
             .u32(f.color.value)
             .u8(static_cast<unsigned>(f.color.kind))
             .u8(static_cast<unsigned>(f.underline));
-        key.u8(f.bold | f.italic << 1 | f.strikethrough << 2 | f.superscript << 3 | f.subscript << 4).raw(f.name);
+        const int flags = f.bold | f.italic << 1 | f.strikethrough << 2 | f.superscript << 3 | f.subscript << 4;
+        key.u8(static_cast<unsigned>(flags)).raw(f.name);
         const auto [it, added] = fontIndex_.try_emplace(std::move(key.str()), static_cast<unsigned>(fonts_.size()));
         if (added) {
             if (fonts_.size() >= 60000) throw WriterException("XLS files support at most 60000 different fonts");

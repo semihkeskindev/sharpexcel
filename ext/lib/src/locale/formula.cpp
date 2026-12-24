@@ -69,7 +69,7 @@ private:
     void quoted(char quote) {
         std::size_t end = i_ + 1;
         while (end < s_.size() && (s_[end] != quote || (end + 1 < s_.size() && s_[end + 1] == quote)))
-            end += s_[end] == quote ? 2 : 1;
+            end += s_[end] == quote ? 2u : 1u;
         end = end < s_.size() ? end + 1 : s_.size();
         out_ += s_.substr(i_, end - i_);
         i_ = end;

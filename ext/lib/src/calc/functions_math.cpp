@@ -559,7 +559,7 @@ std::vector<FunctionInfo> mathFunctions() {
                 // Look at the whole area in order to count empty cells too; treat the unbounded part as empty.
                 const Area& area = c.areas(0).at(0);
                 const auto values = c.context.engine.areaArray(area);
-                for (const Value& v : values->items) count += criterion.matches(v) ? 1 : 0;
+                for (const Value& v : values->items) count += criterion.matches(v);
                 if (criterion.matches(Value()))
                     count += static_cast<std::size_t>(area.range.cellCount()) - values->items.size();
                 return count;

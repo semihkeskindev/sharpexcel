@@ -123,7 +123,7 @@ std::size_t length(std::string_view s) noexcept {
 
 std::size_t utf16Length(std::string_view s) noexcept {
     std::size_t n = 0;
-    for (std::size_t i = 0; i < s.size(); ++n) n += decodeUtf8(s, i) >= 0x10000 ? 1 : 0;
+    for (std::size_t i = 0; i < s.size(); ++n) n += decodeUtf8(s, i) >= 0x10000;
     return n;
 }
 
@@ -591,7 +591,7 @@ std::string base64(std::string_view bytes) {
     std::string out;
     out.reserve((bytes.size() + 2) / 3 * 4);
     for (std::size_t i = 0; i < bytes.size(); i += 3) {
-        std::uint32_t chunk = static_cast<unsigned char>(bytes[i]) << 16;
+        std::uint32_t chunk = static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])) << 16;
         if (i + 1 < bytes.size()) chunk |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i + 1])) << 8;
         if (i + 2 < bytes.size()) chunk |= static_cast<unsigned char>(bytes[i + 2]);
         out += kAlphabet[chunk >> 18];

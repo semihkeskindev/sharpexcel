@@ -37,7 +37,7 @@ if(MSVC)
     target_compile_options(sharpexcel PUBLIC /utf-8 PRIVATE /W4 /bigobj)
     target_compile_definitions(sharpexcel PRIVATE NOMINMAX _USE_MATH_DEFINES)
 else()
-    target_compile_options(sharpexcel PRIVATE -Wall -Wextra -Wpedantic -Wshadow
+    target_compile_options(sharpexcel PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
         # GCC 12+ gives false alarms for std::variant.
         $<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>)
 endif()
