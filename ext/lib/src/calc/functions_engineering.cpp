@@ -160,7 +160,21 @@ Complex divideComplex(Complex a, Complex b) {
 
 // --- Unit conversion ---------------------------------------------------------------------
 
-enum class Quantity { Mass, Distance, Time, Pressure, Force, Energy, Power, Magnetism, Temperature, Volume, Area, Information, Speed };
+enum class Quantity {
+    Mass,
+    Distance,
+    Time,
+    Pressure,
+    Force,
+    Energy,
+    Power,
+    Magnetism,
+    Temperature,
+    Volume,
+    Area,
+    Information,
+    Speed
+};
 
 struct Unit {
     const char* name;
@@ -174,65 +188,130 @@ constexpr double kGallon = 3.785411784e-3, kUkGallon = 4.54609e-3, kGravity = 9.
 
 constexpr Unit kUnits[] = {
     // Mass (g)
-    {"g", Quantity::Mass, 1, true}, {"sg", Quantity::Mass, 14593.902937206, false}, {"lbm", Quantity::Mass, kPound, false},
-    {"u", Quantity::Mass, 1.66053906660e-24, true}, {"ozm", Quantity::Mass, kPound / 16, false},
-    {"grain", Quantity::Mass, kPound / 7000, false}, {"cwt", Quantity::Mass, kPound * 100, false},
-    {"uk_cwt", Quantity::Mass, kPound * 112, false}, {"stone", Quantity::Mass, kPound * 14, false},
-    {"ton", Quantity::Mass, kPound * 2000, false}, {"uk_ton", Quantity::Mass, kPound * 2240, false},
+    {"g", Quantity::Mass, 1, true},
+    {"sg", Quantity::Mass, 14593.902937206, false},
+    {"lbm", Quantity::Mass, kPound, false},
+    {"u", Quantity::Mass, 1.66053906660e-24, true},
+    {"ozm", Quantity::Mass, kPound / 16, false},
+    {"grain", Quantity::Mass, kPound / 7000, false},
+    {"cwt", Quantity::Mass, kPound * 100, false},
+    {"uk_cwt", Quantity::Mass, kPound * 112, false},
+    {"stone", Quantity::Mass, kPound * 14, false},
+    {"ton", Quantity::Mass, kPound * 2000, false},
+    {"uk_ton", Quantity::Mass, kPound * 2240, false},
     // Length (m)
-    {"m", Quantity::Distance, 1, true}, {"mi", Quantity::Distance, kMile, false}, {"Nmi", Quantity::Distance, 1852, false},
-    {"in", Quantity::Distance, kInch, false}, {"ft", Quantity::Distance, kFoot, false}, {"yd", Quantity::Distance, kYard, false},
-    {"ang", Quantity::Distance, 1e-10, true}, {"ell", Quantity::Distance, 1.143, false},
-    {"ly", Quantity::Distance, 9460730472580800.0, true}, {"parsec", Quantity::Distance, 3.08567758128155e16, true},
-    {"Picapt", Quantity::Distance, kInch / 72, false}, {"Pica", Quantity::Distance, kInch / 72, false},
-    {"pica", Quantity::Distance, kInch / 6, false}, {"survey_mi", Quantity::Distance, 1609.3472186944, false},
+    {"m", Quantity::Distance, 1, true},
+    {"mi", Quantity::Distance, kMile, false},
+    {"Nmi", Quantity::Distance, 1852, false},
+    {"in", Quantity::Distance, kInch, false},
+    {"ft", Quantity::Distance, kFoot, false},
+    {"yd", Quantity::Distance, kYard, false},
+    {"ang", Quantity::Distance, 1e-10, true},
+    {"ell", Quantity::Distance, 1.143, false},
+    {"ly", Quantity::Distance, 9460730472580800.0, true},
+    {"parsec", Quantity::Distance, 3.08567758128155e16, true},
+    {"Picapt", Quantity::Distance, kInch / 72, false},
+    {"Pica", Quantity::Distance, kInch / 72, false},
+    {"pica", Quantity::Distance, kInch / 6, false},
+    {"survey_mi", Quantity::Distance, 1609.3472186944, false},
     // Time (s)
-    {"yr", Quantity::Time, 31557600, false}, {"day", Quantity::Time, 86400, false}, {"d", Quantity::Time, 86400, false},
-    {"hr", Quantity::Time, 3600, false}, {"mn", Quantity::Time, 60, false}, {"min", Quantity::Time, 60, false},
-    {"sec", Quantity::Time, 1, true}, {"s", Quantity::Time, 1, true},
+    {"yr", Quantity::Time, 31557600, false},
+    {"day", Quantity::Time, 86400, false},
+    {"d", Quantity::Time, 86400, false},
+    {"hr", Quantity::Time, 3600, false},
+    {"mn", Quantity::Time, 60, false},
+    {"min", Quantity::Time, 60, false},
+    {"sec", Quantity::Time, 1, true},
+    {"s", Quantity::Time, 1, true},
     // Pressure (Pa)
-    {"Pa", Quantity::Pressure, 1, true}, {"p", Quantity::Pressure, 1, true}, {"atm", Quantity::Pressure, 101325, true},
-    {"at", Quantity::Pressure, 101325, true}, {"mmHg", Quantity::Pressure, 133.322, true},
-    {"psi", Quantity::Pressure, 6894.75729316836, false}, {"Torr", Quantity::Pressure, 101325.0 / 760, false},
+    {"Pa", Quantity::Pressure, 1, true},
+    {"p", Quantity::Pressure, 1, true},
+    {"atm", Quantity::Pressure, 101325, true},
+    {"at", Quantity::Pressure, 101325, true},
+    {"mmHg", Quantity::Pressure, 133.322, true},
+    {"psi", Quantity::Pressure, 6894.75729316836, false},
+    {"Torr", Quantity::Pressure, 101325.0 / 760, false},
     // Force (N)
-    {"N", Quantity::Force, 1, true}, {"dyn", Quantity::Force, 1e-5, true}, {"dy", Quantity::Force, 1e-5, true},
-    {"lbf", Quantity::Force, 4.4482216152605, false}, {"pond", Quantity::Force, kGravity / 1000, true},
+    {"N", Quantity::Force, 1, true},
+    {"dyn", Quantity::Force, 1e-5, true},
+    {"dy", Quantity::Force, 1e-5, true},
+    {"lbf", Quantity::Force, 4.4482216152605, false},
+    {"pond", Quantity::Force, kGravity / 1000, true},
     // Energy (J)
-    {"J", Quantity::Energy, 1, true}, {"e", Quantity::Energy, 1e-7, true}, {"c", Quantity::Energy, 4.184, true},
-    {"cal", Quantity::Energy, 4.1868, true}, {"eV", Quantity::Energy, 1.602176634e-19, true}, {"ev", Quantity::Energy, 1.602176634e-19, true},
-    {"HPh", Quantity::Energy, 2684519.53769617, false}, {"hh", Quantity::Energy, 2684519.53769617, false},
-    {"Wh", Quantity::Energy, 3600, true}, {"wh", Quantity::Energy, 3600, true}, {"flb", Quantity::Energy, 1.3558179483314, false},
-    {"BTU", Quantity::Energy, 1055.05585262, false}, {"btu", Quantity::Energy, 1055.05585262, false},
+    {"J", Quantity::Energy, 1, true},
+    {"e", Quantity::Energy, 1e-7, true},
+    {"c", Quantity::Energy, 4.184, true},
+    {"cal", Quantity::Energy, 4.1868, true},
+    {"eV", Quantity::Energy, 1.602176634e-19, true},
+    {"ev", Quantity::Energy, 1.602176634e-19, true},
+    {"HPh", Quantity::Energy, 2684519.53769617, false},
+    {"hh", Quantity::Energy, 2684519.53769617, false},
+    {"Wh", Quantity::Energy, 3600, true},
+    {"wh", Quantity::Energy, 3600, true},
+    {"flb", Quantity::Energy, 1.3558179483314, false},
+    {"BTU", Quantity::Energy, 1055.05585262, false},
+    {"btu", Quantity::Energy, 1055.05585262, false},
     // Power (W)
-    {"W", Quantity::Power, 1, true}, {"w", Quantity::Power, 1, true}, {"HP", Quantity::Power, 745.69987158227, false},
-    {"h", Quantity::Power, 745.69987158227, false}, {"PS", Quantity::Power, 735.49875, false},
-    {"T", Quantity::Magnetism, 1, true}, {"ga", Quantity::Magnetism, 1e-4, true},
+    {"W", Quantity::Power, 1, true},
+    {"w", Quantity::Power, 1, true},
+    {"HP", Quantity::Power, 745.69987158227, false},
+    {"h", Quantity::Power, 745.69987158227, false},
+    {"PS", Quantity::Power, 735.49875, false},
+    {"T", Quantity::Magnetism, 1, true},
+    {"ga", Quantity::Magnetism, 1e-4, true},
     // Volume (m³)
-    {"l", Quantity::Volume, 1e-3, true}, {"L", Quantity::Volume, 1e-3, true}, {"lt", Quantity::Volume, 1e-3, true},
-    {"tsp", Quantity::Volume, kGallon / 768, false}, {"tspm", Quantity::Volume, 5e-6, false},
-    {"tbs", Quantity::Volume, kGallon / 256, false}, {"oz", Quantity::Volume, kGallon / 128, false},
-    {"cup", Quantity::Volume, kGallon / 16, false}, {"pt", Quantity::Volume, kGallon / 8, false},
-    {"us_pt", Quantity::Volume, kGallon / 8, false}, {"uk_pt", Quantity::Volume, kUkGallon / 8, false},
-    {"qt", Quantity::Volume, kGallon / 4, false}, {"uk_qt", Quantity::Volume, kUkGallon / 4, false},
-    {"gal", Quantity::Volume, kGallon, false}, {"uk_gal", Quantity::Volume, kUkGallon, false},
-    {"m3", Quantity::Volume, 1, false}, {"in3", Quantity::Volume, kInch * kInch * kInch, false},
-    {"ft3", Quantity::Volume, kFoot * kFoot * kFoot, false}, {"yd3", Quantity::Volume, kYard * kYard * kYard, false},
-    {"barrel", Quantity::Volume, kGallon * 42, false}, {"bushel", Quantity::Volume, 0.03523907016688, false},
+    {"l", Quantity::Volume, 1e-3, true},
+    {"L", Quantity::Volume, 1e-3, true},
+    {"lt", Quantity::Volume, 1e-3, true},
+    {"tsp", Quantity::Volume, kGallon / 768, false},
+    {"tspm", Quantity::Volume, 5e-6, false},
+    {"tbs", Quantity::Volume, kGallon / 256, false},
+    {"oz", Quantity::Volume, kGallon / 128, false},
+    {"cup", Quantity::Volume, kGallon / 16, false},
+    {"pt", Quantity::Volume, kGallon / 8, false},
+    {"us_pt", Quantity::Volume, kGallon / 8, false},
+    {"uk_pt", Quantity::Volume, kUkGallon / 8, false},
+    {"qt", Quantity::Volume, kGallon / 4, false},
+    {"uk_qt", Quantity::Volume, kUkGallon / 4, false},
+    {"gal", Quantity::Volume, kGallon, false},
+    {"uk_gal", Quantity::Volume, kUkGallon, false},
+    {"m3", Quantity::Volume, 1, false},
+    {"in3", Quantity::Volume, kInch * kInch * kInch, false},
+    {"ft3", Quantity::Volume, kFoot * kFoot * kFoot, false},
+    {"yd3", Quantity::Volume, kYard * kYard * kYard, false},
+    {"barrel", Quantity::Volume, kGallon * 42, false},
+    {"bushel", Quantity::Volume, 0.03523907016688, false},
     // Area (m²)
-    {"m2", Quantity::Area, 1, false}, {"ha", Quantity::Area, 10000, false}, {"ar", Quantity::Area, 100, true},
-    {"us_acre", Quantity::Area, 4046.87260987425, false}, {"uk_acre", Quantity::Area, 4046.8564224, false},
-    {"in2", Quantity::Area, kInch * kInch, false}, {"ft2", Quantity::Area, kFoot * kFoot, false},
-    {"yd2", Quantity::Area, kYard * kYard, false}, {"mi2", Quantity::Area, kMile * kMile, false},
-    {"Morgen", Quantity::Area, 2500, false}, {"ang2", Quantity::Area, 1e-20, false},
+    {"m2", Quantity::Area, 1, false},
+    {"ha", Quantity::Area, 10000, false},
+    {"ar", Quantity::Area, 100, true},
+    {"us_acre", Quantity::Area, 4046.87260987425, false},
+    {"uk_acre", Quantity::Area, 4046.8564224, false},
+    {"in2", Quantity::Area, kInch * kInch, false},
+    {"ft2", Quantity::Area, kFoot * kFoot, false},
+    {"yd2", Quantity::Area, kYard * kYard, false},
+    {"mi2", Quantity::Area, kMile * kMile, false},
+    {"Morgen", Quantity::Area, 2500, false},
+    {"ang2", Quantity::Area, 1e-20, false},
     // Information (bit) and speed (m/s)
-    {"bit", Quantity::Information, 1, true}, {"byte", Quantity::Information, 8, true},
-    {"m/s", Quantity::Speed, 1, true}, {"m/sec", Quantity::Speed, 1, true}, {"m/h", Quantity::Speed, 1.0 / 3600, true},
-    {"m/hr", Quantity::Speed, 1.0 / 3600, true}, {"mph", Quantity::Speed, kMile / 3600, false},
-    {"kn", Quantity::Speed, 1852.0 / 3600, false}, {"admkn", Quantity::Speed, 1853.184 / 3600, false},
+    {"bit", Quantity::Information, 1, true},
+    {"byte", Quantity::Information, 8, true},
+    {"m/s", Quantity::Speed, 1, true},
+    {"m/sec", Quantity::Speed, 1, true},
+    {"m/h", Quantity::Speed, 1.0 / 3600, true},
+    {"m/hr", Quantity::Speed, 1.0 / 3600, true},
+    {"mph", Quantity::Speed, kMile / 3600, false},
+    {"kn", Quantity::Speed, 1852.0 / 3600, false},
+    {"admkn", Quantity::Speed, 1853.184 / 3600, false},
     // Temperature is handled separately
-    {"C", Quantity::Temperature, 1, false}, {"cel", Quantity::Temperature, 1, false}, {"F", Quantity::Temperature, 1, false},
-    {"fah", Quantity::Temperature, 1, false}, {"K", Quantity::Temperature, 1, true}, {"kel", Quantity::Temperature, 1, true},
-    {"Rank", Quantity::Temperature, 1, false}, {"Reau", Quantity::Temperature, 1, false},
+    {"C", Quantity::Temperature, 1, false},
+    {"cel", Quantity::Temperature, 1, false},
+    {"F", Quantity::Temperature, 1, false},
+    {"fah", Quantity::Temperature, 1, false},
+    {"K", Quantity::Temperature, 1, true},
+    {"kel", Quantity::Temperature, 1, true},
+    {"Rank", Quantity::Temperature, 1, false},
+    {"Reau", Quantity::Temperature, 1, false},
 };
 
 struct FoundUnit {
@@ -249,17 +328,18 @@ FoundUnit findUnit(std::string_view name) {
         double factor;
         bool binary;
     };
-    static constexpr Prefix kPrefixes[] = {
-        {"da", 1e1, false}, {"ki", 1024.0, true}, {"Mi", 1048576.0, true}, {"Gi", 1073741824.0, true}, {"Ti", 1099511627776.0, true},
-        {"Pi", 1125899906842624.0, true}, {"Y", 1e24, false}, {"Z", 1e21, false}, {"E", 1e18, false}, {"P", 1e15, false},
-        {"T", 1e12, false}, {"G", 1e9, false}, {"M", 1e6, false}, {"k", 1e3, false}, {"h", 1e2, false}, {"e", 1e1, false},
-        {"d", 1e-1, false}, {"c", 1e-2, false}, {"m", 1e-3, false}, {"u", 1e-6, false}, {"n", 1e-9, false}, {"p", 1e-12, false},
+    static constexpr Prefix kPrefixes[] = {{"da", 1e1, false}, {"ki", 1024.0, true}, {"Mi", 1048576.0, true},
+        {"Gi", 1073741824.0, true}, {"Ti", 1099511627776.0, true}, {"Pi", 1125899906842624.0, true}, {"Y", 1e24, false},
+        {"Z", 1e21, false}, {"E", 1e18, false}, {"P", 1e15, false}, {"T", 1e12, false}, {"G", 1e9, false},
+        {"M", 1e6, false}, {"k", 1e3, false}, {"h", 1e2, false}, {"e", 1e1, false}, {"d", 1e-1, false},
+        {"c", 1e-2, false}, {"m", 1e-3, false}, {"u", 1e-6, false}, {"n", 1e-9, false}, {"p", 1e-12, false},
         {"f", 1e-15, false}, {"a", 1e-18, false}, {"z", 1e-21, false}, {"y", 1e-24, false}};
     for (const Prefix& p : kPrefixes) {
         if (!text::startsWith(name, p.text)) continue;
         const std::string_view rest = name.substr(p.text.size());
         for (const Unit& u : kUnits) {
-            if (rest == u.name && u.prefixes && (!p.binary || u.quantity == Quantity::Information)) return {&u, u.factor * p.factor};
+            if (rest == u.name && u.prefixes && (!p.binary || u.quantity == Quantity::Information))
+                return {&u, u.factor * p.factor};
         }
     }
     fail(ErrorCode::NA);
@@ -324,10 +404,18 @@ constexpr auto kErfc = [](Call& c) -> Value { return std::erfc(c.number(0)); };
 
 std::vector<FunctionInfo> engineeringFunctions() {
     return {
-        {"BIN2DEC", 1, 1, "V", convertBase<2, 10>, kNoBooleans}, {"BIN2OCT", 1, 2, "V", convertBase<2, 8>, kNoBooleans}, {"BIN2HEX", 1, 2, "V", convertBase<2, 16>, kNoBooleans},
-        {"OCT2BIN", 1, 2, "V", convertBase<8, 2>, kNoBooleans}, {"OCT2DEC", 1, 1, "V", convertBase<8, 10>, kNoBooleans}, {"OCT2HEX", 1, 2, "V", convertBase<8, 16>, kNoBooleans},
-        {"DEC2BIN", 1, 2, "V", convertBase<10, 2>, kNoBooleans}, {"DEC2OCT", 1, 2, "V", convertBase<10, 8>, kNoBooleans}, {"DEC2HEX", 1, 2, "V", convertBase<10, 16>, kNoBooleans},
-        {"HEX2BIN", 1, 2, "V", convertBase<16, 2>, kNoBooleans}, {"HEX2OCT", 1, 2, "V", convertBase<16, 8>, kNoBooleans}, {"HEX2DEC", 1, 1, "V", convertBase<16, 10>, kNoBooleans},
+        {"BIN2DEC", 1, 1, "V", convertBase<2, 10>, kNoBooleans},
+        {"BIN2OCT", 1, 2, "V", convertBase<2, 8>, kNoBooleans},
+        {"BIN2HEX", 1, 2, "V", convertBase<2, 16>, kNoBooleans},
+        {"OCT2BIN", 1, 2, "V", convertBase<8, 2>, kNoBooleans},
+        {"OCT2DEC", 1, 1, "V", convertBase<8, 10>, kNoBooleans},
+        {"OCT2HEX", 1, 2, "V", convertBase<8, 16>, kNoBooleans},
+        {"DEC2BIN", 1, 2, "V", convertBase<10, 2>, kNoBooleans},
+        {"DEC2OCT", 1, 2, "V", convertBase<10, 8>, kNoBooleans},
+        {"DEC2HEX", 1, 2, "V", convertBase<10, 16>, kNoBooleans},
+        {"HEX2BIN", 1, 2, "V", convertBase<16, 2>, kNoBooleans},
+        {"HEX2OCT", 1, 2, "V", convertBase<16, 8>, kNoBooleans},
+        {"HEX2DEC", 1, 1, "V", convertBase<16, 10>, kNoBooleans},
 
         {"BITAND", 2, 2, "V", [](Call& c) -> Value { return static_cast<double>(bits(c, 0) & bits(c, 1)); }},
         {"BITOR", 2, 2, "V", [](Call& c) -> Value { return static_cast<double>(bits(c, 0) | bits(c, 1)); }},
@@ -347,62 +435,80 @@ std::vector<FunctionInfo> engineeringFunctions() {
         {"GESTEP", 1, 2, "V", [](Call& c) -> Value { return c.number(0) >= c.number(1, 0) ? 1 : 0; }, kNoBooleans},
         {"CONVERT", 3, 3, "V", convert, kNoBooleans},
 
-        {"COMPLEX", 2, 3, "V", [](Call& c) -> Value {
-             const std::string suffix = c.text(2, "i");
-             if (suffix != "i" && suffix != "j") return ErrorCode::Value;
-             return formatComplex(Complex(c.number(0), c.number(1)), suffix[0]);
-         }, kNoBooleans},
+        {"COMPLEX", 2, 3, "V",
+            [](Call& c) -> Value {
+                const std::string suffix = c.text(2, "i");
+                if (suffix != "i" && suffix != "j") return ErrorCode::Value;
+                return formatComplex(Complex(c.number(0), c.number(1)), suffix[0]);
+            },
+            kNoBooleans},
         {"IMABS", 1, 1, "V", [](Call& c) -> Value { return std::abs(complexArgument(c, 0)); }},
         {"IMAGINARY", 1, 1, "V", [](Call& c) -> Value { return complexArgument(c, 0).imag(); }},
         {"IMREAL", 1, 1, "V", [](Call& c) -> Value { return complexArgument(c, 0).real(); }},
-        {"IMARGUMENT", 1, 1, "V", [](Call& c) -> Value {
-             const Complex z = complexArgument(c, 0);
-             return z == Complex(0, 0) ? Value(ErrorCode::Div0) : Value(std::arg(z));
-         }},
-        {"IMCONJUGATE", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::conj(z); }); }},
+        {"IMARGUMENT", 1, 1, "V",
+            [](Call& c) -> Value {
+                const Complex z = complexArgument(c, 0);
+                return z == Complex(0, 0) ? Value(ErrorCode::Div0) : Value(std::arg(z));
+            }},
+        {"IMCONJUGATE", 1, 1, "V",
+            [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::conj(z); }); }},
         {"IMCOS", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::cos(z); }); }},
         {"IMCOSH", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::cosh(z); }); }},
-        {"IMCOT", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(std::cos(z), std::sin(z)); }); }},
-        {"IMCSC", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::sin(z)); }); }},
-        {"IMCSCH", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::sinh(z)); }); }},
+        {"IMCOT", 1, 1, "V",
+            [](Call& c) -> Value {
+                return mapComplex(c, [](Complex z) { return divideComplex(std::cos(z), std::sin(z)); });
+            }},
+        {"IMCSC", 1, 1, "V",
+            [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::sin(z)); }); }},
+        {"IMCSCH", 1, 1, "V",
+            [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::sinh(z)); }); }},
         {"IMEXP", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::exp(z); }); }},
-        {"IMLN", 1, 1, "V", [](Call& c) -> Value {
-             return mapComplex(c, [](Complex z) {
-                 require(z != Complex(0, 0));
-                 return std::log(z);
-             });
-         }},
-        {"IMLOG10", 1, 1, "V", [](Call& c) -> Value {
-             return mapComplex(c, [](Complex z) {
-                 require(z != Complex(0, 0));
-                 return std::log(z) / std::log(10.0);
-             });
-         }},
-        {"IMLOG2", 1, 1, "V", [](Call& c) -> Value {
-             return mapComplex(c, [](Complex z) {
-                 require(z != Complex(0, 0));
-                 return std::log(z) / std::log(2.0);
-             });
-         }},
-        {"IMPOWER", 2, 2, "V", [](Call& c) -> Value {
-             const double n = c.number(1);
-             return mapComplex(c, [&](Complex z) {
-                 if (z == Complex(0, 0)) {
-                     require(n > 0);
-                     return z;
-                 }
-                 return std::polar(std::pow(std::abs(z), n), std::arg(z) * n);
-             });
-         }},
-        {"IMSEC", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::cos(z)); }); }},
-        {"IMSECH", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::cosh(z)); }); }},
+        {"IMLN", 1, 1, "V",
+            [](Call& c) -> Value {
+                return mapComplex(c, [](Complex z) {
+                    require(z != Complex(0, 0));
+                    return std::log(z);
+                });
+            }},
+        {"IMLOG10", 1, 1, "V",
+            [](Call& c) -> Value {
+                return mapComplex(c, [](Complex z) {
+                    require(z != Complex(0, 0));
+                    return std::log(z) / std::log(10.0);
+                });
+            }},
+        {"IMLOG2", 1, 1, "V",
+            [](Call& c) -> Value {
+                return mapComplex(c, [](Complex z) {
+                    require(z != Complex(0, 0));
+                    return std::log(z) / std::log(2.0);
+                });
+            }},
+        {"IMPOWER", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double n = c.number(1);
+                return mapComplex(c, [&](Complex z) {
+                    if (z == Complex(0, 0)) {
+                        require(n > 0);
+                        return z;
+                    }
+                    return std::polar(std::pow(std::abs(z), n), std::arg(z) * n);
+                });
+            }},
+        {"IMSEC", 1, 1, "V",
+            [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::cos(z)); }); }},
+        {"IMSECH", 1, 1, "V",
+            [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return divideComplex(1.0, std::cosh(z)); }); }},
         {"IMSIN", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::sin(z); }); }},
         {"IMSINH", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::sinh(z); }); }},
         {"IMSQRT", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::sqrt(z); }); }},
         {"IMTAN", 1, 1, "V", [](Call& c) -> Value { return mapComplex(c, [](Complex z) { return std::tan(z); }); }},
-        {"IMSUM", 1, -1, "R", [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a + b; }); }},
-        {"IMPRODUCT", 1, -1, "R", [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a * b; }); }},
-        {"IMSUB", 2, 2, "R", [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a - b; }); }},
+        {"IMSUM", 1, -1, "R",
+            [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a + b; }); }},
+        {"IMPRODUCT", 1, -1, "R",
+            [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a * b; }); }},
+        {"IMSUB", 2, 2, "R",
+            [](Call& c) -> Value { return foldComplex(c, [](Complex a, Complex b) { return a - b; }); }},
         {"IMDIV", 2, 2, "R", [](Call& c) -> Value { return foldComplex(c, divideComplex); }},
     };
 }

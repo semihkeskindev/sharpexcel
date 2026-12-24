@@ -9,7 +9,12 @@ using namespace sharpexcel;
 TEST(cell_values) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "text").setCellValue("A2", 42).setCellValue("A3", 1.5).setCellValue("A4", true).setCellValue("A5", "=A2*2").setCellValue("A6", "00123");
+    s.setCellValue("A1", "text")
+        .setCellValue("A2", 42)
+        .setCellValue("A3", 1.5)
+        .setCellValue("A4", true)
+        .setCellValue("A5", "=A2*2")
+        .setCellValue("A6", "00123");
     EQUAL(s.getCell("A1").getDataType(), DataType::String);
     EQUAL(s.getCell("A2").getValue(), 42);
     EQUAL(s.getCell("A4").getValue(), true);
@@ -207,7 +212,14 @@ TEST(value_binder) {
     Worksheet& s = wb.getActiveSheet();
     wb.setValueBinder(std::make_shared<AdvancedValueBinder>("de"));
     wb.setLocale("de");
-    s.setCellValue("A1", "1.250,50").setCellValue("A2", "18 %").setCellValue("A3", "23.12.2026").setCellValue("A4", "WAHR").setCellValue("A5", "hello").setCellValue("A6", "€1.250,00").setCellValue("A7", "a\nb").setCellValue("A8", "=1+1");
+    s.setCellValue("A1", "1.250,50")
+        .setCellValue("A2", "18 %")
+        .setCellValue("A3", "23.12.2026")
+        .setCellValue("A4", "WAHR")
+        .setCellValue("A5", "hello")
+        .setCellValue("A6", "€1.250,00")
+        .setCellValue("A7", "a\nb")
+        .setCellValue("A8", "=1+1");
     EQUAL(s.getCell("A1").getValue(), 1250.5);
     NEAR(s.getCell("A2").getValue().number(), 0.18);
     EQUAL(s.getCell("A2").getFormattedValue(), "18%");
@@ -236,11 +248,13 @@ TEST(formula_that_cannot_be_calculated_does_not_prevent_saving) {
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", "=A1+1").setCellValue("A2", "=UNKNOWN(1)").setCellValue("A3", "=\"(\"&'a(b'!A1");
     s.getColumnDimension("A").setAutoSize();
-    for (const char* type : {"Xlsx", "Xls", "Ods", "Csv", "Html"}) CHECK(!IOFactory::createWriter(wb, type)->saveToMemory().empty());
+    for (const char* type : {"Xlsx", "Xls", "Ods", "Csv", "Html"})
+        CHECK(!IOFactory::createWriter(wb, type)->saveToMemory().empty());
     // No file that Excel would treat as damaged is produced.
     for (const char* formula : {"=SUM(1", "=1)", "=\"a", "={1,2", "=(1}"}) {
         s.setCellValue("A3", formula);
-        for (const char* type : {"Xlsx", "Xls", "Ods"}) THROWS(IOFactory::createWriter(wb, type)->saveToMemory(), WriterException);
+        for (const char* type : {"Xlsx", "Xls", "Ods"})
+            THROWS(IOFactory::createWriter(wb, type)->saveToMemory(), WriterException);
     }
 }
 
@@ -248,7 +262,8 @@ TEST(row_height_limit) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("A1", 1).getRowDimension(1).setRowHeight(1000);
     for (const char* type : {"Xlsx", "Xls"}) {
-        const auto back = IOFactory::createReader(type)->loadFromMemory(IOFactory::createWriter(wb, type)->saveToMemory());
+        const auto back =
+            IOFactory::createReader(type)->loadFromMemory(IOFactory::createWriter(wb, type)->saveToMemory());
         EQUAL(back->getSheet(0).getRowDimensions().at(1).height, 409.5);
     }
 }
@@ -306,10 +321,14 @@ TEST(range_set) {
         std::vector<CellRange> plain;
         const std::uint32_t rows = round % 3 == 0 ? 40 : round % 3 == 1 ? 3000 : kMaxRow;
         for (int step = 0; step < 400; ++step) {
-            const std::uint32_t column = 1 + static_cast<std::uint32_t>(random() % 30), row = 1 + static_cast<std::uint32_t>(random() % rows);
-            const std::uint32_t height = random() % 8 == 0 ? static_cast<std::uint32_t>(random() % rows) : static_cast<std::uint32_t>(random() % 4);
-            const CellRange range(column, row, std::min(kMaxColumn, column + static_cast<std::uint32_t>(random() % 4)), std::min(kMaxRow, row + height));
-            const auto found = std::find_if(plain.begin(), plain.end(), [&](const CellRange& r) { return r.intersects(range); });
+            const std::uint32_t column = 1 + static_cast<std::uint32_t>(random() % 30),
+                                row = 1 + static_cast<std::uint32_t>(random() % rows);
+            const std::uint32_t height = random() % 8 == 0 ? static_cast<std::uint32_t>(random() % rows)
+                                                           : static_cast<std::uint32_t>(random() % 4);
+            const CellRange range(column, row, std::min(kMaxColumn, column + static_cast<std::uint32_t>(random() % 4)),
+                std::min(kMaxRow, row + height));
+            const auto found =
+                std::find_if(plain.begin(), plain.end(), [&](const CellRange& r) { return r.intersects(range); });
             const CellRange* const overlap = set.overlapping(range);
             CHECK((overlap != nullptr) == (found != plain.end()) && (!overlap || overlap->intersects(range)));
             if (!overlap) {
@@ -322,7 +341,8 @@ TEST(range_set) {
             }
             CHECK(set.items().size() == plain.size());
             const CellRange* const at = set.find(range.first);
-            const auto expected = std::find_if(plain.begin(), plain.end(), [&](const CellRange& r) { return r.contains(range.first); });
+            const auto expected =
+                std::find_if(plain.begin(), plain.end(), [&](const CellRange& r) { return r.contains(range.first); });
             CHECK((at != nullptr) == (expected != plain.end()) && (!at || *at == *expected));
         }
     }

@@ -26,12 +26,9 @@ int main(int argc, char** argv) {
 
         // Data
         sheet.fromArray({{"Product", "Region", "Quantity", "Unit price", "Amount", "Status"},
-                         {"Tea", "North", 120, 45.5},
-                         {"Hazelnuts", "North", 80, 310},
-                         {"Figs", "West", 45, 275.25},
-                         {"Grapes", "West", 200, 62.9},
-                         {"Peaches", "South", 150, 38.4}},
-                        "A3");
+                            {"Tea", "North", 120, 45.5}, {"Hazelnuts", "North", 80, 310}, {"Figs", "West", 45, 275.25},
+                            {"Grapes", "West", 200, 62.9}, {"Peaches", "South", 150, 38.4}},
+            "A3");
         const std::uint32_t first = 4, last = 8;
         for (std::uint32_t row = first; row <= last; ++row) {
             const std::string r = std::to_string(row);
@@ -65,14 +62,19 @@ int main(int argc, char** argv) {
 
         // Chart
         Chart chart(ChartType::Column, "Amount by product");
-        chart.addSeries({"Sales!$E$3", "Sales!$A$4:$A$8", "Sales!$E$4:$E$8", Color("1F4E78")}).setPosition("A13", "G28");
+        chart.addSeries({"Sales!$E$3", "Sales!$A$4:$A$8", "Sales!$E$4:$E$8", Color("1F4E78")})
+            .setPosition("A13", "G28");
         chart.legend = LegendPosition::None;
         sheet.addChart(chart);
 
         // View and printing
         sheet.freezePane("A4");
         sheet.setAutoFilter("A3:F8");
-        sheet.getPageSetup().setPaperSize(PaperSize::A4).setOrientation(Orientation::Portrait).setFitToWidth(1).setFitToHeight(0);
+        sheet.getPageSetup()
+            .setPaperSize(PaperSize::A4)
+            .setOrientation(Orientation::Portrait)
+            .setFitToWidth(1)
+            .setFitToHeight(0);
         sheet.getHeaderFooter().setOddFooter("&L&D&RPage &P / &N");
 
         IOFactory::save(workbook, path);

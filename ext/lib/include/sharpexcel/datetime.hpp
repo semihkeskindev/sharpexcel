@@ -21,8 +21,7 @@ struct DateTime {
 namespace Date {
 
 /// Months and days may overflow: toSerial(2026, 14, 1) = 1 February 2027
-double toSerial(int year, int month, int day, int hour = 0, int minute = 0, double second = 0,
-                bool date1904 = false);
+double toSerial(int year, int month, int day, int hour = 0, int minute = 0, double second = 0, bool date1904 = false);
 double toSerial(const DateTime& t, bool date1904 = false);
 
 /// Resolves to the millisecond. Excel's fictitious 29 February 1900 (serial 60) is preserved.

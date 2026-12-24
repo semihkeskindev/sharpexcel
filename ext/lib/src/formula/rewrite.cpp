@@ -38,25 +38,24 @@ std::string rewrite(std::string_view source, const std::function<std::optional<s
 bool sameSheet(std::string_view a, std::string_view b) { return text::lower(a) == text::lower(b); }
 
 /// Functions added in Excel 2010 and later that need the _xlfn. prefix in files (sorted).
-constexpr std::string_view kFutureFunctions[] = {
-    "ACOT", "ACOTH", "AGGREGATE", "ANCHORARRAY", "ARABIC", "ARRAYTOTEXT", "BASE", "BETA.DIST", "BETA.INV",
-    "BINOM.DIST", "BINOM.DIST.RANGE", "BINOM.INV", "BITAND", "BITLSHIFT", "BITOR", "BITRSHIFT", "BITXOR", "BYCOL",
-    "BYROW", "CEILING.MATH", "CEILING.PRECISE", "CHISQ.DIST", "CHISQ.DIST.RT", "CHISQ.INV", "CHISQ.INV.RT",
-    "CHISQ.TEST", "CHOOSECOLS", "CHOOSEROWS", "COMBINA", "CONCAT", "CONFIDENCE.NORM", "CONFIDENCE.T", "COT", "COTH",
-    "COVARIANCE.P", "COVARIANCE.S", "CSC", "CSCH", "DAYS", "DECIMAL", "DROP", "ENCODEURL", "ERF.PRECISE",
-    "ERFC.PRECISE", "EXPAND", "EXPON.DIST", "F.DIST", "F.DIST.RT", "F.INV", "F.INV.RT", "F.TEST", "FILTER",
-    "FILTERXML", "FLOOR.MATH", "FLOOR.PRECISE", "FORECAST.ETS", "FORECAST.ETS.CONFINT", "FORECAST.ETS.SEASONALITY",
-    "FORECAST.ETS.STAT", "FORECAST.LINEAR", "FORMULATEXT", "GAMMA", "GAMMA.DIST", "GAMMA.INV", "GAMMALN.PRECISE",
-    "GAUSS", "HSTACK", "HYPGEOM.DIST", "IFNA", "IFS", "IMAGE", "IMCOSH", "IMCOT", "IMCSC", "IMCSCH", "IMSEC",
-    "IMSECH", "IMSINH", "IMTAN", "ISFORMULA", "ISOMITTED", "ISOWEEKNUM", "LAMBDA", "LET", "LOGNORM.DIST",
-    "LOGNORM.INV", "MAKEARRAY", "MAP", "MAXIFS", "MINIFS", "MODE.MULT", "MODE.SNGL", "MUNIT", "NEGBINOM.DIST",
-    "NORM.DIST", "NORM.INV", "NORM.S.DIST", "NORM.S.INV", "NUMBERVALUE", "PDURATION", "PERCENTILE.EXC",
+constexpr std::string_view kFutureFunctions[] = {"ACOT", "ACOTH", "AGGREGATE", "ANCHORARRAY", "ARABIC", "ARRAYTOTEXT",
+    "BASE", "BETA.DIST", "BETA.INV", "BINOM.DIST", "BINOM.DIST.RANGE", "BINOM.INV", "BITAND", "BITLSHIFT", "BITOR",
+    "BITRSHIFT", "BITXOR", "BYCOL", "BYROW", "CEILING.MATH", "CEILING.PRECISE", "CHISQ.DIST", "CHISQ.DIST.RT",
+    "CHISQ.INV", "CHISQ.INV.RT", "CHISQ.TEST", "CHOOSECOLS", "CHOOSEROWS", "COMBINA", "CONCAT", "CONFIDENCE.NORM",
+    "CONFIDENCE.T", "COT", "COTH", "COVARIANCE.P", "COVARIANCE.S", "CSC", "CSCH", "DAYS", "DECIMAL", "DROP",
+    "ENCODEURL", "ERF.PRECISE", "ERFC.PRECISE", "EXPAND", "EXPON.DIST", "F.DIST", "F.DIST.RT", "F.INV", "F.INV.RT",
+    "F.TEST", "FILTER", "FILTERXML", "FLOOR.MATH", "FLOOR.PRECISE", "FORECAST.ETS", "FORECAST.ETS.CONFINT",
+    "FORECAST.ETS.SEASONALITY", "FORECAST.ETS.STAT", "FORECAST.LINEAR", "FORMULATEXT", "GAMMA", "GAMMA.DIST",
+    "GAMMA.INV", "GAMMALN.PRECISE", "GAUSS", "HSTACK", "HYPGEOM.DIST", "IFNA", "IFS", "IMAGE", "IMCOSH", "IMCOT",
+    "IMCSC", "IMCSCH", "IMSEC", "IMSECH", "IMSINH", "IMTAN", "ISFORMULA", "ISOMITTED", "ISOWEEKNUM", "LAMBDA", "LET",
+    "LOGNORM.DIST", "LOGNORM.INV", "MAKEARRAY", "MAP", "MAXIFS", "MINIFS", "MODE.MULT", "MODE.SNGL", "MUNIT",
+    "NEGBINOM.DIST", "NORM.DIST", "NORM.INV", "NORM.S.DIST", "NORM.S.INV", "NUMBERVALUE", "PDURATION", "PERCENTILE.EXC",
     "PERCENTILE.INC", "PERCENTRANK.EXC", "PERCENTRANK.INC", "PERMUTATIONA", "PHI", "POISSON.DIST", "QUARTILE.EXC",
     "QUARTILE.INC", "QUERYSTRING", "RANDARRAY", "RANK.AVG", "RANK.EQ", "REDUCE", "RRI", "SCAN", "SEC", "SECH",
     "SEQUENCE", "SHEET", "SHEETS", "SINGLE", "SKEW.P", "SORT", "SORTBY", "STDEV.P", "STDEV.S", "SWITCH", "T.DIST",
-    "T.DIST.2T", "T.DIST.RT", "T.INV", "T.INV.2T", "T.TEST", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN",
-    "TEXTSPLIT", "TOCOL", "TOROW", "UNICHAR", "UNICODE", "UNIQUE", "VALUETOTEXT", "VAR.P", "VAR.S", "VSTACK",
-    "WEBSERVICE", "WEIBULL.DIST", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH", "XOR", "Z.TEST"};
+    "T.DIST.2T", "T.DIST.RT", "T.INV", "T.INV.2T", "T.TEST", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN", "TEXTSPLIT",
+    "TOCOL", "TOROW", "UNICHAR", "UNICODE", "UNIQUE", "VALUETOTEXT", "VAR.P", "VAR.S", "VSTACK", "WEBSERVICE",
+    "WEIBULL.DIST", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH", "XOR", "Z.TEST"};
 
 /// The prefix of the function in files; empty for older functions.
 std::string_view prefixOf(std::string_view name) {
@@ -274,7 +273,8 @@ struct Selector {
     }
 };
 
-std::string resolveTable(const Table& table, const Selector& s, std::string_view ownSheet, const std::optional<CellAddress>& cell) {
+std::string resolveTable(
+    const Table& table, const Selector& s, std::string_view ownSheet, const std::optional<CellAddress>& cell) {
     const auto columnOf = [&](const std::string& name) -> std::uint32_t {
         const auto it = table.columns.find(text::lower(name));
         return it == table.columns.end() ? 0 : table.range.first.column + it->second;
@@ -292,12 +292,15 @@ std::string resolveTable(const Table& table, const Selector& s, std::string_view
         r.first.row = r.last.row = cell->row;
     } else if (!s.all) {
         const bool data = s.data || (!s.headers && !s.totals);
-        if ((s.headers && !data && table.headerRows == 0) || (s.totals && !data && table.totalsRows == 0)) return "#REF!";
+        if ((s.headers && !data && table.headerRows == 0) || (s.totals && !data && table.totalsRows == 0))
+            return "#REF!";
         if (!s.headers) r.first.row = data ? top + table.headerRows : bottom - table.totalsRows + 1;
         if (!s.totals) r.last.row = data ? bottom - table.totalsRows : top + table.headerRows - 1;
         if (r.first.row > r.last.row) return "#REF!";
     }
-    const auto text = [&](CellAddress a) { return "$" + columnLetter(a.column) + (s.thisRow ? "" : "$") + std::to_string(a.row); };
+    const auto text = [&](CellAddress a) {
+        return "$" + columnLetter(a.column) + (s.thisRow ? "" : "$") + std::to_string(a.row);
+    };
     std::string out = sameSheet(table.sheet, ownSheet) ? "" : quoteSheetName(table.sheet) + "!";
     out += text(r.first);
     if (!r.isSingleCell()) out += ":" + text(r.last);
@@ -316,14 +319,17 @@ const Table* TableSet::find(std::string_view name) const {
     return it == tables_.end() ? nullptr : &it->second;
 }
 
-std::string resolveTables(std::string_view formula, const TableSet& tables, std::string_view ownSheet, const std::optional<CellAddress>& cell) {
+std::string resolveTables(std::string_view formula, const TableSet& tables, std::string_view ownSheet,
+    const std::optional<CellAddress>& cell) {
     if (tables.empty() || formula.find('[') == std::string_view::npos) return std::string(formula);
     return rewrite(formula, [&](const Token& token) -> std::optional<std::string> {
         if (token.type != TokenType::Unsupported || token.text.empty() || token.text.back() != ']') return std::nullopt;
         const std::size_t bracket = token.text.find('[');
         const Table* table = tables.find(std::string_view(token.text).substr(0, bracket));
         Selector selector;
-        if (!table || !selector.parse(std::string_view(token.text).substr(bracket + 1, token.text.size() - bracket - 2))) return std::nullopt;
+        if (!table ||
+            !selector.parse(std::string_view(token.text).substr(bracket + 1, token.text.size() - bracket - 2)))
+            return std::nullopt;
         return resolveTable(*table, selector, ownSheet, cell);
     });
 }

@@ -31,12 +31,10 @@ std::string toRoman(int number, int form) {
         const char* text;
         int form;
     };
-    static constexpr Symbol kSymbols[] = {
-        {1000, "M", 0}, {999, "IM", 4}, {995, "VM", 3}, {990, "XM", 2}, {950, "LM", 1}, {900, "CM", 0},
-        {500, "D", 0},  {499, "ID", 4}, {495, "VD", 3}, {490, "XD", 2}, {450, "LD", 1}, {400, "CD", 0},
-        {100, "C", 0},  {99, "IC", 2},  {95, "VC", 1},  {90, "XC", 0},  {50, "L", 0},   {49, "IL", 2},
-        {45, "VL", 1},  {40, "XL", 0},  {10, "X", 0},   {9, "IX", 0},   {5, "V", 0},    {4, "IV", 0},
-        {1, "I", 0}};
+    static constexpr Symbol kSymbols[] = {{1000, "M", 0}, {999, "IM", 4}, {995, "VM", 3}, {990, "XM", 2},
+        {950, "LM", 1}, {900, "CM", 0}, {500, "D", 0}, {499, "ID", 4}, {495, "VD", 3}, {490, "XD", 2}, {450, "LD", 1},
+        {400, "CD", 0}, {100, "C", 0}, {99, "IC", 2}, {95, "VC", 1}, {90, "XC", 0}, {50, "L", 0}, {49, "IL", 2},
+        {45, "VL", 1}, {40, "XL", 0}, {10, "X", 0}, {9, "IX", 0}, {5, "V", 0}, {4, "IV", 0}, {1, "I", 0}};
     std::string out;
     for (const Symbol& s : kSymbols) {
         if (s.form > form) continue;
@@ -126,7 +124,8 @@ struct AggregateOptions {
     bool skipNested = false;
 };
 
-void gather(const Call& c, std::size_t i, const AggregateOptions& options, std::vector<double>& numbers, std::size_t& filled) {
+void gather(
+    const Call& c, std::size_t i, const AggregateOptions& options, std::vector<double>& numbers, std::size_t& filled) {
     const auto take = [&](const Value& v) {
         if (v.isEmpty()) return;
         if (v.isError()) {
@@ -147,13 +146,15 @@ void gather(const Call& c, std::size_t i, const AggregateOptions& options, std::
             if (options.skipHidden || options.skipFiltered) {
                 const auto row = rows.find(cell.getRow());
                 if (row != rows.end() && !row->second.visible) {
-                    const bool filtered = filter && filter->range.contains(CellAddress{filter->range.first.column, cell.getRow()});
+                    const bool filtered =
+                        filter && filter->range.contains(CellAddress{filter->range.first.column, cell.getRow()});
                     if (options.skipHidden || filtered) return;
                 }
             }
             if (options.skipNested && cell.isFormula()) {
                 const std::string formula = text::asciiUpper(cell.getValue().formula().text);
-                if (formula.find("SUBTOTAL(") != std::string::npos || formula.find("AGGREGATE(") != std::string::npos) return;
+                if (formula.find("SUBTOTAL(") != std::string::npos || formula.find("AGGREGATE(") != std::string::npos)
+                    return;
             }
             take(v);
         });
@@ -210,9 +211,9 @@ std::vector<double> selectedByOne(const Call& c) {
     if (c.has(2)) {
         const Area& target = c.areas(2).at(0);
         const CellAddress origin = target.range.first;
-        values = c.context.engine.areaArray(
-            {target.sheet, CellRange(origin.column, origin.row, std::min(kMaxColumn, origin.column + range.columnCount() - 1),
-                                     std::min(kMaxRow, origin.row + range.rowCount() - 1))});
+        values = c.context.engine.areaArray({target.sheet,
+            CellRange(origin.column, origin.row, std::min(kMaxColumn, origin.column + range.columnCount() - 1),
+                std::min(kMaxRow, origin.row + range.rowCount() - 1))});
     }
     const Criterion criterion(c.scalar(1));
     std::vector<double> out;
@@ -248,39 +249,45 @@ std::vector<FunctionInfo> mathFunctions() {
         {"ASIN", 1, 1, "V", [](Call& c) -> Value { return std::asin(c.number(0)); }},
         {"ASINH", 1, 1, "V", [](Call& c) -> Value { return std::asinh(c.number(0)); }},
         {"ATAN", 1, 1, "V", [](Call& c) -> Value { return std::atan(c.number(0)); }},
-        {"ATAN2", 2, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0), y = c.number(1);
-             if (x == 0 && y == 0) return ErrorCode::Div0;
-             return std::atan2(y, x);
-         }},
+        {"ATAN2", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), y = c.number(1);
+                if (x == 0 && y == 0) return ErrorCode::Div0;
+                return std::atan2(y, x);
+            }},
         {"ATANH", 1, 1, "V", [](Call& c) -> Value { return std::atanh(c.number(0)); }},
         {"COS", 1, 1, "V", [](Call& c) -> Value { return std::cos(c.number(0)); }},
         {"COSH", 1, 1, "V", [](Call& c) -> Value { return std::cosh(c.number(0)); }},
-        {"COT", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::tan(x));
-         }},
-        {"COTH", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::tanh(x));
-         }},
-        {"CSC", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::sin(x));
-         }},
-        {"CSCH", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::sinh(x));
-         }},
+        {"COT", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::tan(x));
+            }},
+        {"COTH", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::tanh(x));
+            }},
+        {"CSC", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::sin(x));
+            }},
+        {"CSCH", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return x == 0 ? Value(ErrorCode::Div0) : Value(1 / std::sinh(x));
+            }},
         {"DEGREES", 1, 1, "V", [](Call& c) -> Value { return c.number(0) * 180 / kPi; }},
         {"EXP", 1, 1, "V", [](Call& c) -> Value { return std::exp(c.number(0)); }},
         {"LN", 1, 1, "V", [](Call& c) -> Value { return std::log(c.number(0)); }},
-        {"LOG", 1, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0), base = c.given(1) ? c.number(1) : 10;
-             if (x <= 0 || base <= 0) return ErrorCode::Num;
-             if (base == 1) return ErrorCode::Div0;
-             return base == 10 ? std::log10(x) : base == 2 ? std::log2(x) : std::log(x) / std::log(base);
-         }},
+        {"LOG", 1, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), base = c.given(1) ? c.number(1) : 10;
+                if (x <= 0 || base <= 0) return ErrorCode::Num;
+                if (base == 1) return ErrorCode::Div0;
+                return base == 10 ? std::log10(x) : base == 2 ? std::log2(x) : std::log(x) / std::log(base);
+            }},
         {"LOG10", 1, 1, "V", [](Call& c) -> Value { return std::log10(c.number(0)); }},
         {"PI", 0, 0, "", [](Call&) -> Value { return kPi; }},
         {"RADIANS", 1, 1, "V", [](Call& c) -> Value { return c.number(0) * kPi / 180; }},
@@ -294,326 +301,380 @@ std::vector<FunctionInfo> mathFunctions() {
         {"TANH", 1, 1, "V", [](Call& c) -> Value { return std::tanh(c.number(0)); }},
 
         {"ARABIC", 1, 1, "V", [](Call& c) -> Value { return fromRoman(c.text(0)); }},
-        {"ROMAN", 1, 2, "V", [](Call& c) -> Value {
-             int form = 0;
-             if (c.has(1)) form = c[1].isBoolean() ? (c[1].boolean() ? 0 : 4) : c.integer(1);
-             return toRoman(c.integer(0), form);
-         }},
-        {"BASE", 2, 3, "V", [](Call& c) -> Value {
-             double n = std::floor(c.number(0));
-             const int radix = c.integer(1), width = c.integer(2, 0);
-             if (n < 0 || n >= kMaxExact || radix < 2 || radix > 36 || width < 0 || width > 255) return ErrorCode::Num;
-             std::string out;
-             do {
-                 out.insert(out.begin(), "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[static_cast<int>(std::fmod(n, radix))]);
-                 n = std::floor(n / radix);
-             } while (n > 0);
-             if (static_cast<int>(out.size()) < width) out.insert(0, static_cast<std::size_t>(width) - out.size(), '0');
-             return out;
-         }},
-        {"DECIMAL", 2, 2, "V", [](Call& c) -> Value {
-             const std::string s = text::asciiUpper(text::trim(c.text(0)));
-             const int radix = c.integer(1);
-             if (radix < 2 || radix > 36) return ErrorCode::Num;
-             double n = 0;
-             for (char ch : s) {
-                 const int digit = text::isDigit(ch) ? ch - '0' : ch >= 'A' && ch <= 'Z' ? ch - 'A' + 10 : 99;
-                 if (digit >= radix) return ErrorCode::Num;
-                 n = n * radix + digit;
-             }
-             return n;
-         }},
+        {"ROMAN", 1, 2, "V",
+            [](Call& c) -> Value {
+                int form = 0;
+                if (c.has(1)) form = c[1].isBoolean() ? (c[1].boolean() ? 0 : 4) : c.integer(1);
+                return toRoman(c.integer(0), form);
+            }},
+        {"BASE", 2, 3, "V",
+            [](Call& c) -> Value {
+                double n = std::floor(c.number(0));
+                const int radix = c.integer(1), width = c.integer(2, 0);
+                if (n < 0 || n >= kMaxExact || radix < 2 || radix > 36 || width < 0 || width > 255)
+                    return ErrorCode::Num;
+                std::string out;
+                do {
+                    out.insert(
+                        out.begin(), "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[static_cast<int>(std::fmod(n, radix))]);
+                    n = std::floor(n / radix);
+                } while (n > 0);
+                if (static_cast<int>(out.size()) < width)
+                    out.insert(0, static_cast<std::size_t>(width) - out.size(), '0');
+                return out;
+            }},
+        {"DECIMAL", 2, 2, "V",
+            [](Call& c) -> Value {
+                const std::string s = text::asciiUpper(text::trim(c.text(0)));
+                const int radix = c.integer(1);
+                if (radix < 2 || radix > 36) return ErrorCode::Num;
+                double n = 0;
+                for (char ch : s) {
+                    const int digit = text::isDigit(ch) ? ch - '0' : ch >= 'A' && ch <= 'Z' ? ch - 'A' + 10 : 99;
+                    if (digit >= radix) return ErrorCode::Num;
+                    n = n * radix + digit;
+                }
+                return n;
+            }},
 
         // --- Rounding ----
-        {"CEILING", 2, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0), s = c.number(1);
-             if (s == 0) return 0;
-             if (x > 0 && s < 0) return ErrorCode::Num;
-             return tidy(stableCeil(x / s) * s);
-         }},
-        {"CEILING.MATH", 1, 3, "V", [](Call& c) -> Value { return ceilingMath(c.number(0), c.number(1, 1), c.number(2, 0) != 0); }},
-        {"CEILING.PRECISE", 1, 2, "V", [](Call& c) -> Value { return ceilingMath(c.number(0), c.number(1, 1), false); }},
+        {"CEILING", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), s = c.number(1);
+                if (s == 0) return 0;
+                if (x > 0 && s < 0) return ErrorCode::Num;
+                return tidy(stableCeil(x / s) * s);
+            }},
+        {"CEILING.MATH", 1, 3, "V",
+            [](Call& c) -> Value { return ceilingMath(c.number(0), c.number(1, 1), c.number(2, 0) != 0); }},
+        {"CEILING.PRECISE", 1, 2, "V",
+            [](Call& c) -> Value { return ceilingMath(c.number(0), c.number(1, 1), false); }},
         {"ISO.CEILING", 1, 2, "V", [](Call& c) -> Value { return ceilingMath(c.number(0), c.number(1, 1), false); }},
-        {"FLOOR", 2, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0), s = c.number(1);
-             if (x == 0) return 0;
-             if (s == 0) return ErrorCode::Div0;
-             if (x > 0 && s < 0) return ErrorCode::Num;
-             return tidy(stableFloor(x / s) * s);
-         }},
-        {"FLOOR.MATH", 1, 3, "V", [](Call& c) -> Value { return floorMath(c.number(0), c.number(1, 1), c.number(2, 0) != 0); }},
+        {"FLOOR", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), s = c.number(1);
+                if (x == 0) return 0;
+                if (s == 0) return ErrorCode::Div0;
+                if (x > 0 && s < 0) return ErrorCode::Num;
+                return tidy(stableFloor(x / s) * s);
+            }},
+        {"FLOOR.MATH", 1, 3, "V",
+            [](Call& c) -> Value { return floorMath(c.number(0), c.number(1, 1), c.number(2, 0) != 0); }},
         {"FLOOR.PRECISE", 1, 2, "V", [](Call& c) -> Value { return floorMath(c.number(0), c.number(1, 1), false); }},
-        {"EVEN", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return std::copysign(std::ceil(std::fabs(x) / 2) * 2, x);
-         }},
-        {"ODD", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             const double r = std::ceil((std::fabs(x) + 1) / 2) * 2 - 1;
-             return x < 0 ? -r : r;
-         }},
+        {"EVEN", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return std::copysign(std::ceil(std::fabs(x) / 2) * 2, x);
+            }},
+        {"ODD", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                const double r = std::ceil((std::fabs(x) + 1) / 2) * 2 - 1;
+                return x < 0 ? -r : r;
+            }},
         {"INT", 1, 1, "V", [](Call& c) -> Value { return std::floor(c.number(0)); }},
-        {"MROUND", 2, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0), m = c.number(1);
-             if (x == 0 || m == 0) return 0;
-             if ((x < 0) != (m < 0)) return ErrorCode::Num;
-             return tidy(stableFloor(x / m + 0.5) * m);
-         }, FunctionInfo::NoBooleans},
+        {"MROUND", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), m = c.number(1);
+                if (x == 0 || m == 0) return 0;
+                if ((x < 0) != (m < 0)) return ErrorCode::Num;
+                return tidy(stableFloor(x / m + 0.5) * m);
+            },
+            FunctionInfo::NoBooleans},
         {"ROUND", 2, 2, "V", [](Call& c) -> Value { return text::roundDecimal(c.number(0), c.integer(1)); }},
         {"ROUNDDOWN", 2, 2, "V", [](Call& c) -> Value { return cutDecimal(c.number(0), c.integer(1), false); }},
         {"ROUNDUP", 2, 2, "V", [](Call& c) -> Value { return cutDecimal(c.number(0), c.integer(1), true); }},
         {"TRUNC", 1, 2, "V", [](Call& c) -> Value { return cutDecimal(c.number(0), c.integer(1, 0), false); }},
-        {"SIGN", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             return x > 0 ? 1 : x < 0 ? -1 : 0;
-         }},
+        {"SIGN", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                return x > 0 ? 1 : x < 0 ? -1 : 0;
+            }},
 
         // --- Divisibility and counting ---
         {"COMBIN", 2, 2, "V", [](Call& c) -> Value { return combinations(c.number(0), c.number(1)); }},
-        {"COMBINA", 2, 2, "V", [](Call& c) -> Value {
-             const double n = positiveInteger(c.number(0)), k = positiveInteger(c.number(1));
-             if (n == 0 && k == 0) return 1;
-             return combinations(n + k - 1, k);
-         }},
+        {"COMBINA", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double n = positiveInteger(c.number(0)), k = positiveInteger(c.number(1));
+                if (n == 0 && k == 0) return 1;
+                return combinations(n + k - 1, k);
+            }},
         {"FACT", 1, 1, "V", [](Call& c) -> Value { return factorial(c.number(0)); }},
-        {"FACTDOUBLE", 1, 1, "V", [](Call& c) -> Value {
-             const double n = std::floor(c.number(0));
-             if (n < -1 || n > 300) return ErrorCode::Num;
-             double r = 1;
-             for (double i = n; i > 1; i -= 2) r *= i;
-             return r;
-         }, FunctionInfo::NoBooleans},
-        {"GCD", 1, -1, "R", [](Call& c) -> Value {
-             double g = 0;
-             for (double v : c.numbers()) {
-                 double a = positiveInteger(v);
-                 if (a >= kMaxExact) return ErrorCode::Num;
-                 while (a != 0) {
-                     const double t = std::fmod(g, a);
-                     g = a;
-                     a = t;
-                 }
-             }
-             return g;
-         }, FunctionInfo::NoBooleans},
-        {"LCM", 1, -1, "R", [](Call& c) -> Value {
-             double l = 1;
-             for (double v : c.numbers()) {
-                 const double n = positiveInteger(v);
-                 if (n >= kMaxExact) return ErrorCode::Num;
-                 if (n == 0) l = 0;
-                 if (l == 0) continue;  // a negative number further on must still give #NUM!
-                 double a = l, b = n;
-                 while (b != 0) {
-                     const double t = std::fmod(a, b);
-                     a = b;
-                     b = t;
-                 }
-                 l = l / a * n;
-                 if (l >= kMaxExact) return ErrorCode::Num;  // Excel's limit; an intermediate result reaching ∞ would never end the loop
-             }
-             return l;
-         }, FunctionInfo::NoBooleans},
-        {"MOD", 2, 2, "V", [](Call& c) -> Value {
-             const double n = c.number(0), d = c.number(1);
-             if (d == 0) return ErrorCode::Div0;
-             double r = std::fmod(n, d);
-             if (r != 0 && (r < 0) != (d < 0)) r += d;
-             // Zero remainders that end up equal to the divisor, as in MOD(0.3, 0.1).
-             if (std::fabs(r - d) < std::fabs(d) * 1e-14 || std::fabs(r) < std::fabs(n) * 1e-15) r = 0;
-             return r;
-         }},
-        {"MULTINOMIAL", 1, -1, "R", [](Call& c) -> Value {
-             double total = 0, r = 1;
-             for (double v : c.numbers()) {
-                 const double n = positiveInteger(v);
-                 total += n;
-                 r *= combinations(total, n);
-             }
-             return r;
-         }, FunctionInfo::NoBooleans},
-        {"QUOTIENT", 2, 2, "V", [](Call& c) -> Value {
-             const double d = c.number(1);
-             return d == 0 ? Value(ErrorCode::Div0) : Value(std::trunc(c.number(0) / d));
-         }, FunctionInfo::NoBooleans},
-        {"POWER", 2, 2, "V", [](Call& c) -> Value {
-             return c.context.engine.applyBinary(formula::BinaryOp::Power, c.number(0), c.number(1));
-         }},
-        {"RAND", 0, 0, "", [](Call& c) -> Value {
-             return std::uniform_real_distribution<double>(0, 1)(c.context.engine.random());
-         }},
-        {"RANDBETWEEN", 2, 2, "V", [](Call& c) -> Value {
-             const double low = std::ceil(c.number(0)), high = std::floor(c.number(1));
-             if (low > high || std::fabs(low) > 9e15 || std::fabs(high) > 9e15) return ErrorCode::Num;
-             return static_cast<double>(std::uniform_int_distribution<long long>(
-                 static_cast<long long>(low), static_cast<long long>(high))(c.context.engine.random()));
-         }, FunctionInfo::NoBooleans},
-        {"SERIESSUM", 4, 4, "VVVR", [](Call& c) -> Value {
-             const double x = c.number(0), n = c.number(1), m = c.number(2);
-             double total = 0, k = 0;
-             c.forEach(3, [&](const Value& a, bool) { total += toNumber(a) * std::pow(x, n + m * k++); });
-             return total;
-         }, FunctionInfo::NoBooleans},
+        {"FACTDOUBLE", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double n = std::floor(c.number(0));
+                if (n < -1 || n > 300) return ErrorCode::Num;
+                double r = 1;
+                for (double i = n; i > 1; i -= 2) r *= i;
+                return r;
+            },
+            FunctionInfo::NoBooleans},
+        {"GCD", 1, -1, "R",
+            [](Call& c) -> Value {
+                double g = 0;
+                for (double v : c.numbers()) {
+                    double a = positiveInteger(v);
+                    if (a >= kMaxExact) return ErrorCode::Num;
+                    while (a != 0) {
+                        const double t = std::fmod(g, a);
+                        g = a;
+                        a = t;
+                    }
+                }
+                return g;
+            },
+            FunctionInfo::NoBooleans},
+        {"LCM", 1, -1, "R",
+            [](Call& c) -> Value {
+                double l = 1;
+                for (double v : c.numbers()) {
+                    const double n = positiveInteger(v);
+                    if (n >= kMaxExact) return ErrorCode::Num;
+                    if (n == 0) l = 0;
+                    if (l == 0) continue;  // a negative number further on must still give #NUM!
+                    double a = l, b = n;
+                    while (b != 0) {
+                        const double t = std::fmod(a, b);
+                        a = b;
+                        b = t;
+                    }
+                    l = l / a * n;
+                    if (l >= kMaxExact)
+                        return ErrorCode::Num;  // Excel's limit; an intermediate result reaching ∞ would never end the
+                                                // loop
+                }
+                return l;
+            },
+            FunctionInfo::NoBooleans},
+        {"MOD", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double n = c.number(0), d = c.number(1);
+                if (d == 0) return ErrorCode::Div0;
+                double r = std::fmod(n, d);
+                if (r != 0 && (r < 0) != (d < 0)) r += d;
+                // Zero remainders that end up equal to the divisor, as in MOD(0.3, 0.1).
+                if (std::fabs(r - d) < std::fabs(d) * 1e-14 || std::fabs(r) < std::fabs(n) * 1e-15) r = 0;
+                return r;
+            }},
+        {"MULTINOMIAL", 1, -1, "R",
+            [](Call& c) -> Value {
+                double total = 0, r = 1;
+                for (double v : c.numbers()) {
+                    const double n = positiveInteger(v);
+                    total += n;
+                    r *= combinations(total, n);
+                }
+                return r;
+            },
+            FunctionInfo::NoBooleans},
+        {"QUOTIENT", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double d = c.number(1);
+                return d == 0 ? Value(ErrorCode::Div0) : Value(std::trunc(c.number(0) / d));
+            },
+            FunctionInfo::NoBooleans},
+        {"POWER", 2, 2, "V",
+            [](Call& c) -> Value {
+                return c.context.engine.applyBinary(formula::BinaryOp::Power, c.number(0), c.number(1));
+            }},
+        {"RAND", 0, 0, "",
+            [](Call& c) -> Value { return std::uniform_real_distribution<double>(0, 1)(c.context.engine.random()); }},
+        {"RANDBETWEEN", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double low = std::ceil(c.number(0)), high = std::floor(c.number(1));
+                if (low > high || std::fabs(low) > 9e15 || std::fabs(high) > 9e15) return ErrorCode::Num;
+                return static_cast<double>(std::uniform_int_distribution<long long>(
+                    static_cast<long long>(low), static_cast<long long>(high))(c.context.engine.random()));
+            },
+            FunctionInfo::NoBooleans},
+        {"SERIESSUM", 4, 4, "VVVR",
+            [](Call& c) -> Value {
+                const double x = c.number(0), n = c.number(1), m = c.number(2);
+                double total = 0, k = 0;
+                c.forEach(3, [&](const Value& a, bool) { total += toNumber(a) * std::pow(x, n + m * k++); });
+                return total;
+            },
+            FunctionInfo::NoBooleans},
 
         // --- Sums ------
         {"SUM", 1, -1, "R", [](Call& c) -> Value { return sum(c.numbers()); }},
-        {"PRODUCT", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             double p = v.empty() ? 0 : 1;
-             for (double x : v) p *= x;
-             return p;
-         }},
-        {"SUMSQ", 1, -1, "R", [](Call& c) -> Value {
-             double total = 0;
-             for (double x : c.numbers()) total += x * x;
-             return total;
-         }},
+        {"PRODUCT", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                double p = v.empty() ? 0 : 1;
+                for (double x : v) p *= x;
+                return p;
+            }},
+        {"SUMSQ", 1, -1, "R",
+            [](Call& c) -> Value {
+                double total = 0;
+                for (double x : c.numbers()) total += x * x;
+                return total;
+            }},
         {"SUMIF", 2, 3, "RVR", [](Call& c) -> Value { return sum(selectedByOne(c)); }, FunctionInfo::AcceptsErrors},
         {"SUMIFS", 3, -1, "R*RV", [](Call& c) -> Value { return sum(selectedNumbers(c, 0, 1)); }},
-        {"SUMPRODUCT", 1, -1, "A", [](Call& c) -> Value {
-             std::vector<double> product;
-             std::uint32_t rows = 0, columns = 0;
-             for (std::size_t i = 0; i < c.size(); ++i) {
-                 const Array a = c.array(i);
-                 if (i == 0) {
-                     rows = a.rows;
-                     columns = a.columns;
-                     product.assign(a.items.size(), 1);
-                 } else if (a.rows != rows || a.columns != columns) {
-                     return ErrorCode::Value;
-                 }
-                 for (std::size_t k = 0; k < a.items.size(); ++k) {
-                     if (a.items[k].isError()) return a.items[k];
-                     product[k] *= a.items[k].isNumber() ? a.items[k].number() : 0;
-                 }
-             }
-             return sum(product);
-         }},
-        {"SUMX2MY2", 2, 2, "A", [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return x * x - y * y; }); }},
-        {"SUMX2PY2", 2, 2, "A", [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return x * x + y * y; }); }},
-        {"SUMXMY2", 2, 2, "A", [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return (x - y) * (x - y); }); }},
-        {"AVERAGEIF", 2, 3, "RVR", [](Call& c) -> Value { return mean(selectedByOne(c)); }, FunctionInfo::AcceptsErrors},
+        {"SUMPRODUCT", 1, -1, "A",
+            [](Call& c) -> Value {
+                std::vector<double> product;
+                std::uint32_t rows = 0, columns = 0;
+                for (std::size_t i = 0; i < c.size(); ++i) {
+                    const Array a = c.array(i);
+                    if (i == 0) {
+                        rows = a.rows;
+                        columns = a.columns;
+                        product.assign(a.items.size(), 1);
+                    } else if (a.rows != rows || a.columns != columns) {
+                        return ErrorCode::Value;
+                    }
+                    for (std::size_t k = 0; k < a.items.size(); ++k) {
+                        if (a.items[k].isError()) return a.items[k];
+                        product[k] *= a.items[k].isNumber() ? a.items[k].number() : 0;
+                    }
+                }
+                return sum(product);
+            }},
+        {"SUMX2MY2", 2, 2, "A",
+            [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return x * x - y * y; }); }},
+        {"SUMX2PY2", 2, 2, "A",
+            [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return x * x + y * y; }); }},
+        {"SUMXMY2", 2, 2, "A",
+            [](Call& c) -> Value { return pairwise(c, [](double x, double y) { return (x - y) * (x - y); }); }},
+        {"AVERAGEIF", 2, 3, "RVR", [](Call& c) -> Value { return mean(selectedByOne(c)); },
+            FunctionInfo::AcceptsErrors},
         {"AVERAGEIFS", 3, -1, "R*RV", [](Call& c) -> Value { return mean(selectedNumbers(c, 0, 1)); }},
-        {"MAXIFS", 3, -1, "R*RV", [](Call& c) -> Value {
-             const std::vector<double> v = selectedNumbers(c, 0, 1);
-             return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
-         }},
-        {"MINIFS", 3, -1, "R*RV", [](Call& c) -> Value {
-             const std::vector<double> v = selectedNumbers(c, 0, 1);
-             return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
-         }},
-        {"COUNTIF", 2, 2, "RV", [](Call& c) -> Value {
-             std::size_t count = 0;
-             const Criterion criterion(c.scalar(1));
-             // Look at the whole area in order to count empty cells too; treat the unbounded part as empty.
-             const Area& area = c.areas(0).at(0);
-             const auto values = c.context.engine.areaArray(area);
-             for (const Value& v : values->items) count += criterion.matches(v) ? 1 : 0;
-             if (criterion.matches(Value())) count += static_cast<std::size_t>(area.range.cellCount()) - values->items.size();
-             return count;
-         }, FunctionInfo::AcceptsErrors},
-        {"COUNTIFS", 2, -1, "*RV", [](Call& c) -> Value {
-             if (c.size() % 2 != 0) return ErrorCode::Value;
-             std::size_t count = 0;
-             matchAll(c, 0, count);
-             return count;
-         }},
-        {"SUBTOTAL", 2, -1, "VR", [](Call& c) -> Value {
-             int code = c.integer(0);
-             AggregateOptions options;
-             options.skipNested = options.skipFiltered = true;
-             if (code > 100) {
-                 code -= 100;
-                 options.skipHidden = true;
-             }
-             if (code < 1 || code > 11) return ErrorCode::Value;
-             std::vector<double> numbers;
-             std::size_t filled = 0;
-             for (std::size_t i = 1; i < c.size(); ++i) gather(c, i, options, numbers, filled);
-             return aggregate(code, numbers, filled);
-         }},
-        {"AGGREGATE", 3, -1, "VVA", [](Call& c) -> Value {
-             const int code = c.integer(0), mode = c.integer(1);
-             if (code < 1 || code > 19 || mode < 0 || mode > 7) return ErrorCode::Value;
-             AggregateOptions options;
-             options.skipNested = mode < 4;
-             options.skipHidden = mode % 2 == 1;
-             options.skipErrors = mode == 2 || mode == 3 || mode == 6 || mode == 7;
-             std::vector<double> v;
-             std::size_t filled = 0;
-             const std::size_t last = code >= 14 ? 3 : c.size();
-             for (std::size_t i = 2; i < last; ++i) gather(c, i, options, v, filled);
-             if (code <= 11) return aggregate(code, v, filled);
-             if (code == 12) return percentileInclusive(v, 0.5);
-             if (code == 13) {
-                 std::map<double, std::size_t> counts;
-                 std::size_t best = 1;
-                 for (double x : v) best = std::max(best, ++counts[x]);
-                 if (best == 1) return ErrorCode::NA;
-                 return *std::find_if(v.begin(), v.end(), [&](double x) { return counts[x] == best; });
-             }
-             const double k = c.number(3);
-             std::sort(v.begin(), v.end());
-             const double n = static_cast<double>(v.size());
-             if (code == 14 || code == 15) {
-                 const double at = std::ceil(k);
-                 if (at < 1 || at > n) return ErrorCode::Num;
-                 return v[static_cast<std::size_t>(code == 14 ? n - at : at - 1)];
-             }
-             if (code == 16) return percentileInclusive(v, k);
-             if (code == 17) return percentileInclusive(v, std::trunc(k) / 4);
-             return percentileExclusive(v, code == 18 ? k : std::trunc(k) / 4);
-         }},
+        {"MAXIFS", 3, -1, "R*RV",
+            [](Call& c) -> Value {
+                const std::vector<double> v = selectedNumbers(c, 0, 1);
+                return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
+            }},
+        {"MINIFS", 3, -1, "R*RV",
+            [](Call& c) -> Value {
+                const std::vector<double> v = selectedNumbers(c, 0, 1);
+                return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
+            }},
+        {"COUNTIF", 2, 2, "RV",
+            [](Call& c) -> Value {
+                std::size_t count = 0;
+                const Criterion criterion(c.scalar(1));
+                // Look at the whole area in order to count empty cells too; treat the unbounded part as empty.
+                const Area& area = c.areas(0).at(0);
+                const auto values = c.context.engine.areaArray(area);
+                for (const Value& v : values->items) count += criterion.matches(v) ? 1 : 0;
+                if (criterion.matches(Value()))
+                    count += static_cast<std::size_t>(area.range.cellCount()) - values->items.size();
+                return count;
+            },
+            FunctionInfo::AcceptsErrors},
+        {"COUNTIFS", 2, -1, "*RV",
+            [](Call& c) -> Value {
+                if (c.size() % 2 != 0) return ErrorCode::Value;
+                std::size_t count = 0;
+                matchAll(c, 0, count);
+                return count;
+            }},
+        {"SUBTOTAL", 2, -1, "VR",
+            [](Call& c) -> Value {
+                int code = c.integer(0);
+                AggregateOptions options;
+                options.skipNested = options.skipFiltered = true;
+                if (code > 100) {
+                    code -= 100;
+                    options.skipHidden = true;
+                }
+                if (code < 1 || code > 11) return ErrorCode::Value;
+                std::vector<double> numbers;
+                std::size_t filled = 0;
+                for (std::size_t i = 1; i < c.size(); ++i) gather(c, i, options, numbers, filled);
+                return aggregate(code, numbers, filled);
+            }},
+        {"AGGREGATE", 3, -1, "VVA",
+            [](Call& c) -> Value {
+                const int code = c.integer(0), mode = c.integer(1);
+                if (code < 1 || code > 19 || mode < 0 || mode > 7) return ErrorCode::Value;
+                AggregateOptions options;
+                options.skipNested = mode < 4;
+                options.skipHidden = mode % 2 == 1;
+                options.skipErrors = mode == 2 || mode == 3 || mode == 6 || mode == 7;
+                std::vector<double> v;
+                std::size_t filled = 0;
+                const std::size_t last = code >= 14 ? 3 : c.size();
+                for (std::size_t i = 2; i < last; ++i) gather(c, i, options, v, filled);
+                if (code <= 11) return aggregate(code, v, filled);
+                if (code == 12) return percentileInclusive(v, 0.5);
+                if (code == 13) {
+                    std::map<double, std::size_t> counts;
+                    std::size_t best = 1;
+                    for (double x : v) best = std::max(best, ++counts[x]);
+                    if (best == 1) return ErrorCode::NA;
+                    return *std::find_if(v.begin(), v.end(), [&](double x) { return counts[x] == best; });
+                }
+                const double k = c.number(3);
+                std::sort(v.begin(), v.end());
+                const double n = static_cast<double>(v.size());
+                if (code == 14 || code == 15) {
+                    const double at = std::ceil(k);
+                    if (at < 1 || at > n) return ErrorCode::Num;
+                    return v[static_cast<std::size_t>(code == 14 ? n - at : at - 1)];
+                }
+                if (code == 16) return percentileInclusive(v, k);
+                if (code == 17) return percentileInclusive(v, std::trunc(k) / 4);
+                return percentileExclusive(v, code == 18 ? k : std::trunc(k) / 4);
+            }},
 
         // --- Matrices ---
-        {"MDETERM", 1, 1, "A", [](Call& c) -> Value {
-             std::uint32_t rows = 0, columns = 0;
-             std::vector<double> m = c.matrix(0, rows, columns);
-             return rows != columns ? Value(ErrorCode::Value) : Value(determinant(std::move(m), rows));
-         }},
-        {"MINVERSE", 1, 1, "A", [](Call& c) -> Value {
-             std::uint32_t rows = 0, columns = 0;
-             std::vector<double> m = c.matrix(0, rows, columns);
-             if (rows != columns) return ErrorCode::Value;
-             if (!invertMatrix(m, rows)) return ErrorCode::Num;
-             Array out(rows, columns);
-             for (std::size_t i = 0; i < m.size(); ++i) out.items[i] = m[i];
-             return out;
-         }},
-        {"MMULT", 2, 2, "A", [](Call& c) -> Value {
-             std::uint32_t r1 = 0, c1 = 0, r2 = 0, c2 = 0;
-             const std::vector<double> a = c.matrix(0, r1, c1), b = c.matrix(1, r2, c2);
-             if (c1 != r2) return ErrorCode::Value;
-             if (static_cast<double>(r1) * c1 * c2 > 1e10) return ErrorCode::Value;
-             Array out(r1, c2);
-             for (std::uint32_t i = 0; i < r1; ++i) {
-                 for (std::uint32_t j = 0; j < c2; ++j) {
-                     c.context.engine.poll(c1);
-                     double total = 0;
-                     for (std::uint32_t k = 0; k < c1; ++k)
-                         total += a[static_cast<std::size_t>(i) * c1 + k] * b[static_cast<std::size_t>(k) * c2 + j];
-                     out.at(i, j) = total;
-                 }
-             }
-             return out;
-         }},
-        {"MUNIT", 1, 1, "V", [](Call& c) -> Value {
-             const int n = c.integer(0);
-             if (n < 1 || n > 2000) return ErrorCode::Value;
-             const auto size = static_cast<std::uint32_t>(n);
-             Array out(size, size);
-             for (Value& v : out.items) v = 0;
-             for (std::uint32_t i = 0; i < size; ++i) out.at(i, i) = 1;
-             return out;
-         }},
-        {"SEQUENCE", 1, 4, "V", [](Call& c) -> Value {
-             const int rows = c.integer(0, 1), columns = c.integer(1, 1);
-             if (rows < 1 || columns < 1 || static_cast<double>(rows) * columns > 1e6) return ErrorCode::Value;
-             const double start = c.number(2, 1), step = c.number(3, 1);
-             Array out(static_cast<std::uint32_t>(rows), static_cast<std::uint32_t>(columns));
-             for (std::size_t i = 0; i < out.items.size(); ++i) out.items[i] = start + step * static_cast<double>(i);
-             return out;
-         }},
+        {"MDETERM", 1, 1, "A",
+            [](Call& c) -> Value {
+                std::uint32_t rows = 0, columns = 0;
+                std::vector<double> m = c.matrix(0, rows, columns);
+                return rows != columns ? Value(ErrorCode::Value) : Value(determinant(std::move(m), rows));
+            }},
+        {"MINVERSE", 1, 1, "A",
+            [](Call& c) -> Value {
+                std::uint32_t rows = 0, columns = 0;
+                std::vector<double> m = c.matrix(0, rows, columns);
+                if (rows != columns) return ErrorCode::Value;
+                if (!invertMatrix(m, rows)) return ErrorCode::Num;
+                Array out(rows, columns);
+                for (std::size_t i = 0; i < m.size(); ++i) out.items[i] = m[i];
+                return out;
+            }},
+        {"MMULT", 2, 2, "A",
+            [](Call& c) -> Value {
+                std::uint32_t r1 = 0, c1 = 0, r2 = 0, c2 = 0;
+                const std::vector<double> a = c.matrix(0, r1, c1), b = c.matrix(1, r2, c2);
+                if (c1 != r2) return ErrorCode::Value;
+                if (static_cast<double>(r1) * c1 * c2 > 1e10) return ErrorCode::Value;
+                Array out(r1, c2);
+                for (std::uint32_t i = 0; i < r1; ++i) {
+                    for (std::uint32_t j = 0; j < c2; ++j) {
+                        c.context.engine.poll(c1);
+                        double total = 0;
+                        for (std::uint32_t k = 0; k < c1; ++k)
+                            total += a[static_cast<std::size_t>(i) * c1 + k] * b[static_cast<std::size_t>(k) * c2 + j];
+                        out.at(i, j) = total;
+                    }
+                }
+                return out;
+            }},
+        {"MUNIT", 1, 1, "V",
+            [](Call& c) -> Value {
+                const int n = c.integer(0);
+                if (n < 1 || n > 2000) return ErrorCode::Value;
+                const auto size = static_cast<std::uint32_t>(n);
+                Array out(size, size);
+                for (Value& v : out.items) v = 0;
+                for (std::uint32_t i = 0; i < size; ++i) out.at(i, i) = 1;
+                return out;
+            }},
+        {"SEQUENCE", 1, 4, "V",
+            [](Call& c) -> Value {
+                const int rows = c.integer(0, 1), columns = c.integer(1, 1);
+                if (rows < 1 || columns < 1 || static_cast<double>(rows) * columns > 1e6) return ErrorCode::Value;
+                const double start = c.number(2, 1), step = c.number(3, 1);
+                Array out(static_cast<std::uint32_t>(rows), static_cast<std::uint32_t>(columns));
+                for (std::size_t i = 0; i < out.items.size(); ++i) out.items[i] = start + step * static_cast<double>(i);
+                return out;
+            }},
     };
 }
 

@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kPl;
-constexpr Locale kPl = {
-    "pl", 0x0415, ",", "\u00A0", "\\;", "zł",
-    {"styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień",
-     "październik", "listopad", "grudzień"},
+constexpr Locale kPl = {"pl", 0x0415, ",", "\u00A0", "\\;", "zł",
+    {"styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik",
+        "listopad", "grudzień"},
     {"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"},
     {"niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"},
-    {"niedz", "pon", "wt", "śr", "czw", "pt", "sob"},
-    {"FAŁSZ", "PRAWDA"},
+    {"niedz", "pon", "wt", "śr", "czw", "pt", "sob"}, {"FAŁSZ", "PRAWDA"},
     {"#ZERO!", "#DZIEL/0!", "#ARG!", "#ADR!", "#NAZWA?", "#LICZBA!", "#N/D!"},
     R"(
 ABS=MODUŁ.LICZBY

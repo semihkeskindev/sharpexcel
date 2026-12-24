@@ -113,8 +113,7 @@ private:
     void word() {
         const bool dotSeparates = braces_ > 0 && locale_.arraySeparators[0] == '.';
         std::size_t end = i_;
-        while (end < s_.size() &&
-            (isWordStart(s_[end]) || text::isDigit(s_[end]) || (s_[end] == '.' && !dotSeparates)))
+        while (end < s_.size() && (isWordStart(s_[end]) || text::isDigit(s_[end]) || (s_[end] == '.' && !dotSeparates)))
             ++end;
         const std::string_view word = s_.substr(i_, end - i_);
         i_ = end;

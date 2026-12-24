@@ -44,8 +44,7 @@ std::string_view trimmed(std::string_view text) noexcept {
 }  // namespace
 
 std::string columnLetter(std::uint32_t column) {
-    if (column == 0 || column > kMaxColumn)
-        throw Exception("Column index out of range: " + std::to_string(column));
+    if (column == 0 || column > kMaxColumn) throw Exception("Column index out of range: " + std::to_string(column));
     char buffer[4];
     int n = 0;
     while (column > 0) {
@@ -78,17 +77,12 @@ CellAddress CellAddress::parse(std::string_view text) {
 
 std::string CellAddress::toString() const { return columnLetter(column) + std::to_string(row); }
 
-std::string CellAddress::toAbsolute() const {
-    return "$" + columnLetter(column) + "$" + std::to_string(row);
-}
+std::string CellAddress::toAbsolute() const { return "$" + columnLetter(column) + "$" + std::to_string(row); }
 
-CellRange::CellRange(CellAddress a, CellAddress b)
-    : CellRange(a.column, a.row, b.column, b.row) {}
+CellRange::CellRange(CellAddress a, CellAddress b) : CellRange(a.column, a.row, b.column, b.row) {}
 
-CellRange::CellRange(std::uint32_t column1, std::uint32_t row1, std::uint32_t column2,
-                     std::uint32_t row2)
-    : first{std::min(column1, column2), std::min(row1, row2)},
-      last{std::max(column1, column2), std::max(row1, row2)} {}
+CellRange::CellRange(std::uint32_t column1, std::uint32_t row1, std::uint32_t column2, std::uint32_t row2)
+    : first{std::min(column1, column2), std::min(row1, row2)}, last{std::max(column1, column2), std::max(row1, row2)} {}
 
 std::optional<CellRange> CellRange::tryParse(std::string_view text) noexcept {
     text = trimmed(text);
@@ -118,8 +112,7 @@ CellRange CellRange::parse(std::string_view text) {
 }
 
 bool CellRange::contains(CellAddress cell) const noexcept {
-    return cell.column >= first.column && cell.column <= last.column && cell.row >= first.row &&
-           cell.row <= last.row;
+    return cell.column >= first.column && cell.column <= last.column && cell.row >= first.row && cell.row <= last.row;
 }
 
 bool CellRange::contains(const CellRange& other) const noexcept {
@@ -127,14 +120,14 @@ bool CellRange::contains(const CellRange& other) const noexcept {
 }
 
 bool CellRange::intersects(const CellRange& other) const noexcept {
-    return first.column <= other.last.column && other.first.column <= last.column &&
-           first.row <= other.last.row && other.first.row <= last.row;
+    return first.column <= other.last.column && other.first.column <= last.column && first.row <= other.last.row &&
+        other.first.row <= last.row;
 }
 
 std::optional<CellRange> CellRange::intersection(const CellRange& other) const noexcept {
     if (!intersects(other)) return std::nullopt;
     return CellRange(std::max(first.column, other.first.column), std::max(first.row, other.first.row),
-                     std::min(last.column, other.last.column), std::min(last.row, other.last.row));
+        std::min(last.column, other.last.column), std::min(last.row, other.last.row));
 }
 
 std::string CellRange::toString() const {
@@ -145,8 +138,7 @@ std::string CellRange::toString() const {
 }
 
 std::string CellRange::toAbsolute() const {
-    if (isWholeColumns())
-        return "$" + columnLetter(first.column) + ":$" + columnLetter(last.column);
+    if (isWholeColumns()) return "$" + columnLetter(first.column) + ":$" + columnLetter(last.column);
     if (isWholeRows()) return "$" + std::to_string(first.row) + ":$" + std::to_string(last.row);
     if (isSingleCell()) return first.toAbsolute();
     return first.toAbsolute() + ":" + last.toAbsolute();
@@ -214,8 +206,7 @@ std::pair<std::string, std::string> splitSheetReference(std::string_view text) {
             }
             sheet += text[i++];
         }
-        if (i + 1 < text.size() && text[i + 1] == '!')
-            return {sheet, std::string(text.substr(i + 2))};
+        if (i + 1 < text.size() && text[i + 1] == '!') return {sheet, std::string(text.substr(i + 2))};
         return {"", std::string(text)};
     }
     const std::size_t bang = text.rfind('!');

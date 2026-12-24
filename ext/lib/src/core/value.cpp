@@ -56,7 +56,8 @@ CellValue::CellValue(double number, NumberTag) {
 CellValue::CellValue(const Formula::Result& result) {
     std::visit(
         [this](const auto& v) {
-            if constexpr (std::is_same_v<std::decay_t<decltype(v)>, std::string>) data_ = std::make_shared<const std::string>(v);
+            if constexpr (std::is_same_v<std::decay_t<decltype(v)>, std::string>)
+                data_ = std::make_shared<const std::string>(v);
             else data_ = v;
         },
         result);
@@ -74,7 +75,8 @@ bool CellValue::boolean() const {
 
 const SharedText& CellValue::sharedText() const {
     static const SharedText kEmpty = std::make_shared<const std::string>();
-    if (const SharedText* v = std::get_if<SharedText>(&data_)) return *v ? *v : kEmpty;  // empty if its content has been moved out
+    if (const SharedText* v = std::get_if<SharedText>(&data_))
+        return *v ? *v : kEmpty;  // empty if its content has been moved out
     throw Exception("Cell value is not a string");
 }
 const std::string& CellValue::string() const { return *sharedText(); }
@@ -126,8 +128,9 @@ std::string CellValue::toString() const {
 
 bool operator==(const CellValue& a, const CellValue& b) noexcept {
     if (a.data_.index() != b.data_.index()) return false;
-    if (a.isRichText()) return *std::get_if<std::shared_ptr<const RichText>>(&a.data_)->get() ==
-                               *std::get_if<std::shared_ptr<const RichText>>(&b.data_)->get();
+    if (a.isRichText())
+        return *std::get_if<std::shared_ptr<const RichText>>(&a.data_)->get() ==
+            *std::get_if<std::shared_ptr<const RichText>>(&b.data_)->get();
     if (a.isString()) {
         const SharedText& x = *std::get_if<SharedText>(&a.data_);
         const SharedText& y = *std::get_if<SharedText>(&b.data_);

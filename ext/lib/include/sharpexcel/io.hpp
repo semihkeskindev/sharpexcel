@@ -23,17 +23,29 @@ public:
     virtual ~Reader() = default;
 
     /// Reads values and formulas only; skips styles, pictures, charts and comments.
-    Reader& setReadDataOnly(bool on = true) { readDataOnly_ = on; return *this; }
+    Reader& setReadDataOnly(bool on = true) {
+        readDataOnly_ = on;
+        return *this;
+    }
     /// Reads only the named sheets.
-    Reader& setLoadSheetsOnly(std::vector<std::string> names) { onlySheets_ = std::move(names); return *this; }
+    Reader& setLoadSheetsOnly(std::vector<std::string> names) {
+        onlySheets_ = std::move(names);
+        return *this;
+    }
     /// For reading part of a large file: cells for which it returns false are skipped.
     using CellFilter = std::function<bool(std::uint32_t column, std::uint32_t row, const std::string& sheet)>;
-    Reader& setReadFilter(CellFilter filter) { filter_ = std::move(filter); return *this; }
+    Reader& setReadFilter(CellFilter filter) {
+        filter_ = std::move(filter);
+        return *this;
+    }
 
     /// Largest size the file may take up in memory once expanded (default 2 GB). Decompressed content, shared
     /// formulas and repeated cells all count towards it; LimitException is thrown when it is exceeded. Lower it
     /// to suit your server's memory when reading uploaded files.
-    Reader& setMaxExpandedSize(std::uint64_t bytes) { maxExpandedSize_ = bytes; return *this; }
+    Reader& setMaxExpandedSize(std::uint64_t bytes) {
+        maxExpandedSize_ = bytes;
+        return *this;
+    }
 
     std::unique_ptr<Workbook> load(const std::filesystem::path& path);
     virtual std::unique_ptr<Workbook> loadFromMemory(std::string_view data) = 0;
@@ -74,15 +86,30 @@ public:
 class CsvReader : public Reader {
 public:
     /// '\0': detected from the content (comma, semicolon, tab or vertical bar).
-    CsvReader& setDelimiter(char c) { delimiter_ = c; return *this; }
-    CsvReader& setEnclosure(char c) { enclosure_ = c; return *this; }
+    CsvReader& setDelimiter(char c) {
+        delimiter_ = c;
+        return *this;
+    }
+    CsvReader& setEnclosure(char c) {
+        enclosure_ = c;
+        return *this;
+    }
     /// "UTF-8", "UTF-16", "windows-1252", "ISO-8859-9", "windows-1254"... If empty, the BOM and the content
     /// decide; anything that is not valid UTF-8 is read as windows-1252.
-    CsvReader& setInputEncoding(std::string name) { encoding_ = std::move(name); return *this; }
+    CsvReader& setInputEncoding(std::string name) {
+        encoding_ = std::move(name);
+        return *this;
+    }
     /// Language used to interpret numbers and dates: "de" → 1.250,50. If empty, plain numbers.
-    CsvReader& setLocale(std::string language) { language_ = std::move(language); return *this; }
+    CsvReader& setLocale(std::string language) {
+        language_ = std::move(language);
+        return *this;
+    }
     /// false: every field is read as text.
-    CsvReader& setConvertValues(bool on) { convert_ = on; return *this; }
+    CsvReader& setConvertValues(bool on) {
+        convert_ = on;
+        return *this;
+    }
 
     std::unique_ptr<Workbook> loadFromMemory(std::string_view data) override;
     std::vector<std::string> listWorksheetNamesFromMemory(std::string_view data) override;
@@ -103,7 +130,10 @@ public:
     virtual ~Writer() = default;
 
     /// Should formula results be written to the file? If not, Excel calculates them on opening.
-    Writer& setPreCalculateFormulas(bool on) { precalculate_ = on; return *this; }
+    Writer& setPreCalculateFormulas(bool on) {
+        precalculate_ = on;
+        return *this;
+    }
 
     void save(const std::filesystem::path& path);
     void save(std::ostream& out);
@@ -139,26 +169,59 @@ public:
 class CsvWriter : public Writer {
 public:
     using Writer::Writer;
-    CsvWriter& setDelimiter(char c) { delimiter_ = c; return *this; }
-    CsvWriter& setEnclosure(char c) { enclosure_ = c; return *this; }
+    CsvWriter& setDelimiter(char c) {
+        delimiter_ = c;
+        return *this;
+    }
+    CsvWriter& setEnclosure(char c) {
+        enclosure_ = c;
+        return *this;
+    }
     /// true: every field, empty ones included, is quoted even when not necessary.
-    CsvWriter& setEncloseAll(bool on = true) { encloseAll_ = on; return *this; }
+    CsvWriter& setEncloseAll(bool on = true) {
+        encloseAll_ = on;
+        return *this;
+    }
     /// Puts a "sep=;" line at the top of the file, from which Excel reads the delimiter.
-    CsvWriter& setSeparatorLine(bool on = true) { separatorLine_ = on; return *this; }
-    CsvWriter& setLineEnding(std::string s) { lineEnding_ = std::move(s); return *this; }
-    CsvWriter& setSheetIndex(int index) { sheetIndex_ = index; return *this; }
+    CsvWriter& setSeparatorLine(bool on = true) {
+        separatorLine_ = on;
+        return *this;
+    }
+    CsvWriter& setLineEnding(std::string s) {
+        lineEnding_ = std::move(s);
+        return *this;
+    }
+    CsvWriter& setSheetIndex(int index) {
+        sheetIndex_ = index;
+        return *this;
+    }
     /// Adds a UTF-8 BOM so that Excel shows non-ASCII characters correctly.
-    CsvWriter& setUseBom(bool on = true) { bom_ = on; return *this; }
+    CsvWriter& setUseBom(bool on = true) {
+        bom_ = on;
+        return *this;
+    }
     /// The layout that an Excel in this language opens correctly with a double click: for "de", semicolons,
     /// decimal commas, WAHR/FALSCH and a BOM.
     CsvWriter& setLocale(std::string_view language);
-    CsvWriter& setDecimalSeparator(char c) { decimal_ = c; return *this; }
+    CsvWriter& setDecimalSeparator(char c) {
+        decimal_ = c;
+        return *this;
+    }
     /// false: numbers are written plain (1234.5), true: as shown on screen ("$1,234.50").
-    CsvWriter& setFormatValues(bool on) { format_ = on; return *this; }
+    CsvWriter& setFormatValues(bool on) {
+        format_ = on;
+        return *this;
+    }
     /// such as "windows-1252"; default UTF-8
-    CsvWriter& setOutputEncoding(std::string name) { encoding_ = std::move(name); return *this; }
+    CsvWriter& setOutputEncoding(std::string name) {
+        encoding_ = std::move(name);
+        return *this;
+    }
     /// Against formula injection: puts an apostrophe before text starting with = + - @.
-    CsvWriter& setEscapeFormulas(bool on = true) { escapeFormulas_ = on; return *this; }
+    CsvWriter& setEscapeFormulas(bool on = true) {
+        escapeFormulas_ = on;
+        return *this;
+    }
     std::string saveToMemory() override;
 
 private:
@@ -180,9 +243,15 @@ class HtmlWriter : public Writer {
 public:
     using Writer::Writer;
     /// -1: all visible sheets
-    HtmlWriter& setSheetIndex(int index) { sheetIndex_ = index; return *this; }
+    HtmlWriter& setSheetIndex(int index) {
+        sheetIndex_ = index;
+        return *this;
+    }
     /// true: produces only the <table>, without <html>, <head> and the style block (styles are inlined).
-    HtmlWriter& setFragment(bool on = true) { fragment_ = on; return *this; }
+    HtmlWriter& setFragment(bool on = true) {
+        fragment_ = on;
+        return *this;
+    }
     std::string saveToMemory() override;
 
 private:

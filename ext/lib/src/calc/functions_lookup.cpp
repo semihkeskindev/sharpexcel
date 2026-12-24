@@ -20,15 +20,16 @@ bool sameType(const Value& a, const Value& b) noexcept { return a.type() == b.ty
 /// One-dimensional data: one row/column of a range or array.
 class Vector {
 public:
-    Vector(Engine& engine, const Value& source, bool vertical, std::uint32_t line)
-        : vertical_(vertical), line_(line) {
+    Vector(Engine& engine, const Value& source, bool vertical, std::uint32_t line) : vertical_(vertical), line_(line) {
         if (source.isReference()) {
             if (source.areas().size() != 1) fail(ErrorCode::NA);
             const Area& area = source.areas()[0];
             const CellRange used = engine.clamp(area.range);
             array_ = engine.areaArray({area.sheet, used});
-            area_ = Area{area.sheet, vertical ? CellRange(used.first.column + line, used.first.row, used.first.column + line, used.last.row)
-                                              : CellRange(used.first.column, used.first.row + line, used.last.column, used.first.row + line)};
+            area_ = Area{area.sheet,
+                vertical
+                    ? CellRange(used.first.column + line, used.first.row, used.first.column + line, used.last.row)
+                    : CellRange(used.first.column, used.first.row + line, used.last.column, used.first.row + line)};
         } else {
             array_ = std::make_shared<Array>(engine.toArray(source));
         }
@@ -109,8 +110,9 @@ Value lookupTable(Call& c, bool vertical) {
     if (c[1].isReference()) {
         const Area& area = c[1].areas()[0];
         const CellAddress first = area.range.first;
-        const Value v = engine.cellValue(*area.sheet, vertical ? CellAddress{first.column + line, first.row + position}
-                                                               : CellAddress{first.column + position, first.row + line});
+        const Value v = engine.cellValue(*area.sheet,
+            vertical ? CellAddress{first.column + line, first.row + position}
+                     : CellAddress{first.column + position, first.row + line});
         return v.isEmpty() ? Value(0) : v;
     }
     return vertical ? table.at(position, line) : table.at(line, position);
@@ -173,7 +175,8 @@ Value xlookup(Call& c) {
     const Value key = c.scalar(0);
     const bool vertical = isVertical(c[1]);
     const Vector v(c.context.engine, c[1], vertical, 0);
-    const std::int64_t at = findExtended(c.context.engine, v, key.isEmpty() ? Value(0) : key, c.integer(4, 0), c.integer(5, 1));
+    const std::int64_t at =
+        findExtended(c.context.engine, v, key.isEmpty() ? Value(0) : key, c.integer(4, 0), c.integer(5, 1));
     if (at < 0) return c.has(3) ? c.scalar(3) : Value(ErrorCode::NA);
     const auto i = static_cast<std::uint32_t>(at);
     if (c[2].isReference()) {
@@ -280,7 +283,8 @@ Value indirect(Call& c) {
         if (!sheet) return ErrorCode::Ref;
         const std::size_t colon = body.find(':');
         const auto a = parseR1C1(std::string_view(body).substr(0, colon), c.context.cell);
-        const auto b = colon == std::string::npos ? a : parseR1C1(std::string_view(body).substr(colon + 1), c.context.cell);
+        const auto b =
+            colon == std::string::npos ? a : parseR1C1(std::string_view(body).substr(colon + 1), c.context.cell);
         if (!a || !b) return ErrorCode::Ref;
         return Value(Areas{{sheet, CellRange(*a, *b)}});
     }
@@ -306,11 +310,12 @@ Value offset(Call& c) {
     if (height == 0 || width == 0) return ErrorCode::Ref;
     // A negative height/width extends up and to the left.
     const std::int64_t row2 = row + height + (height > 0 ? -1 : 1), column2 = column + width + (width > 0 ? -1 : 1);
-    if (std::min(row, row2) < 1 || std::min(column, column2) < 1 || std::max(row, row2) > kMaxRow || std::max(column, column2) > kMaxColumn)
+    if (std::min(row, row2) < 1 || std::min(column, column2) < 1 || std::max(row, row2) > kMaxRow ||
+        std::max(column, column2) > kMaxColumn)
         return ErrorCode::Ref;
     return Value(Areas{{areas[0].sheet,
-                        CellRange(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row),
-                                  static_cast<std::uint32_t>(column2), static_cast<std::uint32_t>(row2))}});
+        CellRange(static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row),
+            static_cast<std::uint32_t>(column2), static_cast<std::uint32_t>(row2))}});
 }
 
 /// ROW and COLUMN: an array for a range, a number for a single cell.
@@ -358,74 +363,87 @@ Value cellInfo(Call& c) {
 
 std::vector<FunctionInfo> lookupFunctions() {
     return {
-        {"ADDRESS", 2, 5, "V", [](Call& c) -> Value {
-             const int row = c.integer(0), column = c.integer(1), kind = c.integer(2, 1);
-             if (row < 1 || row > static_cast<int>(kMaxRow) || column < 1 || column > static_cast<int>(kMaxColumn) || kind < 1 || kind > 4)
-                 return ErrorCode::Value;
-             const bool fixedRow = kind == 1 || kind == 2, fixedColumn = kind == 1 || kind == 3;
-             std::string out;
-             if (c.has(4)) out = quoteSheetName(c.text(4)) + "!";
-             if (c.boolean(3, true)) {
-                 out += (fixedColumn ? "$" : "") + columnLetter(static_cast<std::uint32_t>(column)) + (fixedRow ? "$" : "") + std::to_string(row);
-             } else {
-                 out += fixedRow ? "R" + std::to_string(row) : "R[" + std::to_string(row) + "]";
-                 out += fixedColumn ? "C" + std::to_string(column) : "C[" + std::to_string(column) + "]";
-             }
-             return out;
-         }},
+        {"ADDRESS", 2, 5, "V",
+            [](Call& c) -> Value {
+                const int row = c.integer(0), column = c.integer(1), kind = c.integer(2, 1);
+                if (row < 1 || row > static_cast<int>(kMaxRow) || column < 1 || column > static_cast<int>(kMaxColumn) ||
+                    kind < 1 || kind > 4)
+                    return ErrorCode::Value;
+                const bool fixedRow = kind == 1 || kind == 2, fixedColumn = kind == 1 || kind == 3;
+                std::string out;
+                if (c.has(4)) out = quoteSheetName(c.text(4)) + "!";
+                if (c.boolean(3, true)) {
+                    out += (fixedColumn ? "$" : "") + columnLetter(static_cast<std::uint32_t>(column)) +
+                        (fixedRow ? "$" : "") + std::to_string(row);
+                } else {
+                    out += fixedRow ? "R" + std::to_string(row) : "R[" + std::to_string(row) + "]";
+                    out += fixedColumn ? "C" + std::to_string(column) : "C[" + std::to_string(column) + "]";
+                }
+                return out;
+            }},
         {"AREAS", 1, 1, "R", [](Call& c) -> Value { return c.areas(0).size(); }},
         {"CELL", 1, 2, "VR", cellInfo},
-        {"CHOOSE", 2, -1, "V", [](Call& c) -> Value {
-             const Value which = c.evaluateScalar(0);
-             if (which.isError()) return which;
-             const double i = std::trunc(toNumber(which));
-             if (i < 1 || i >= static_cast<double>(c.node.children.size())) return ErrorCode::Value;
-             const Value v = c.evaluate(static_cast<std::size_t>(i));
-             return v.isMissing() ? Value(0) : v;
-         }, FunctionInfo::Lazy},
+        {"CHOOSE", 2, -1, "V",
+            [](Call& c) -> Value {
+                const Value which = c.evaluateScalar(0);
+                if (which.isError()) return which;
+                const double i = std::trunc(toNumber(which));
+                if (i < 1 || i >= static_cast<double>(c.node.children.size())) return ErrorCode::Value;
+                const Value v = c.evaluate(static_cast<std::size_t>(i));
+                return v.isMissing() ? Value(0) : v;
+            },
+            FunctionInfo::Lazy},
         {"COLUMN", 0, 1, "R", [](Call& c) -> Value { return position(c, false); }},
         {"ROW", 0, 1, "R", [](Call& c) -> Value { return position(c, true); }},
-        {"COLUMNS", 1, 1, "R", [](Call& c) -> Value {
-             return static_cast<double>(c[0].isReference() ? c.areas(0).at(0).range.columnCount() : c.array(0).columns);
-         }},
-        {"ROWS", 1, 1, "R", [](Call& c) -> Value {
-             return static_cast<double>(c[0].isReference() ? c.areas(0).at(0).range.rowCount() : c.array(0).rows);
-         }},
-        {"FORMULATEXT", 1, 1, "R", [](Call& c) -> Value {
-             const Area& area = c.areas(0).at(0);
-             const Cell* cell = area.sheet->findCell(area.range.first);
-             return cell && cell->isFormula() ? Value(cell->getValue().toString()) : Value(ErrorCode::NA);
-         }},
+        {"COLUMNS", 1, 1, "R",
+            [](Call& c) -> Value {
+                return static_cast<double>(
+                    c[0].isReference() ? c.areas(0).at(0).range.columnCount() : c.array(0).columns);
+            }},
+        {"ROWS", 1, 1, "R",
+            [](Call& c) -> Value {
+                return static_cast<double>(c[0].isReference() ? c.areas(0).at(0).range.rowCount() : c.array(0).rows);
+            }},
+        {"FORMULATEXT", 1, 1, "R",
+            [](Call& c) -> Value {
+                const Area& area = c.areas(0).at(0);
+                const Cell* cell = area.sheet->findCell(area.range.first);
+                return cell && cell->isFormula() ? Value(cell->getValue().toString()) : Value(ErrorCode::NA);
+            }},
         {"HLOOKUP", 3, 4, "VRVV", [](Call& c) -> Value { return lookupTable(c, false); }},
         {"VLOOKUP", 3, 4, "VRVV", [](Call& c) -> Value { return lookupTable(c, true); }},
         {"LOOKUP", 2, 3, "VRR", lookup},
         {"MATCH", 2, 3, "VRV", match},
-        {"XMATCH", 2, 4, "VRVV", [](Call& c) -> Value {
-             const Value key = c.scalar(0);
-             const Vector v(c.context.engine, c[1], isVertical(c[1]), 0);
-             const std::int64_t at = findExtended(c.context.engine, v, key.isEmpty() ? Value(0) : key, c.integer(2, 0), c.integer(3, 1));
-             return at < 0 ? Value(ErrorCode::NA) : Value(static_cast<double>(at + 1));
-         }},
+        {"XMATCH", 2, 4, "VRVV",
+            [](Call& c) -> Value {
+                const Value key = c.scalar(0);
+                const Vector v(c.context.engine, c[1], isVertical(c[1]), 0);
+                const std::int64_t at =
+                    findExtended(c.context.engine, v, key.isEmpty() ? Value(0) : key, c.integer(2, 0), c.integer(3, 1));
+                return at < 0 ? Value(ErrorCode::NA) : Value(static_cast<double>(at + 1));
+            }},
         {"XLOOKUP", 3, 6, "VRRVVV", xlookup},
         {"INDEX", 2, 4, "RVVV", index},
         {"SINGLE", 1, 1, "V", [](Call& c) -> Value { return c.scalar(0); }},  // =@A1:A5
-        {"ANCHORARRAY", 1, 1, "R", [](Call& c) -> Value {  // =A1#
-             Area area = c.areas(0)[0];
-             const CellRange* spill = area.sheet->getArrayFormulaRange(area.range.first);
-             if (!spill) return ErrorCode::Ref;
-             area.range = *spill;
-             return Value(Areas{area});
-         }},
+        {"ANCHORARRAY", 1, 1, "R",
+            [](Call& c) -> Value {  // =A1#
+                Area area = c.areas(0)[0];
+                const CellRange* spill = area.sheet->getArrayFormulaRange(area.range.first);
+                if (!spill) return ErrorCode::Ref;
+                area.range = *spill;
+                return Value(Areas{area});
+            }},
         {"INDIRECT", 1, 2, "V", indirect},
         {"OFFSET", 3, 5, "RVVVV", offset},
-        {"TRANSPOSE", 1, 1, "A", [](Call& c) -> Value {
-             const Array a = c.array(0);
-             Array out(a.columns, a.rows);
-             for (std::uint32_t r = 0; r < a.rows; ++r) {
-                 for (std::uint32_t k = 0; k < a.columns; ++k) out.at(k, r) = a.at(r, k);
-             }
-             return out;
-         }},
+        {"TRANSPOSE", 1, 1, "A",
+            [](Call& c) -> Value {
+                const Array a = c.array(0);
+                Array out(a.columns, a.rows);
+                for (std::uint32_t r = 0; r < a.rows; ++r) {
+                    for (std::uint32_t k = 0; k < a.columns; ++k) out.at(k, r) = a.at(r, k);
+                }
+                return out;
+            }},
         {"HYPERLINK", 1, 2, "V", [](Call& c) -> Value { return c.has(1) ? c.scalar(1) : Value(c.text(0)); }},
     };
 }

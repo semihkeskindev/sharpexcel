@@ -61,24 +61,31 @@ std::string imageExtension(std::string_view data, std::string_view path) {
     if (starts("BM")) return "bmp";
     if (starts("RIFF") && data.substr(0, 16).find("WEBP") != std::string_view::npos) return "webp";
     if (starts(std::string_view("II*\0", 4)) || starts(std::string_view("MM\0*", 4))) return "tiff";
-    if (starts(std::string_view("\x01\0\0\0", 4)) && data.substr(0, 64).find(" EMF") != std::string_view::npos) return "emf";
+    if (starts(std::string_view("\x01\0\0\0", 4)) && data.substr(0, 64).find(" EMF") != std::string_view::npos)
+        return "emf";
     if (starts("\xD7\xCD\xC6\x9A")) return "wmf";
     // If the content is not recognized, the extension is kept only if it consists of a few letters.
     const std::string extension = text::lower(path.substr(path.rfind('.') + 1));
     const bool plain = !extension.empty() && extension.size() <= 5 &&
-                       std::all_of(extension.begin(), extension.end(), [](char c) { return (c >= 'a' && c <= 'z') || text::isDigit(c); });
+        std::all_of(
+            extension.begin(), extension.end(), [](char c) { return (c >= 'a' && c <= 'z') || text::isDigit(c); });
     return plain ? extension : "bin";
 }
 
 namespace {
 std::vector<CellRange> usable(std::vector<CellRange> ranges) {
-    ranges.erase(std::remove_if(ranges.begin(), ranges.end(), [](const CellRange& r) { return r.isSingleCell(); }), ranges.end());
+    ranges.erase(std::remove_if(ranges.begin(), ranges.end(), [](const CellRange& r) { return r.isSingleCell(); }),
+        ranges.end());
     return detail::keepDisjoint(std::move(ranges));
 }
 }  // namespace
 
-void setMerges(Worksheet& sheet, std::vector<CellRange> ranges) { detail::Access::setMerges(sheet, usable(std::move(ranges))); }
-void setArrays(Worksheet& sheet, std::vector<CellRange> ranges) { detail::Access::setArrays(sheet, usable(std::move(ranges))); }
+void setMerges(Worksheet& sheet, std::vector<CellRange> ranges) {
+    detail::Access::setMerges(sheet, usable(std::move(ranges)));
+}
+void setArrays(Worksheet& sheet, std::vector<CellRange> ranges) {
+    detail::Access::setArrays(sheet, usable(std::move(ranges)));
+}
 void setState(Worksheet& sheet, SheetState state) { detail::Access::setState(sheet, state); }
 
 void applyBuiltinName(std::string_view name, const std::string& formulaText, Worksheet& sheet) {
@@ -116,14 +123,15 @@ void requireBalanced(const Cell& cell) {
         }
     }
     if (!valid || !open.empty())
-        throw WriterException(quoteSheetName(cell.getWorksheet().getTitle()) + "!" + cell.getCoordinate() + ": unbalanced parentheses or quotes in formula '=" + f + "'");
+        throw WriterException(quoteSheetName(cell.getWorksheet().getTitle()) + "!" + cell.getCoordinate() +
+            ": unbalanced parentheses or quotes in formula '=" + f + "'");
 }
 
 void rejectEncrypted(std::string_view data) {
     if (!ole::looksLikeOle(data)) return;
     throw ReaderException(ole::Reader(data).contains("EncryptedPackage")
-                              ? "The workbook is password protected; decrypt it before reading"
-                              : "Not an XLSX file (it looks like an old binary Excel file)");
+            ? "The workbook is password protected; decrypt it before reading"
+            : "Not an XLSX file (it looks like an old binary Excel file)");
 }
 
 }  // namespace io
@@ -152,7 +160,8 @@ std::vector<std::string> Reader::listWorksheetNames(const std::filesystem::path&
 bool Reader::wantsSheet(const std::string& name) const {
     if (onlySheets_.empty()) return true;
     const std::string key = text::lower(name);
-    return std::any_of(onlySheets_.begin(), onlySheets_.end(), [&](const std::string& s) { return text::lower(s) == key; });
+    return std::any_of(
+        onlySheets_.begin(), onlySheets_.end(), [&](const std::string& s) { return text::lower(s) == key; });
 }
 
 void Writer::save(const std::filesystem::path& path) {
@@ -195,7 +204,8 @@ FileFormat identifyData(std::string_view data) {
     }
     if (zip::ZipReader::looksLikeZip(data)) {
         const zip::ZipReader archive(data);
-        if (archive.contains("mimetype") && text::startsWith(archive.read("mimetype"), "application/vnd.oasis.opendocument.spreadsheet"))
+        if (archive.contains("mimetype") &&
+            text::startsWith(archive.read("mimetype"), "application/vnd.oasis.opendocument.spreadsheet"))
             return FileFormat::Ods;
         for (const std::string& name : archive.names()) {
             if (text::lower(name).find("workbook.xml") != std::string::npos) return FileFormat::Xlsx;
@@ -203,7 +213,8 @@ FileFormat identifyData(std::string_view data) {
         return FileFormat::Unknown;
     }
     // BIFF stream without a container (Excel 4 and earlier, or bare BIFF5)
-    if (data.size() > 8 && data[0] == '\x09' && (data[1] == '\x08' || data[1] == '\x04' || data[1] == '\x02') && data[3] == '\0')
+    if (data.size() > 8 && data[0] == '\x09' && (data[1] == '\x08' || data[1] == '\x04' || data[1] == '\x02') &&
+        data[3] == '\0')
         return FileFormat::Xls;
     if (data.empty()) return FileFormat::Unknown;
     if (text::startsWith(data, "\xFF\xFE") || text::startsWith(data, "\xFE\xFF")) return FileFormat::Csv;
@@ -213,10 +224,12 @@ FileFormat identifyData(std::string_view data) {
     // The only exception is the 0x1A at the end of old DOS files.
     const auto binary = [](char c) { return (c >= 0 && c < 9) || (c > 13 && c < 32); };
     const auto found = std::find_if(head.begin(), head.end(), binary);
-    if (found != head.end() && !(*found == 26 && head.size() == data.size() && found + 1 == head.end())) return FileFormat::Unknown;
+    if (found != head.end() && !(*found == 26 && head.size() == data.size() && found + 1 == head.end()))
+        return FileFormat::Unknown;
     if (text::startsWith(head, "%PDF-")) return FileFormat::Unknown;
     const std::string start = text::lower(text::trim(head.substr(0, 512)));
-    if (text::startsWith(start, "<!doctype html") || text::startsWith(start, "<html") || text::startsWith(start, "<table"))
+    if (text::startsWith(start, "<!doctype html") || text::startsWith(start, "<html") ||
+        text::startsWith(start, "<table"))
         return FileFormat::Html;
     return FileFormat::Csv;
 }
@@ -228,11 +241,11 @@ FileFormat formatFromName(std::string_view name) noexcept {
         std::string_view name;
         FileFormat format;
     };
-    static constexpr Alias kAliases[] = {
-        {"xlsx", FileFormat::Xlsx}, {"xlsm", FileFormat::Xlsx}, {"excel2007", FileFormat::Xlsx},
-        {"xls", FileFormat::Xls},   {"excel5", FileFormat::Xls}, {"ods", FileFormat::Ods},
-        {"oocalc", FileFormat::Ods}, {"opendocument", FileFormat::Ods}, {"csv", FileFormat::Csv},
-        {"txt", FileFormat::Csv},   {"tsv", FileFormat::Csv},   {"html", FileFormat::Html}, {"htm", FileFormat::Html}};
+    static constexpr Alias kAliases[] = {{"xlsx", FileFormat::Xlsx}, {"xlsm", FileFormat::Xlsx},
+        {"excel2007", FileFormat::Xlsx}, {"xls", FileFormat::Xls}, {"excel5", FileFormat::Xls},
+        {"ods", FileFormat::Ods}, {"oocalc", FileFormat::Ods}, {"opendocument", FileFormat::Ods},
+        {"csv", FileFormat::Csv}, {"txt", FileFormat::Csv}, {"tsv", FileFormat::Csv}, {"html", FileFormat::Html},
+        {"htm", FileFormat::Html}};
     for (const Alias& alias : kAliases) {
         if (text::iequals(alias.name, name)) return alias.format;
     }
@@ -298,8 +311,10 @@ void save(Workbook& workbook, const std::filesystem::path& path) {
     // Excel does not open macro files and templates whose extension does not match the content.
     const std::string extension = text::lower(text::pathText(path.extension()));
     if (extension == ".xlsm" || extension == ".xltx" || extension == ".xltm" || extension == ".xlt")
-        throw WriterException("Cannot write " + extension + " files (macros and templates are not supported); save as .xlsx instead: " + text::pathText(path));
-    if (format == FileFormat::Unknown) throw WriterException("Cannot tell the file format from the extension: " + text::pathText(path));
+        throw WriterException("Cannot write " + extension +
+            " files (macros and templates are not supported); save as .xlsx instead: " + text::pathText(path));
+    if (format == FileFormat::Unknown)
+        throw WriterException("Cannot tell the file format from the extension: " + text::pathText(path));
     const auto writer = createWriter(workbook, format);
     if (extension == ".tsv") static_cast<CsvWriter&>(*writer).setDelimiter('\t');
     writer->save(path);

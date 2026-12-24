@@ -36,7 +36,7 @@ void RangeSet::index(std::size_t item) {
     forEachBlock(range, [&](std::uint32_t block) {
         std::vector<std::uint32_t>& list = blocks_[block];
         const auto at = std::upper_bound(list.begin(), list.end(), range.first.column,
-                                         [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
+            [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
         list.insert(at, static_cast<std::uint32_t>(item));
         levels_ |= 1u << levelOf(block);
     });
@@ -89,7 +89,7 @@ const CellRange* RangeSet::find(CellAddress address) const noexcept {
         const auto it = blocks_.find(block);
         if (it == blocks_.end()) continue;
         const auto next = std::upper_bound(it->second.begin(), it->second.end(), address.column,
-                                           [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
+            [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
         if (next == it->second.begin()) continue;
         const CellRange& candidate = items_[*std::prev(next)];
         if (candidate.contains(address)) return &candidate;
@@ -113,7 +113,7 @@ const CellRange* RangeSet::overlapping(const CellRange& range) const noexcept {
             const auto it = blocks_.find(block);
             if (it == blocks_.end()) continue;
             const auto next = std::upper_bound(it->second.begin(), it->second.end(), range.last.column,
-                                               [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
+                [&](std::uint32_t column, std::uint32_t other) { return column < items_[other].first.column; });
             if (next == it->second.begin()) continue;
             const CellRange& candidate = items_[*std::prev(next)];
             if (candidate.last.column >= range.first.column) return &candidate;
@@ -125,7 +125,8 @@ const CellRange* RangeSet::overlapping(const CellRange& range) const noexcept {
 std::vector<CellRange> keepDisjoint(std::vector<CellRange> ranges) {
     std::vector<std::size_t> order(ranges.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
-    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return ranges[a].first.row < ranges[b].first.row; });
+    std::stable_sort(order.begin(), order.end(),
+        [&](std::size_t a, std::size_t b) { return ranges[a].first.row < ranges[b].first.row; });
     std::vector<bool> kept(ranges.size());
     // Sweep from top to bottom: the ranges open on the current row are kept ordered by their first column.
     std::map<std::uint32_t, std::size_t> open;

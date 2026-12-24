@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kIt;
-constexpr Locale kIt = {
-    "it", 0x0410, ",", ".", "\\;", "",
+constexpr Locale kIt = {"it", 0x0410, ",", ".", "\\;", "",
     {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
-     "novembre", "dicembre"},
+        "novembre", "dicembre"},
     {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"},
     {"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"},
-    {"dom", "lun", "mar", "mer", "gio", "ven", "sab"},
-    {"FALSO", "VERO"},
+    {"dom", "lun", "mar", "mer", "gio", "ven", "sab"}, {"FALSO", "VERO"},
     {"#NULL!", "#DIV/0!", "#VALORE!", "#RIF!", "#NOME?", "#NUM!", "#N/D"},
     R"(
 ABS=ASS

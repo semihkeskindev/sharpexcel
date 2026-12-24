@@ -60,7 +60,8 @@ std::string locationOf(const Cell& cell) {
 /// Matrix operations can produce results such as ∞ − ∞. NaN cannot be ordered: if it reached SMALL or MEDIAN,
 /// the behavior of std::sort would be undefined.
 bool hasNonFinite(const Array& a) noexcept {
-    return std::any_of(a.items.begin(), a.items.end(), [](const Value& v) { return v.isNumber() && !std::isfinite(v.number()); });
+    return std::any_of(
+        a.items.begin(), a.items.end(), [](const Value& v) { return v.isNumber() && !std::isfinite(v.number()); });
 }
 
 /// Broadcasting rule: a single row/column is repeated, positions beyond the end become #N/A.
@@ -192,7 +193,8 @@ Value Engine::cellValue(const Worksheet& sheet, CellAddress address) {
             formulaValue(*master);
             static const Value kOutside(ErrorCode::NA);
             if (const auto it = arrayResults_.find(master); it != arrayResults_.end()) {
-                const Value v = broadcast(*it->second, address.row - range->first.row, address.column - range->first.column, kOutside);
+                const Value v = broadcast(
+                    *it->second, address.row - range->first.row, address.column - range->first.column, kOutside);
                 return v.isEmpty() ? Value(0) : v;  // a formula that refers to an empty cell shows 0
             }
         }
@@ -216,7 +218,8 @@ Value Engine::formulaValue(const Cell& cell) {
     if (const auto it = results_.find(&cell); it != results_.end()) return it->second;
     failure(&cell);
     if (const auto it = evaluating_.find(&cell); it != evaluating_.end())
-        throw CellFailure({std::make_shared<const std::string>("Circular reference at " + locationOf(cell)), it->second});
+        throw CellFailure(
+            {std::make_shared<const std::string>("Circular reference at " + locationOf(cell)), it->second});
     if (nesting_ >= kMaxNesting || stackUsed() > kMaxStack / 3) throw NeedCell{&cell};
     resolve(cell);
     if (const auto it = results_.find(&cell); it != results_.end()) return it->second;
@@ -265,7 +268,8 @@ void Engine::resolve(const Cell& target) {
             stack.back().root = std::move(root);
             stack.back().unsupported = found.unsupported;
             for (auto it = found.cells.rbegin(); it != found.cells.rend(); ++it) {
-                if (!known(*it) && !evaluating_.count(*it) && queued.insert(*it).second) stack.push_back({*it, nullptr});
+                if (!known(*it) && !evaluating_.count(*it) && queued.insert(*it).second)
+                    stack.push_back({*it, nullptr});
             }
             continue;
         }
@@ -275,7 +279,9 @@ void Engine::resolve(const Cell& target) {
             // Only the outermost call takes over the chain; the inner ones are unwound.
             if (nesting_ > 1) throw;
             if (requested.insert(need.cell).second) stack.push_back({need.cell, nullptr, false, true});
-            else failures_[cell] = {std::make_shared<const std::string>("Circular reference at " + locationOf(*need.cell))};
+            else
+                failures_[cell] = {
+                    std::make_shared<const std::string>("Circular reference at " + locationOf(*need.cell))};
         }
     }
 }
@@ -290,7 +296,11 @@ void Engine::compute(const Cell& cell, const Node& root, bool unsupported) {
     }
     struct Scope {
         Scope(Engine& e, const Cell& c)
-            : engine(e), outer(e.current_), nameDepth(e.nameDepth_), nameUses(e.nameUses_), mark(e.pending_.size()),
+            : engine(e),
+              outer(e.current_),
+              nameDepth(e.nameDepth_),
+              nameUses(e.nameUses_),
+              mark(e.pending_.size()),
               order(static_cast<int>(e.evaluating_.size()) + 1) {
             e.evaluating_.emplace(&c, order);
             e.current_ = &c;
@@ -391,7 +401,8 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
                     for (auto it = row.from(range.first.column); it != row.end(); ++it) {
                         if (it->getColumn() > range.last.column) break;
                         poll_();
-                        if (it->isFormula() && !results_.count(&*it) && !failures_.count(&*it)) found.cells.push_back(&*it);
+                        if (it->isFormula() && !results_.count(&*it) && !failures_.count(&*it))
+                            found.cells.push_back(&*it);
                     }
                 }
                 if (!key.empty() && found.cells.size() == before) settledAreas_.insert(key);
@@ -399,7 +410,8 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
         }
     }
     if (node.kind == Kind::Name && depth < 8) {
-        const Worksheet* scope = node.reference->sheet.empty() ? &sheet : workbook_.getSheetByName(node.reference->sheet);
+        const Worksheet* scope =
+            node.reference->sheet.empty() ? &sheet : workbook_.getSheetByName(node.reference->sheet);
         const DefinedName* name = workbook_.getDefinedName(node.text, scope);
         if (name && found.names.insert(name).second) {
             const std::shared_ptr<const Node> tree = nameTree(*name).root;
@@ -420,7 +432,8 @@ CellRange Engine::clamp(const CellRange& range) {
 
 std::shared_ptr<const Array> Engine::areaArray(const Area& area) {
     const Area used{area.sheet, clamp(area.range)};
-    if (used.range.cellCount() > Array::kMaxItems) throw CalculationException("Range too large: " + area.range.toString());
+    if (used.range.cellCount() > Array::kMaxItems)
+        throw CalculationException("Range too large: " + area.range.toString());
     const std::string key = areaKey(used);
     if (const auto it = areaCache_.find(key); it != areaCache_.end()) return it->second;
     auto array = std::make_shared<Array>(used.range.rowCount(), used.range.columnCount());
@@ -505,7 +518,8 @@ Value Engine::definedName(const Node& node, Context& context) {
     if (!parsed.root) throw CalculationException(parsed.error);
     const std::shared_ptr<const Node> tree = parsed.root;
     if (nameDepth_ > 32) throw CalculationException("Circular defined name: '" + name->name + "'");
-    if (++nameUses_ > kMaxNameUses) throw CalculationException("Defined names are used too many times in one formula: '" + name->name + "'");
+    if (++nameUses_ > kMaxNameUses)
+        throw CalculationException("Defined names are used too many times in one formula: '" + name->name + "'");
     struct Depth {
         explicit Depth(int& n) : counter(n) { ++counter; }
         ~Depth() { --counter; }
@@ -527,7 +541,8 @@ Areas Engine::areasOf(const Node& node, Context& context) {
 Value Engine::evaluate(const Node& node, Context& context) {
     poll_();
     if (stackUsed() > kMaxStack) {
-        if (nesting_ > 1) throw NeedCell{current_};  // half of the stack is taken by other cells: try again once it is empty
+        if (nesting_ > 1)
+            throw NeedCell{current_};  // half of the stack is taken by other cells: try again once it is empty
         throw CalculationException("Formula is nested too deeply");
     }
     switch (node.kind) {
@@ -568,8 +583,8 @@ Value Engine::evaluate(const Node& node, Context& context) {
             const CellRange& a = left[0].range;
             const CellRange& b = right[0].range;
             return Value(Areas{{left[0].sheet,
-                                CellRange(std::min(a.first.column, b.first.column), std::min(a.first.row, b.first.row),
-                                          std::max(a.last.column, b.last.column), std::max(a.last.row, b.last.row))}});
+                CellRange(std::min(a.first.column, b.first.column), std::min(a.first.row, b.first.row),
+                    std::max(a.last.column, b.last.column), std::max(a.last.row, b.last.row))}});
         }
         Areas common;
         for (const Area& a : left) {
@@ -688,7 +703,8 @@ Value Engine::combine(BinaryOp op, const Value& a, const Value& b) {
 Value Engine::userFunction(const UserFunction& f, const Node& node, Context& context) {
     const int given = static_cast<int>(node.children.size());
     if (given < f.minimum || (f.maximum >= 0 && given > f.maximum))
-        throw CalculationException("Wrong number of arguments for " + node.text + "(): " + std::to_string(given) + " given");
+        throw CalculationException(
+            "Wrong number of arguments for " + node.text + "(): " + std::to_string(given) + " given");
     std::vector<CellArray> arguments;
     for (const Node& child : node.children) {
         const Array array = toArray(evaluate(child, context));
@@ -711,7 +727,7 @@ Value Engine::function(const Node& node, Context& context) {
         if (info->maximum < 0) expected += " or more";
         else if (info->maximum != info->minimum) expected += "-" + std::to_string(info->maximum);
         throw CalculationException("Wrong number of arguments for " + node.text + "(): " + std::to_string(given) +
-                                   " given, " + expected + " expected");
+            " given, " + expected + " expected");
     }
     Call call{context, *info, node, {}};
     const auto invoke = [&](Call& c) -> Value {

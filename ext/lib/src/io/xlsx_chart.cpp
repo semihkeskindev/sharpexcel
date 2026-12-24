@@ -104,7 +104,8 @@ Resolved resolve(const std::string& reference, Workbook& workbook) {
 
 class ChartWriter {
 public:
-    ChartWriter(const Chart& chart, Workbook& workbook) : chart_(chart), workbook_(workbook), info_(infoOf(chart.type)) {
+    ChartWriter(const Chart& chart, Workbook& workbook)
+        : chart_(chart), workbook_(workbook), info_(infoOf(chart.type)) {
         for (std::size_t i = 0; i < chart.series.size(); ++i) {
             const TypeInfo* own = &infoOf(chart.series[i].type.value_or(chart.type));
             if (!combines(*own) || !combines(info_)) own = &info_;
@@ -117,7 +118,10 @@ public:
 
     std::string run() {
         w_.declaration();
-        w_.open("c:chartSpace").attr("xmlns:c", ooxml::kChart).attr("xmlns:a", ooxml::kDrawingMain).attr("xmlns:r", ooxml::kRelationships);
+        w_.open("c:chartSpace")
+            .attr("xmlns:c", ooxml::kChart)
+            .attr("xmlns:a", ooxml::kDrawingMain)
+            .attr("xmlns:r", ooxml::kRelationships);
         value("c:roundedCorners", "0");
         w_.open("c:chart");
         if (!chart_.title.empty()) title(chart_.title, 1400);
@@ -144,7 +148,8 @@ private:
     bool hasAxes() const { return info_.family != Family::Pie && info_.family != Family::Doughnut; }
     /// Types that can share the same pair of axes.
     static bool combines(const TypeInfo& info) {
-        return (info.family == Family::Bar && !info.horizontal) || info.family == Family::Line || info.family == Family::Area;
+        return (info.family == Family::Bar && !info.horizontal) || info.family == Family::Line ||
+            info.family == Family::Area;
     }
 
     void value(std::string_view element, std::string_view v) { w_.open(element).attr("val", v).close(); }
@@ -223,11 +228,16 @@ private:
         }
         const bool scatter = info.family == Family::Scatter;
         const bool hidden = !info.lines;  // only the markers (or the high-low lines of a stock chart) are visible
-        const bool line = info.family == Family::Line || info.family == Family::Stock || scatter || (info.family == Family::Radar && info.markers);
+        const bool line = info.family == Family::Line || info.family == Family::Stock || scatter ||
+            (info.family == Family::Radar && info.markers);
         if (s.color || hidden) {
             w_.open("c:spPr");
             const auto solid = [&] {
-                w_.open("a:solidFill").open("a:srgbClr").attr("val", s.color->toHex(workbook_.theme.colors.data()).substr(2)).close().close();
+                w_.open("a:solidFill")
+                    .open("a:srgbClr")
+                    .attr("val", s.color->toHex(workbook_.theme.colors.data()).substr(2))
+                    .close()
+                    .close();
             };
             if (line) {
                 w_.open("a:ln").attr("w", 28575);
@@ -322,14 +332,17 @@ private:
         w_.open("c:valAx");
         const bool percent = info_.grouping == "percentStacked";
         axisCommon("222222222", second, chart_.yAxisTitle, true,
-                   !chart_.yAxisFormat.empty() ? chart_.yAxisFormat : percent ? "0%" : "General");
+            !chart_.yAxisFormat.empty() ? chart_.yAxisFormat
+                : percent               ? "0%"
+                                        : "General");
         value("c:crossAx", "111111111");
         value("c:crosses", "autoZero");
         value("c:crossBetween", scatter || info_.family == Family::Area ? "midCat" : "between");
         w_.close();
     }
 
-    void axisCommon(std::string_view id, std::string_view position, const std::string& name, bool gridlines, const std::string& format) {
+    void axisCommon(std::string_view id, std::string_view position, const std::string& name, bool gridlines,
+        const std::string& format) {
         value("c:axId", id);
         w_.open("c:scaling");
         value("c:orientation", "minMax");
@@ -367,7 +380,8 @@ std::string readTextOrReference(xml::Reader& r) {
         else if (r.name() == "strCache") r.skip();
     }
     // LibreOffice writes a constant name as "\"Name\"" instead of a reference.
-    if (reference.size() > 1 && reference.front() == '"' && reference.back() == '"') return reference.substr(1, reference.size() - 2);
+    if (reference.size() > 1 && reference.front() == '"' && reference.back() == '"')
+        return reference.substr(1, reference.size() - 2);
     return reference.empty() ? text : reference;
 }
 
@@ -397,19 +411,22 @@ struct Plot {
     std::vector<std::size_t> series;
 
     std::optional<ChartType> type() const {
-        static constexpr std::pair<std::string_view, Family> kFamilies[] = {
-            {"barChart", Family::Bar}, {"lineChart", Family::Line}, {"areaChart", Family::Area}, {"pieChart", Family::Pie}, {"ofPieChart", Family::Pie},
-            {"doughnutChart", Family::Doughnut}, {"scatterChart", Family::Scatter}, {"radarChart", Family::Radar}, {"stockChart", Family::Stock}};
-        const auto known = std::find_if(std::begin(kFamilies), std::end(kFamilies), [&](const auto& f) { return f.first == family; });
+        static constexpr std::pair<std::string_view, Family> kFamilies[] = {{"barChart", Family::Bar},
+            {"lineChart", Family::Line}, {"areaChart", Family::Area}, {"pieChart", Family::Pie},
+            {"ofPieChart", Family::Pie}, {"doughnutChart", Family::Doughnut}, {"scatterChart", Family::Scatter},
+            {"radarChart", Family::Radar}, {"stockChart", Family::Stock}};
+        const auto known =
+            std::find_if(std::begin(kFamilies), std::end(kFamilies), [&](const auto& f) { return f.first == family; });
         if (known == std::end(kFamilies)) return std::nullopt;  // bubble and surface charts
         const Family kind = known->second;
-        if (kind == Family::Scatter) return smooth ? ChartType::ScatterSmooth : noLine ? ChartType::Scatter : ChartType::ScatterLines;
+        if (kind == Family::Scatter)
+            return smooth ? ChartType::ScatterSmooth : noLine ? ChartType::Scatter : ChartType::ScatterLines;
         std::optional<ChartType> closest;
         for (const TypeInfo& info : kTypes) {
             if (info.family != kind) continue;
             closest = info.type;
             const bool sameGrouping = info.grouping.empty() || grouping.empty() || info.grouping == grouping ||
-                                      (kind == Family::Radar && (grouping == "filled") == (info.grouping == "filled"));
+                (kind == Family::Radar && (grouping == "filled") == (info.grouping == "filled"));
             if (sameGrouping && (kind != Family::Bar || info.horizontal == (direction == "bar")) &&
                 (kind != Family::Line || grouping == "stacked" || info.markers == markers))
                 break;
@@ -439,7 +456,8 @@ bool readChart(std::string_view xml, Chart& chart) {
         if (event != Event::Start) continue;
         if (name.size() > 5 && text::endsWith(name, "Chart")) {
             plots.emplace_back();
-            plots.back().family = text::replaceAll(std::string(name), "3D", "");  // three-dimensional types are read as their flat counterparts
+            plots.back().family = text::replaceAll(
+                std::string(name), "3D", "");  // three-dimensional types are read as their flat counterparts
         } else if (!plots.empty() && (name == "grouping" || name == "scatterStyle" || name == "radarStyle")) {
             plots.back().grouping = r.attr("val", "");
         } else if (!plots.empty() && name == "barDir") {
@@ -492,11 +510,14 @@ bool readChart(std::string_view xml, Chart& chart) {
                         if (e == Event::Eof || (e == Event::End && r.depth() < inner)) break;
                         if (e == Event::Start && r.name() == "srgbClr" && !s.color) {
                             const std::string rgb = r.attr("val", "");
-                            if (rgb.size() == 6 && rgb.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) s.color = Color(rgb);
+                            if (rgb.size() == 6 && rgb.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
+                                s.color = Color(rgb);
                         }
                         if (e == Event::Start && r.name() == "schemeClr" && !s.color) {
                             const std::string scheme = r.attr("val", "");
-                            if (scheme.size() == 7 && text::startsWith(scheme, "accent") && scheme[6] >= '1' && scheme[6] <= '6') s.color = Color::theme(scheme[6] - '1' + 4);
+                            if (scheme.size() == 7 && text::startsWith(scheme, "accent") && scheme[6] >= '1' &&
+                                scheme[6] <= '6')
+                                s.color = Color::theme(scheme[6] - '1' + 4);
                         }
                         if (e == Event::Start && r.name() == "noFill") plot.noLine = true;
                     }

@@ -9,21 +9,46 @@
 
 #include "formula/lexer.hpp"
 
-namespace sharpexcel::calc {
-struct FunctionInfo;
-}
+namespace sharpexcel::calc { struct FunctionInfo; }
 
 namespace sharpexcel::formula {
 
 /// The order matches the BIFF8 operator codes (0x03-0x0E).
 enum class BinaryOp : std::uint8_t {
-    Add, Subtract, Multiply, Divide, Power, Concat, Less, LessEqual, Equal, GreaterEqual, Greater, NotEqual
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Power,
+    Concat,
+    Less,
+    LessEqual,
+    Equal,
+    GreaterEqual,
+    Greater,
+    NotEqual
 };
 
 struct Node {
     enum class Kind : std::uint8_t {
-        Number, String, Boolean, Error, Missing, Reference, Name, Function, Negate, Plus, Percent, Binary,
-        Array, Group, Union, Intersection, Range, Unsupported
+        Number,
+        String,
+        Boolean,
+        Error,
+        Missing,
+        Reference,
+        Name,
+        Function,
+        Negate,
+        Plus,
+        Percent,
+        Binary,
+        Array,
+        Group,
+        Union,
+        Intersection,
+        Range,
+        Unsupported
     };
 
     Kind kind = Kind::Missing;
@@ -32,7 +57,7 @@ struct Node {
     BinaryOp op = BinaryOp::Add;
     bool boolean = false;
     ErrorCode error = ErrorCode::Null;
-    std::uint32_t rows = 0;     ///< Array: {1,2;3,4} → 2×2, children in row-major order
+    std::uint32_t rows = 0;  ///< Array: {1,2;3,4} → 2×2, children in row-major order
     std::uint32_t columns = 0;
     double number = 0;
     std::string text;  ///< text constant, name or function name in upper case

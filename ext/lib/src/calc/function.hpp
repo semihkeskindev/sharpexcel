@@ -40,9 +40,9 @@ struct FunctionInfo {
     Value (*call)(Call&);
     enum Flag : unsigned {
         None = 0,
-        Lazy = 1,          ///< arguments are evaluated on demand (IF, CHOOSE...)
-        AcceptsErrors = 2, ///< an error in a V argument does not stop the call (ISERROR...)
-        NoBooleans = 4     ///< TRUE/FALSE give #VALUE! (functions of the old Analysis ToolPak)
+        Lazy = 1,           ///< arguments are evaluated on demand (IF, CHOOSE...)
+        AcceptsErrors = 2,  ///< an error in a V argument does not stop the call (ISERROR...)
+        NoBooleans = 4      ///< TRUE/FALSE give #VALUE! (functions of the old Analysis ToolPak)
     };
     unsigned flags = None;
 
@@ -140,8 +140,8 @@ private:
     Value operand_;
     std::string pattern_;
     std::optional<detail::Wildcard> wildcard_;
-    bool blank_ = false;       ///< "=" or "<>": only a truly empty cell
-    bool emptyText_ = false;   ///< "": an empty cell or empty text
+    bool blank_ = false;      ///< "=" or "<>": only a truly empty cell
+    bool emptyText_ = false;  ///< "": an empty cell or empty text
 };
 
 }  // namespace sharpexcel::calc

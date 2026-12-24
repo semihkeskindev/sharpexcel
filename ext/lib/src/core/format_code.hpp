@@ -13,8 +13,27 @@
 namespace sharpexcel::format {
 
 enum class T : std::uint8_t {
-    Literal, Zero, Hash, Question, Point, Group, Exponent, Slash, General, TextPlaceholder,
-    Year, Month, Day, Hour, Minute, Second, Fraction, AmPm, ElapsedHour, ElapsedMinute, ElapsedSecond
+    Literal,
+    Zero,
+    Hash,
+    Question,
+    Point,
+    Group,
+    Exponent,
+    Slash,
+    General,
+    TextPlaceholder,
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+    Fraction,
+    AmPm,
+    ElapsedHour,
+    ElapsedMinute,
+    ElapsedSecond
 };
 
 struct Token {
@@ -47,9 +66,7 @@ struct Section {
         return false;
     }
     /// Does the condition select negative numbers only? In that case no minus sign is written.
-    bool onlyNegative() const {
-        return (condition == "<" && limit <= 0) || (condition == "<=" && limit < 0);
-    }
+    bool onlyNegative() const { return (condition == "<" && limit <= 0) || (condition == "<=" && limit < 0); }
 };
 
 struct Format {

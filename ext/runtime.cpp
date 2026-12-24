@@ -215,7 +215,8 @@ namespace {
 zend_class_entry* classFor(const BookObject* book, Failure kind) noexcept {
     const auto index = static_cast<std::size_t>(kind);
     if (book && book->exceptions[index]) return book->exceptions[index];
-    zend_class_entry* const own[kFailures] = {exceptionClass, readerExceptionClass, writerExceptionClass, calculationExceptionClass, memoryExceptionClass};
+    zend_class_entry* const own[kFailures] = {
+        exceptionClass, readerExceptionClass, writerExceptionClass, calculationExceptionClass, memoryExceptionClass};
     return own[index];
 }
 
@@ -233,14 +234,16 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
         std::size_t length = std::strlen(text);
         if (length >= sizeof message) {
             length = sizeof message - 1;
-            while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) --length;  // do not split a character
+            while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+                --length;  // do not split a character
         }
         std::memcpy(message, text, length);
         message[length] = '\0';
     };
 
     if (use == Use::Change && book && book->busy > 0) {
-        zend_throw_exception(classFor(book, Failure::General), "The workbook is being calculated or read; it cannot be changed or calculated from inside a callback", 0);
+        zend_throw_exception(classFor(book, Failure::General),
+            "The workbook is being calculated or read; it cannot be changed or calculated from inside a callback", 0);
         return;
     }
     const std::uintptr_t here = position();
@@ -249,7 +252,8 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
         if (c->fiber == currentFiber()) base = c->base;
     }
     if ((base > here ? base - here : here - base) > kNestedStack) {
-        zend_throw_exception(classFor(book, Failure::Calculation), "Calculations started from callbacks are nested too deeply", 0);
+        zend_throw_exception(
+            classFor(book, Failure::Calculation), "Calculations started from callbacks are nested too deeply", 0);
         return;
     }
     stackBase = base;
@@ -268,8 +272,10 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
         returnMemory(kUnlimited);  // what the work that hit the limit left behind
         describe(Failure::Memory, "Out of memory");
         if (limit != kUnlimited)
-            ap_php_snprintf(message, sizeof message, "Allowed memory size of " ZEND_LONG_FMT " bytes exhausted (tried to allocate " ZEND_LONG_FMT " bytes for spreadsheet data)",
-                            static_cast<zend_long>(limit), static_cast<zend_long>(refused));
+            ap_php_snprintf(message, sizeof message,
+                "Allowed memory size of " ZEND_LONG_FMT " bytes exhausted (tried to allocate " ZEND_LONG_FMT
+                " bytes for spreadsheet data)",
+                static_cast<zend_long>(limit), static_cast<zend_long>(refused));
     } catch (const sharpexcel::ReaderException& e) {
         describe(Failure::Reader, e.what());
     } catch (const sharpexcel::WriterException& e) {
@@ -318,9 +324,9 @@ void call(zval* callable, zval* arguments, std::uint32_t count, zval* result) {
             zval_ptr_dtor(result);
             ZVAL_UNDEF(result);
         }
-    } zend_catch {
-        failed = true;
-    } zend_end_try();
+    }
+    zend_catch { failed = true; }
+    zend_end_try();
     (record.previous ? record.previous->next : callbacks) = record.next;
     if (record.next) record.next->previous = record.previous;
     stackBase = record.base;

@@ -13,7 +13,12 @@ namespace {
 double characterWidth(char32_t c) noexcept {
     // Accented Latin letters are as wide as their base letters.
     switch (c) {
-        case U'ı': case U'İ': case U'í': case U'ì': case U'î': case U'ï': return 24;
+        case U'ı':
+        case U'İ':
+        case U'í':
+        case U'ì':
+        case U'î':
+        case U'ï': return 24;
         case U'ğ': return 47;
         case U'ş': return 39;
         case U'ç': return 42;
@@ -21,8 +26,9 @@ double characterWidth(char32_t c) noexcept {
         case U'Ğ': return 63;
         default: break;
     }
-    if (c >= 0x1100 && (c <= 0x11FF || (c >= 0x2E80 && c <= 0xD7FF) || (c >= 0xF900 && c <= 0xFAFF) ||
-                        (c >= 0xFF00 && c <= 0xFF60) || c >= 0x1F300))
+    if (c >= 0x1100 &&
+        (c <= 0x11FF || (c >= 0x2E80 && c <= 0xD7FF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFF60) ||
+            c >= 0x1F300))
         return 100;  // East Asian characters and emoji
     if (c >= 0x80) return c >= 0xC0 && c <= 0xDE ? 60 : 52;
     if (c >= '0' && c <= '9') return 51;
@@ -52,7 +58,8 @@ Metrics metricsOf(const Font& font) {
     if (has("courier") || has("consolas") || has("mono")) return {has("consolas") ? 0.55 : 0.6, true};
     if (has("verdana")) return {1.24, false};
     if (has("arial narrow")) return {0.91, false};
-    if (has("arial") || has("helvetica") || has("liberation sans") || has("roboto") || has("aptos")) return {1.1, false};
+    if (has("arial") || has("helvetica") || has("liberation sans") || has("roboto") || has("aptos"))
+        return {1.1, false};
     if (has("tahoma") || has("segoe")) return {1.08, false};
     if (has("cambria") || has("georgia")) return {1.09, false};
     return {1.0, false};

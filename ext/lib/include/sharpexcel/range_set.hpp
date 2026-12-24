@@ -31,7 +31,7 @@ private:
     void unindex(std::size_t item);
     std::vector<CellRange> items_;
     std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> blocks_;  ///< block → items ordered by column
-    std::uint32_t levels_ = 0;  ///< bit mask of the block sizes in use
+    std::uint32_t levels_ = 0;                                              ///< bit mask of the block sizes in use
 };
 
 /// Of overlapping items, keeps the one on the earliest row; the order of the rest is preserved.

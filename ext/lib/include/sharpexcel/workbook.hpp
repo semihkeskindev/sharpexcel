@@ -30,15 +30,42 @@ class DocumentProperties {
 public:
     using CustomValue = std::variant<std::string, double, bool, DateProperty>;
 
-    DocumentProperties& setCreator(std::string v) { creator = std::move(v); return *this; }
-    DocumentProperties& setLastModifiedBy(std::string v) { lastModifiedBy = std::move(v); return *this; }
-    DocumentProperties& setTitle(std::string v) { title = std::move(v); return *this; }
-    DocumentProperties& setSubject(std::string v) { subject = std::move(v); return *this; }
-    DocumentProperties& setDescription(std::string v) { description = std::move(v); return *this; }
-    DocumentProperties& setKeywords(std::string v) { keywords = std::move(v); return *this; }
-    DocumentProperties& setCategory(std::string v) { category = std::move(v); return *this; }
-    DocumentProperties& setCompany(std::string v) { company = std::move(v); return *this; }
-    DocumentProperties& setManager(std::string v) { manager = std::move(v); return *this; }
+    DocumentProperties& setCreator(std::string v) {
+        creator = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setLastModifiedBy(std::string v) {
+        lastModifiedBy = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setTitle(std::string v) {
+        title = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setSubject(std::string v) {
+        subject = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setDescription(std::string v) {
+        description = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setKeywords(std::string v) {
+        keywords = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setCategory(std::string v) {
+        category = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setCompany(std::string v) {
+        company = std::move(v);
+        return *this;
+    }
+    DocumentProperties& setManager(std::string v) {
+        manager = std::move(v);
+        return *this;
+    }
     DocumentProperties& setCustomProperty(const std::string& name, CustomValue value) {
         custom[name] = std::move(value);
         return *this;
@@ -64,7 +91,10 @@ struct WorkbookSecurity {
     bool lockWindows = false;
     std::string passwordHash;
 
-    WorkbookSecurity& setPassword(std::string_view password) { passwordHash = hashPassword(password); return *this; }
+    WorkbookSecurity& setPassword(std::string_view password) {
+        passwordHash = hashPassword(password);
+        return *this;
+    }
 };
 
 /// Theme read from the file. If xml is empty, the default Office colors are written.
@@ -115,7 +145,8 @@ public:
     const WorkbookSecurity& getSecurity() const noexcept { return security_; }
 
     /// addNamedRange("VAT", sheet, "B1"): used in formulas as =A1*VAT.
-    void addNamedRange(const std::string& name, const Worksheet& sheet, std::string_view range, bool sheetScope = false);
+    void addNamedRange(
+        const std::string& name, const Worksheet& sheet, std::string_view range, bool sheetScope = false);
     void addDefinedName(DefinedName name);
     /// If scope is given, names local to that sheet are searched first, then the global ones.
     const DefinedName* getDefinedName(std::string_view name, const Worksheet* scope = nullptr) const;

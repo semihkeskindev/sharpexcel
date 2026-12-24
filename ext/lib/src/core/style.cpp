@@ -108,33 +108,29 @@ std::uint32_t Color::resolve(const std::uint32_t* themeColors, std::uint32_t aut
     return automatic;
 }
 
-std::string Color::toHex(const std::uint32_t* themeColors) const {
-    return text::hex(resolve(themeColors), 8);
-}
+std::string Color::toHex(const std::uint32_t* themeColors) const { return text::hex(resolve(themeColors), 8); }
 
 // --- Comparison and hashing ----------------------------------------------------------
 
 bool operator==(const Font& a, const Font& b) noexcept {
-    return a.size == b.size && a.bold == b.bold && a.italic == b.italic &&
-           a.strikethrough == b.strikethrough && a.superscript == b.superscript &&
-           a.subscript == b.subscript && a.underline == b.underline && a.color == b.color &&
-           a.name == b.name;
+    return a.size == b.size && a.bold == b.bold && a.italic == b.italic && a.strikethrough == b.strikethrough &&
+        a.superscript == b.superscript && a.subscript == b.subscript && a.underline == b.underline &&
+        a.color == b.color && a.name == b.name;
 }
 
 bool operator==(const Style& a, const Style& b) noexcept {
-    return a.font == b.font && a.fill == b.fill && a.borders == b.borders &&
-           a.alignment == b.alignment && a.protection == b.protection &&
-           a.quotePrefix == b.quotePrefix && a.numberFormat == b.numberFormat;
+    return a.font == b.font && a.fill == b.fill && a.borders == b.borders && a.alignment == b.alignment &&
+        a.protection == b.protection && a.quotePrefix == b.quotePrefix && a.numberFormat == b.numberFormat;
 }
 
 namespace {
 
 struct Hasher {
     std::size_t state = 0xCBF29CE484222325u & static_cast<std::size_t>(-1);
-    void add(std::size_t v) noexcept {
-        state ^= v + 0x9E3779B9u + (state << 6) + (state >> 2);
+    void add(std::size_t v) noexcept { state ^= v + 0x9E3779B9u + (state << 6) + (state >> 2); }
+    void add(double v) noexcept {
+        add(detail::TextHash()(std::string_view(reinterpret_cast<const char*>(&v), sizeof v)));
     }
-    void add(double v) noexcept { add(detail::TextHash()(std::string_view(reinterpret_cast<const char*>(&v), sizeof v))); }
     void add(const std::string& v) noexcept { add(detail::TextHash()(v)); }
     void add(const Color& c) noexcept {
         add(static_cast<std::size_t>(c.kind) | static_cast<std::size_t>(c.value) << 2);
@@ -153,8 +149,8 @@ std::size_t Style::hash() const noexcept {
     h.add(font.name);
     h.add(font.size);
     h.add(static_cast<std::size_t>(font.bold) | static_cast<std::size_t>(font.italic) << 1 |
-          static_cast<std::size_t>(font.strikethrough) << 2 | static_cast<std::size_t>(font.superscript) << 3 |
-          static_cast<std::size_t>(font.subscript) << 4 | static_cast<std::size_t>(font.underline) << 5);
+        static_cast<std::size_t>(font.strikethrough) << 2 | static_cast<std::size_t>(font.superscript) << 3 |
+        static_cast<std::size_t>(font.subscript) << 4 | static_cast<std::size_t>(font.underline) << 5);
     h.add(font.color);
     h.add(static_cast<std::size_t>(fill.type));
     h.add(fill.startColor);
@@ -167,12 +163,12 @@ std::size_t Style::hash() const noexcept {
     h.add(borders.diagonal);
     h.add(static_cast<std::size_t>(borders.diagonalUp) | static_cast<std::size_t>(borders.diagonalDown) << 1);
     h.add(static_cast<std::size_t>(alignment.horizontal) | static_cast<std::size_t>(alignment.vertical) << 4 |
-          static_cast<std::size_t>(alignment.wrapText) << 8 | static_cast<std::size_t>(alignment.shrinkToFit) << 9 |
-          static_cast<std::size_t>(alignment.readingOrder) << 10);
+        static_cast<std::size_t>(alignment.wrapText) << 8 | static_cast<std::size_t>(alignment.shrinkToFit) << 9 |
+        static_cast<std::size_t>(alignment.readingOrder) << 10);
     h.add(static_cast<std::size_t>(alignment.textRotation + 1000) | static_cast<std::size_t>(alignment.indent) << 12);
     h.add(numberFormat);
     h.add(static_cast<std::size_t>(protection.locked) | static_cast<std::size_t>(protection.hidden) << 1 |
-          static_cast<std::size_t>(quotePrefix) << 2);
+        static_cast<std::size_t>(quotePrefix) << 2);
     return h.state;
 }
 
@@ -244,27 +240,22 @@ FillEditor& FillEditor::setSolid(const Color& color) {
 }
 
 BorderEditor& BorderEditor::setBorderStyle(BorderStyle style) {
-    target_->modify([&](Style& s, unsigned edges) {
-        selector_(s.borders, edges, [&](Border& b) { b.style = style; });
-    });
+    target_->modify(
+        [&](Style& s, unsigned edges) { selector_(s.borders, edges, [&](Border& b) { b.style = style; }); });
     return *this;
 }
 BorderEditor& BorderEditor::setColor(const Color& color) {
-    target_->modify([&](Style& s, unsigned edges) {
-        selector_(s.borders, edges, [&](Border& b) { b.color = color; });
-    });
+    target_->modify(
+        [&](Style& s, unsigned edges) { selector_(s.borders, edges, [&](Border& b) { b.color = color; }); });
     return *this;
 }
 BorderEditor& BorderEditor::set(BorderStyle style, const Color& color) {
-    target_->modify([&](Style& s, unsigned edges) {
-        selector_(s.borders, edges, [&](Border& b) { b = Border{style, color}; });
-    });
+    target_->modify(
+        [&](Style& s, unsigned edges) { selector_(s.borders, edges, [&](Border& b) { b = Border{style, color}; }); });
     return *this;
 }
 
-namespace {
-using Apply = std::function<void(Border&)>;
-}
+namespace { using Apply = std::function<void(Border&)>; }
 
 BorderEditor BordersEditor::getLeft() {
     return {target_, [](Borders& b, unsigned, const Apply& f) { f(b.left); }};

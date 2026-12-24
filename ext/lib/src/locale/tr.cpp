@@ -4,14 +4,11 @@
 namespace sharpexcel::detail {
 
 extern const Locale kTr;
-constexpr Locale kTr = {
-    "tr", 0x041F, ",", ".", "\\;", "TL",
-    {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
-     "Aralık"},
+constexpr Locale kTr = {"tr", 0x041F, ",", ".", "\\;", "TL",
+    {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"},
     {"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"},
     {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"},
-    {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"},
-    {"YANLIŞ", "DOĞRU"},
+    {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"}, {"YANLIŞ", "DOĞRU"},
     {"#BOŞ!", "#SAYI/0!", "#DEĞER!", "#BAŞV!", "#AD?", "#SAYI!", "#YOK"},
     R"(
 ABS=MUTLAK

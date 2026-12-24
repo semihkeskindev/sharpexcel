@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kDe;
-constexpr Locale kDe = {
-    "de", 0x0407, ",", ".", ".;", "",
+constexpr Locale kDe = {"de", 0x0407, ",", ".", ".;", "",
     {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
-     "Dezember"},
+        "Dezember"},
     {"Jan", "Feb", "Mrz", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"},
     {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"},
-    {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"},
-    {"FALSCH", "WAHR"},
+    {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"}, {"FALSCH", "WAHR"},
     {"#NULL!", "#DIV/0!", "#WERT!", "#BEZUG!", "#NAME?", "#ZAHL!", "#NV"},
     R"(
 ACCRINT=AUFGELZINS

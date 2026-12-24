@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kDa;
-constexpr Locale kDa = {
-    "da", 0x0406, ",", ".", "\\;", "kr.",
+constexpr Locale kDa = {"da", 0x0406, ",", ".", "\\;", "kr.",
     {"januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november",
-     "december"},
+        "december"},
     {"jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"},
     {"søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"},
-    {"søn", "man", "tirs", "ons", "tors", "fre", "lør"},
-    {"FALSK", "SAND"},
+    {"søn", "man", "tirs", "ons", "tors", "fre", "lør"}, {"FALSK", "SAND"},
     {"#NUL!", "#DIVISION/0!", "#VÆRDI!", "#REFERENCE!", "#NAVN?", "#NUM!", "#I/T"},
     R"(
 ACCRINT=PÅLØBRENTE

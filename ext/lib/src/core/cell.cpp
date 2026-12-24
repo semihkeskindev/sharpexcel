@@ -22,7 +22,8 @@ Cell& Cell::setValue(CellValue value) {
 Cell& Cell::setValueExplicit(const CellValue& value, DataType type) {
     if (const CellRange* array = sheet_->getArrayFormulaRange(getAddress())) {
         if (array->first != getAddress())
-            throw Exception("Cannot change " + getCoordinate() + ": it is part of the array formula in " + array->toString());
+            throw Exception(
+                "Cannot change " + getCoordinate() + ": it is part of the array formula in " + array->toString());
         // Writing to the main cell removes the whole array formula.
         sheet_->arrayRanges_.erase(CellRange(*array));
     }
@@ -75,8 +76,7 @@ Cell& Cell::setOldCalculatedValue(Formula::Result result) {
 }
 
 std::string Cell::getFormattedValue() const {
-    return NumberFormat::format(getCalculatedValue(), getStyle().numberFormat,
-                                sheet_->getWorkbook().getFormatOptions())
+    return NumberFormat::format(getCalculatedValue(), getStyle().numberFormat, sheet_->getWorkbook().getFormatOptions())
         .text;
 }
 
@@ -98,8 +98,7 @@ void ValueBinder::bind(Cell& cell, CellValue value) const {
             return;
         }
         // Excel uses only LF as the line break within a cell.
-        if (s.find('\r') != std::string::npos)
-            value = text::replaceAll(text::replaceAll(s, "\r\n", "\n"), "\r", "\n");
+        if (s.find('\r') != std::string::npos) value = text::replaceAll(text::replaceAll(s, "\r\n", "\n"), "\r", "\n");
     }
     cell.setValueExplicit(value, value.type());
 }
@@ -157,7 +156,7 @@ Cell& CellStore::obtain(Worksheet& sheet, std::uint32_t column, std::uint32_t ro
     if (!last_ || lastRow_ != row) {
         // Files are filled row by row; keep appending at the end O(1).
         const auto it = !rows_.empty() && rows_.rbegin()->first < row ? rows_.emplace_hint(rows_.end(), row, Row())
-                                                                       : rows_.try_emplace(row).first;
+                                                                      : rows_.try_emplace(row).first;
         last_ = &it->second;
         lastRow_ = row;
     }

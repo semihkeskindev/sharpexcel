@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kFr;
-constexpr Locale kFr = {
-    "fr", 0x040C, ",", "\u00A0", ".;", "",
-    {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
-     "novembre", "décembre"},
+constexpr Locale kFr = {"fr", 0x040C, ",", "\u00A0", ".;", "",
+    {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+        "décembre"},
     {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."},
     {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"},
-    {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."},
-    {"FAUX", "VRAI"},
+    {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."}, {"FAUX", "VRAI"},
     {"#NUL!", "#DIV/0!", "#VALEUR!", "#REF!", "#NOM?", "#NOMBRE!", "#N/A"},
     R"(
 ACCRINT=INTERET.ACC

@@ -22,7 +22,8 @@ std::uint64_t readInteger(std::string_view data, std::uint64_t at, int bytes) {
         throw ReaderException("Truncated ZIP archive");
     std::uint64_t value = 0;
     for (int i = bytes - 1; i >= 0; --i)
-        value = value << 8 | static_cast<unsigned char>(data[static_cast<std::size_t>(at) + static_cast<std::size_t>(i)]);
+        value =
+            value << 8 | static_cast<unsigned char>(data[static_cast<std::size_t>(at) + static_cast<std::size_t>(i)]);
     return value;
 }
 
@@ -117,12 +118,12 @@ std::string ZipReader::read(std::string_view name) const {
     if (readInteger(data_, entry->offset, 4) != kLocalHeader)
         throw ReaderException("Corrupt ZIP entry: " + std::string(name));
     // The length of the extra field in the local header may differ from the one in the central directory.
-    const std::uint64_t start = entry->offset + 30 + readInteger(data_, entry->offset + 26, 2) +
-                                readInteger(data_, entry->offset + 28, 2);
+    const std::uint64_t start =
+        entry->offset + 30 + readInteger(data_, entry->offset + 26, 2) + readInteger(data_, entry->offset + 28, 2);
     if (start > data_.size() || entry->compressedSize > data_.size() - start)
         throw ReaderException("Truncated ZIP entry: " + std::string(name));
-    const std::string_view raw = data_.substr(static_cast<std::size_t>(start),
-                                              static_cast<std::size_t>(entry->compressedSize));
+    const std::string_view raw =
+        data_.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(entry->compressedSize));
     // Zip bomb: XML compresses 10-30 times in real spreadsheets and stays below 100 even in very repetitive
     // ones.
     if (budget_) budget_->spend(std::max(entry->size, entry->compressedSize));
@@ -218,7 +219,8 @@ std::string ZipWriter::finish() {
         out_ += entry.name;
     }
     const std::uint64_t size = out_.size() - directory;
-    if (entries_.size() > 0xFFFF || out_.size() > 0xFFFFFFFEu) throw WriterException("Archive exceeds the ZIP limits (65535 parts, 4 GB)");
+    if (entries_.size() > 0xFFFF || out_.size() > 0xFFFFFFFEu)
+        throw WriterException("Archive exceeds the ZIP limits (65535 parts, 4 GB)");
     put(out_, kEndOfDirectory, 4);
     put(out_, 0, 4);
     put(out_, entries_.size(), 2);

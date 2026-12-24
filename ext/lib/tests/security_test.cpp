@@ -17,10 +17,12 @@ using namespace sharpexcel;
 
 namespace {
 
-const char kNs[] = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+const char kNs[] =
+    "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
 
 std::string rels(const std::string& items) {
-    return "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + items + "</Relationships>";
+    return "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + items +
+        "</Relationships>";
 }
 std::string relation(const std::string& id, const std::string& type, const std::string& target) {
     return "<Relationship Id=\"" + id + "\" Type=\"http://x/" + type + "\" Target=\"" + target + "\"/>";
@@ -37,7 +39,9 @@ struct Package {
         zip::ZipWriter z;
         z.add("_rels/.rels", rels(relation("rId1", "officeDocument", "xl/workbook.xml")));
         z.add("xl/workbook.xml", "<workbook " + std::string(kNs) + "><sheets>" + sheets + "</sheets></workbook>");
-        z.add("xl/_rels/workbook.xml.rels", rels(relation("rId1", "worksheet", "worksheets/sheet1.xml") + relation("rId2", "styles", "styles.xml") + relation("rId3", "sharedStrings", "sharedStrings.xml")));
+        z.add("xl/_rels/workbook.xml.rels",
+            rels(relation("rId1", "worksheet", "worksheets/sheet1.xml") + relation("rId2", "styles", "styles.xml") +
+                relation("rId3", "sharedStrings", "sharedStrings.xml")));
         z.add("xl/worksheets/sheet1.xml", sheet);
         if (!styles.empty()) z.add("xl/styles.xml", styles);
         if (!strings.empty()) z.add("xl/sharedStrings.xml", strings);
@@ -98,7 +102,8 @@ TEST(hidden_dependencies_do_not_overflow_the_stack) {
     Worksheet& s = wb.getActiveSheet();
     // The cell INDIRECT looks at is not known in advance; every level opens one more nested formula.
     for (std::uint32_t r = 1; r <= 3000; ++r) {
-        s.setCellValue(1, r, "=" + repeat("ABS(", 150) + "INDIRECT(\"A" + std::to_string(r + 1) + "\")" + repeat(")", 150));
+        s.setCellValue(
+            1, r, "=" + repeat("ABS(", 150) + "INDIRECT(\"A" + std::to_string(r + 1) + "\")" + repeat(")", 150));
     }
     s.setCellValue(1, 3001, -7);
     NEAR(s.getCell("A1").getCalculatedValue().number(), 7);
@@ -116,7 +121,8 @@ TEST(text_limits) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", std::string(20000, 'x'));
-    for (int r = 2; r <= 60; ++r) s.setCellValue("A" + std::to_string(r), "=A" + std::to_string(r - 1) + "&A" + std::to_string(r - 1));
+    for (int r = 2; r <= 60; ++r)
+        s.setCellValue("A" + std::to_string(r), "=A" + std::to_string(r - 1) + "&A" + std::to_string(r - 1));
     CHECK(s.getCell("A2").getCalculatedValue().error() == ErrorCode::Value);
     CHECK(s.getCell("A60").getCalculatedValue().error() == ErrorCode::Value);
     s.setCellValue("B1", std::string(32767, 'a'));
@@ -141,17 +147,20 @@ TEST(large_arrays_and_long_loops) {
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1048576", 1.0).setCellValue("XFD1", 1.0);
     const auto result = [&](const char* f) { return wb.getCalculation().calculate(f, s); };
-    quick("array and loop limits", [&] {
-        CHECK(result("SUMPRODUCT(ROW(1:1048576)*COLUMN(A:XFD))").isError());
-        CHECK(result("CUMIPMT(0.01,1E+15,1,1,1E+15,0)").isError());
-        CHECK(result("VDB(1000,1,1E+15,0,1E+14)").isError());
-        CHECK(result("DB(1000,1,1E+15,1E+15)").isError());
-        EQUAL(result("AMORDEGRC(100,1,2,0,1E+15,0.1)").type(), DataType::Number);
-        CHECK(result("HYPGEOMDIST(1E+12,1E+12,1E+13,1E+14)").isNumber());
-        CHECK(result("BINOM.DIST.RANGE(1E+12,0.5,0,1E+12)").isNumber());
-        CHECK(result("BESSELJ(1,2147483647)").isError());
-        CHECK(result("MMULT(SEQUENCE(1000000),SEQUENCE(1,1000000))").isError());
-    }, 30);
+    quick(
+        "array and loop limits",
+        [&] {
+            CHECK(result("SUMPRODUCT(ROW(1:1048576)*COLUMN(A:XFD))").isError());
+            CHECK(result("CUMIPMT(0.01,1E+15,1,1,1E+15,0)").isError());
+            CHECK(result("VDB(1000,1,1E+15,0,1E+14)").isError());
+            CHECK(result("DB(1000,1,1E+15,1E+15)").isError());
+            EQUAL(result("AMORDEGRC(100,1,2,0,1E+15,0.1)").type(), DataType::Number);
+            CHECK(result("HYPGEOMDIST(1E+12,1E+12,1E+13,1E+14)").isNumber());
+            CHECK(result("BINOM.DIST.RANGE(1E+12,0.5,0,1E+12)").isNumber());
+            CHECK(result("BESSELJ(1,2147483647)").isError());
+            CHECK(result("MMULT(SEQUENCE(1000000),SEQUENCE(1,1000000))").isError());
+        },
+        30);
 }
 
 // --- Growth while reading files -------------------------------------------------------------------
@@ -160,7 +169,8 @@ TEST(shared_text_is_a_single_copy) {
     Package p;
     p.strings = "<sst " + std::string(kNs) + "><si><t>" + std::string(1000000, 'x') + "</t></si></sst>";
     p.sheet = "<worksheet " + std::string(kNs) + "><sheetData><row r=\"1\">";
-    for (int c = 1; c <= 2000; ++c) p.sheet += "<c r=\"" + columnLetter(static_cast<std::uint32_t>(c)) + "1\" t=\"s\"><v>0</v></c>";
+    for (int c = 1; c <= 2000; ++c)
+        p.sheet += "<c r=\"" + columnLetter(static_cast<std::uint32_t>(c)) + "1\" t=\"s\"><v>0</v></c>";
     p.sheet += "</row></sheetData></worksheet>";
     const auto wb = p.load();
     const Worksheet& s = wb->getSheet(0);
@@ -169,8 +179,12 @@ TEST(shared_text_is_a_single_copy) {
 
 TEST(shared_formula_bomb) {
     Package p;
-    p.sheet = "<worksheet " + std::string(kNs) + "><sheetData><row r=\"1\"><c r=\"A1\"><f t=\"shared\" ref=\"A1:A9000\" si=\"0\">1" + repeat("+1", 20000) + "</f></c></row>";
-    for (int r = 2; r <= 9000; ++r) p.sheet += "<row r=\"" + std::to_string(r) + "\"><c r=\"A" + std::to_string(r) + "\"><f t=\"shared\" si=\"0\"/></c></row>";
+    p.sheet = "<worksheet " + std::string(kNs) +
+        "><sheetData><row r=\"1\"><c r=\"A1\"><f t=\"shared\" ref=\"A1:A9000\" si=\"0\">1" + repeat("+1", 20000) +
+        "</f></c></row>";
+    for (int r = 2; r <= 9000; ++r)
+        p.sheet += "<row r=\"" + std::to_string(r) + "\"><c r=\"A" + std::to_string(r) +
+            "\"><f t=\"shared\" si=\"0\"/></c></row>";
     p.sheet += "</sheetData></worksheet>";
     THROWS(p.load(std::uint64_t{50} << 20), LimitException);
 }
@@ -179,14 +193,17 @@ TEST(archive_that_lists_the_same_part_repeatedly) {
     Package p;
     p.sheet = "<worksheet " + std::string(kNs) + "><sheetData/><!--" + std::string(4000000, ' ') + "--></worksheet>";
     p.sheets.clear();
-    for (int i = 0; i < 5000; ++i) p.sheets += "<sheet name=\"S" + std::to_string(i) + "\" sheetId=\"" + std::to_string(i + 1) + "\" r:id=\"rId1\"/>";
+    for (int i = 0; i < 5000; ++i)
+        p.sheets +=
+            "<sheet name=\"S" + std::to_string(i) + "\" sheetId=\"" + std::to_string(i + 1) + "\" r:id=\"rId1\"/>";
     THROWS(p.load(std::uint64_t{200} << 20), LimitException);
 }
 
 TEST(thousands_of_sheets_with_the_same_name) {
     Package p;
     p.sheets.clear();
-    for (int i = 0; i < 3000; ++i) p.sheets += "<sheet name=\"Same name\" sheetId=\"" + std::to_string(i + 1) + "\" r:id=\"rId1\"/>";
+    for (int i = 0; i < 3000; ++i)
+        p.sheets += "<sheet name=\"Same name\" sheetId=\"" + std::to_string(i + 1) + "\" r:id=\"rId1\"/>";
     quick("sheets with the same name", [&] {
         const auto wb = p.load();
         EQUAL(wb->getSheetCount(), 3000);
@@ -199,35 +216,44 @@ TEST(thousands_of_sheets_with_the_same_name) {
 
 TEST(repeated_column_ranges) {
     Package p;
-    p.sheet = "<worksheet " + std::string(kNs) + "><cols>" + repeat("<col min=\"1\" max=\"16384\" width=\"5\" customWidth=\"1\"/>", 100000) + "</cols><sheetData/></worksheet>";
+    p.sheet = "<worksheet " + std::string(kNs) + "><cols>" +
+        repeat("<col min=\"1\" max=\"16384\" width=\"5\" customWidth=\"1\"/>", 100000) +
+        "</cols><sheetData/></worksheet>";
     quick("repeated columns", [&] { THROWS(p.load(std::uint64_t{100} << 20), LimitException); });
 }
 
 TEST(tens_of_thousands_of_merges_and_names) {
     Package p;
     p.sheet = "<worksheet " + std::string(kNs) + "><sheetData/><mergeCells>";
-    for (int r = 1; r <= 60000; ++r) p.sheet += "<mergeCell ref=\"A" + std::to_string(r) + ":C" + std::to_string(r) + "\"/>";
+    for (int r = 1; r <= 60000; ++r)
+        p.sheet += "<mergeCell ref=\"A" + std::to_string(r) + ":C" + std::to_string(r) + "\"/>";
     p.sheet += "<mergeCell ref=\"B5:D9\"/><mergeCell ref=\"Z1\"/></mergeCells></worksheet>";
     p.sheets = "<sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets><definedNames>";
-    for (int i = 0; i < 60000; ++i) p.sheets += "<definedName name=\"name_" + std::to_string(i) + "\">S!$A$" + std::to_string(i + 1) + "</definedName>";
+    for (int i = 0; i < 60000; ++i)
+        p.sheets +=
+            "<definedName name=\"name_" + std::to_string(i) + "\">S!$A$" + std::to_string(i + 1) + "</definedName>";
     p.sheets += "</definedNames><sheets>";
-    quick("merges and names", [&] {
-        const auto wb = p.load();
-        EQUAL(wb->getSheet(0).getMergedCells().size(), 60000);
-        EQUAL(wb->getDefinedNames().size(), 60000);
-        CHECK(wb->getDefinedName("NAME_59999") != nullptr);
-        // Writers have to stay linear with these numbers too.
-        const std::string xlsx = XlsxWriter(*wb).saveToMemory();
-        CHECK(xlsx.size() > 100000);
-        CHECK(OdsWriter(*wb).saveToMemory().size() > 1000);
-        CHECK(HtmlWriter(*wb).saveToMemory().size() > 1000);
-    }, 20);
+    quick(
+        "merges and names",
+        [&] {
+            const auto wb = p.load();
+            EQUAL(wb->getSheet(0).getMergedCells().size(), 60000);
+            EQUAL(wb->getDefinedNames().size(), 60000);
+            CHECK(wb->getDefinedName("NAME_59999") != nullptr);
+            // Writers have to stay linear with these numbers too.
+            const std::string xlsx = XlsxWriter(*wb).saveToMemory();
+            CHECK(xlsx.size() > 100000);
+            CHECK(OdsWriter(*wb).saveToMemory().size() > 1000);
+            CHECK(HtmlWriter(*wb).saveToMemory().size() > 1000);
+        },
+        20);
 }
 
 TEST(xml_entity_markers) {
     quick("& without a semicolon", [] { EQUAL(xml::unescape(std::string(5000000, '&')).size(), 5000000); });
     EQUAL(xml::unescape("a&amp;b&#x41;&#66;&none;&"), "a&bAB&none;&");
-    quick("line break conversion", [] { EQUAL(text::replaceAll(repeat("a\r\n", 2000000), "\r\n", "\n").size(), 4000000); });
+    quick("line break conversion",
+        [] { EQUAL(text::replaceAll(repeat("a\r\n", 2000000), "\r\n", "\n").size(), 4000000); });
     EQUAL(text::replaceAll("aXXbXX", "XX", "y"), "ayby");
     EQUAL(text::replaceAll("aaa", "a", ""), "");
 }
@@ -287,7 +313,8 @@ TEST(no_code_gets_into_html_output) {
     wb.getFormatOptions().language = "tr\"><script>";
     for (const bool fragment : {false, true}) {
         const std::string html = HtmlWriter(wb).setFragment(fragment).saveToMemory();
-        for (const char* bad : {"<script", "javascript:", "java\tscript", "onerror=\"", "\"onmouseover", "url(//evil", "<b>&"}) {
+        for (const char* bad :
+            {"<script", "javascript:", "java\tscript", "onerror=\"", "\"onmouseover", "url(//evil", "<b>&"}) {
             if (html.find(bad) == std::string::npos) check::passed();
             else check::fail(__FILE__, __LINE__, std::string("in the HTML output: ") + bad);
         }
@@ -300,9 +327,12 @@ TEST(picture_extension_from_a_file) {
     const std::string name = "xl/media/a.png\" onerror=\"alert(1)";
     p.sheet = "<worksheet " + std::string(kNs) + "><sheetData/><drawing r:id=\"rId1\"/></worksheet>";
     p.sheetRels = relation("rId1", "drawing", "../drawings/drawing1.xml");
-    p.extra = {{"xl/drawings/drawing1.xml", "<wsDr xmlns:a=\"a\" xmlns:r=\"r\"><oneCellAnchor><from><col>0</col><row>0</row></from><ext cx=\"95250\" cy=\"95250\"/><pic><blip r:embed=\"rId1\"/></pic></oneCellAnchor></wsDr>"},
-               {"xl/drawings/_rels/drawing1.xml.rels", rels(relation("rId1", "image", "../media/a.png&quot; onerror=&quot;alert(1)"))},
-               {name, kPng}};
+    p.extra = {
+        {"xl/drawings/drawing1.xml",
+            "<wsDr xmlns:a=\"a\" xmlns:r=\"r\"><oneCellAnchor><from><col>0</col><row>0</row></from><ext cx=\"95250\" cy=\"95250\"/><pic><blip r:embed=\"rId1\"/></pic></oneCellAnchor></wsDr>"},
+        {"xl/drawings/_rels/drawing1.xml.rels",
+            rels(relation("rId1", "image", "../media/a.png&quot; onerror=&quot;alert(1)"))},
+        {name, kPng}};
     const auto wb = p.load();
     EQUAL(wb->getSheet(0).getDrawings().size(), 1);
     EQUAL(wb->getSheet(0).getDrawings()[0].extension, "png");
@@ -315,11 +345,15 @@ TEST(picture_extension_from_a_file) {
 
 TEST(raw_parts_do_not_carry_a_dtd) {
     Package p;
-    p.extra = {{"xl/theme/theme1.xml", "<!DOCTYPE a [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><theme><clrScheme name=\"&x;\"/></theme>"}};
+    p.extra = {{"xl/theme/theme1.xml",
+        "<!DOCTYPE a [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><theme><clrScheme name=\"&x;\"/></theme>"}};
     zip::ZipWriter z;
     z.add("_rels/.rels", rels(relation("rId1", "officeDocument", "xl/workbook.xml")));
-    z.add("xl/workbook.xml", "<workbook " + std::string(kNs) + "><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
-    z.add("xl/_rels/workbook.xml.rels", rels(relation("rId1", "worksheet", "worksheets/sheet1.xml") + relation("rId2", "theme", "theme/theme1.xml")));
+    z.add("xl/workbook.xml",
+        "<workbook " + std::string(kNs) +
+            "><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+    z.add("xl/_rels/workbook.xml.rels",
+        rels(relation("rId1", "worksheet", "worksheets/sheet1.xml") + relation("rId2", "theme", "theme/theme1.xml")));
     z.add("xl/worksheets/sheet1.xml", p.sheet);
     z.add("xl/theme/theme1.xml", p.extra[0].second);
     const auto wb = XlsxReader().loadFromMemory(z.finish());
@@ -334,8 +368,10 @@ TEST(range_set_compared_with_a_plain_list) {
     for (int round = 0; round < 60; ++round) {
         std::vector<CellRange> ranges;
         for (int i = 0; i < 80; ++i) {
-            const std::uint32_t r = round % 3 == 0 ? 1048500 + random() % 70 : 1 + random() % 120, c = 1 + random() % 40;
-            ranges.emplace_back(c, r, c + random() % 6, std::min(kMaxRow, r + static_cast<std::uint32_t>(random() % (round % 2 ? 4 : 60))));
+            const std::uint32_t r = round % 3 == 0 ? 1048500 + random() % 70 : 1 + random() % 120,
+                                c = 1 + random() % 40;
+            ranges.emplace_back(c, r, c + random() % 6,
+                std::min(kMaxRow, r + static_cast<std::uint32_t>(random() % (round % 2 ? 4 : 60))));
         }
         const std::vector<CellRange> kept = detail::keepDisjoint(ranges);
         CHECK(!kept.empty());
@@ -343,14 +379,19 @@ TEST(range_set_compared_with_a_plain_list) {
         for (std::size_t i = 0; i < kept.size(); ++i) {
             for (std::size_t k = i + 1; k < kept.size(); ++k) disjoint = disjoint && !kept[i].intersects(kept[k]);
         }
-        for (const CellRange& r : ranges) maximal = maximal && std::any_of(kept.begin(), kept.end(), [&](const CellRange& k) { return k.intersects(r); });
+        for (const CellRange& r : ranges)
+            maximal =
+                maximal && std::any_of(kept.begin(), kept.end(), [&](const CellRange& k) { return k.intersects(r); });
         CHECK(disjoint && maximal);
         detail::RangeSet set;
         set.assign(kept);
         bool same = true;
         for (int i = 0; i < 3000; ++i) {
-            const CellAddress a{1 + static_cast<std::uint32_t>(random() % 50), round % 3 == 0 ? 1048500 + static_cast<std::uint32_t>(random() % 77) : 1 + static_cast<std::uint32_t>(random() % 200)};
-            const auto expected = std::find_if(kept.begin(), kept.end(), [&](const CellRange& r) { return r.contains(a); });
+            const CellAddress a{1 + static_cast<std::uint32_t>(random() % 50),
+                round % 3 == 0 ? 1048500 + static_cast<std::uint32_t>(random() % 77)
+                               : 1 + static_cast<std::uint32_t>(random() % 200)};
+            const auto expected =
+                std::find_if(kept.begin(), kept.end(), [&](const CellRange& r) { return r.contains(a); });
             const CellRange* found = a.row > kMaxRow ? nullptr : set.find(a);
             same = same && (expected == kept.end() ? found == nullptr : found && *found == *expected);
         }
@@ -376,7 +417,9 @@ TEST(grid_positions) {
     bool same = true;
     for (int i = 0; i < 400; ++i) {
         // Has to give the same result as the old method that advances one by one.
-        const io::GridPoint from{1 + static_cast<std::uint32_t>(random() % 70), 1 + static_cast<std::uint32_t>(random() % 180), static_cast<int>(random() % 40), static_cast<int>(random() % 15)};
+        const io::GridPoint from{1 + static_cast<std::uint32_t>(random() % 70),
+            1 + static_cast<std::uint32_t>(random() % 180), static_cast<int>(random() % 40),
+            static_cast<int>(random() % 15)};
         const int width = static_cast<int>(random() % 3000), height = static_cast<int>(random() % 3000);
         io::GridPoint slow = from;
         slow.x += width;
@@ -423,10 +466,14 @@ void stopAfterThree() {
 TEST(interrupting_from_outside) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t r = 1; r <= 20000; ++r) s.setCellValue(1, r, r * 1.5).setCellValue(2, r, "=A" + std::to_string(r) + "*2").setCellValue(3, r, "text " + std::to_string(r));
+    for (std::uint32_t r = 1; r <= 20000; ++r)
+        s.setCellValue(1, r, r * 1.5)
+            .setCellValue(2, r, "=A" + std::to_string(r) + "*2")
+            .setCellValue(3, r, "text " + std::to_string(r));
     s.setCellValue("E1", "=SUMPRODUCT(A1:A20000,B1:B20000)");
     std::vector<std::pair<FileFormat, std::string>> files;
-    for (const FileFormat f : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv}) files.emplace_back(f, IOFactory::createWriter(wb, f)->saveToMemory());
+    for (const FileFormat f : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv})
+        files.emplace_back(f, IOFactory::createWriter(wb, f)->saveToMemory());
     setInterruptHandler(stopAfterThree);
     const auto stops = [](auto&& f) {
         interruptCalls = 0;
@@ -455,13 +502,18 @@ TEST(independence_from_the_system_locale) {
     const auto write = [] {
         Workbook wb;
         Worksheet& s = wb.getActiveSheet();
-        s.setCellValue("A1", 1234.5).setCellValue("A2", 0.6041666782).setCellValue("A3", 46000.75).setCellValue("A4", "=1.5*2");
+        s.setCellValue("A1", 1234.5)
+            .setCellValue("A2", 0.6041666782)
+            .setCellValue("A3", 46000.75)
+            .setCellValue("A4", "=1.5*2");
         s.getStyle("A2").getNumberFormat().setFormatCode("hh:mm:ss.000");
         s.getStyle("A3").getNumberFormat().setFormatCode("yyyy-mm-dd hh:mm");
         s.getColumnDimension(1).width = 12.5;
         wb.getProperties().created = wb.getProperties().modified = 1700000000;
         std::string all;
-        for (const FileFormat f : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv, FileFormat::Html}) all += IOFactory::createWriter(wb, f)->saveToMemory();
+        for (const FileFormat f :
+            {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv, FileFormat::Html})
+            all += IOFactory::createWriter(wb, f)->saveToMemory();
         return all + s.getCell("A1").getFormattedValue() + s.getCell("A4").getFormattedValue();
     };
     const std::string plain = write();
@@ -482,7 +534,8 @@ TEST(date_and_top_n_filters) {
     s.setCellValue("A1", "Date").setCellValue("B1", "Amount");
     const double today = std::floor(Date::now());
     const DateTime now = Date::fromSerial(today);
-    const double dates[] = {today, today - 1, Date::toSerial(now.year - 1, 3, 5), Date::toSerial(now.year, now.month, 1), today + 400, 0};
+    const double dates[] = {
+        today, today - 1, Date::toSerial(now.year - 1, 3, 5), Date::toSerial(now.year, now.month, 1), today + 400, 0};
     for (std::uint32_t i = 0; i < 6; ++i) {
         if (i < 5) s.setCellValue(1, i + 2, dates[i]);
         else s.setCellValue(1, i + 2, "text");
@@ -506,7 +559,8 @@ TEST(date_and_top_n_filters) {
     EQUAL(visible([](AutoFilter& f) { f.column("B").dynamic = "belowAverage"; }), "234");
     EQUAL(visible([](AutoFilter& f) { f.column("A").dynamic = "today"; }), now.day == 1 ? "25" : "2");
     EQUAL(visible([](AutoFilter& f) { f.column("A").dynamic = "yesterday"; }), now.day == 2 ? "35" : "3");
-    EQUAL(visible([](AutoFilter& f) { f.column("A").dynamic = "lastYear"; }), now.month == 1 && now.day == 1 ? "34" : "4");
+    EQUAL(visible([](AutoFilter& f) { f.column("A").dynamic = "lastYear"; }),
+        now.month == 1 && now.day == 1 ? "34" : "4");
     EQUAL(visible([&](AutoFilter& f) { f.column("A").dateGroups = {{now.year - 1, 3}}; }), "4");
     EQUAL(visible([&](AutoFilter& f) { f.column("A").dynamic = "M3"; }).find('4') != std::string::npos, true);
     // The same criteria must remain after writing to xlsx and reading back.

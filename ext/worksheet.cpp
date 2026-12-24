@@ -11,7 +11,8 @@ using namespace sharpexcel_php;
 namespace {
 
 std::uint32_t numberIn(zend_long value, std::uint32_t most, const char* what) {
-    if (value < 1 || value > static_cast<zend_long>(most)) throw Exception(std::string(what) + " out of range: " + std::to_string(value));
+    if (value < 1 || value > static_cast<zend_long>(most))
+        throw Exception(std::string(what) + " out of range: " + std::to_string(value));
     return static_cast<std::uint32_t>(value);
 }
 std::uint32_t rowIn(zend_long value) { return numberIn(value, kMaxRow, "Row"); }
@@ -31,7 +32,8 @@ const char* typeName(DataType type) noexcept {
 }
 
 /// Writes a value from PHP into the cell. binder is only given for type "auto".
-void store(Worksheet& sheet, CellAddress at, const zval* value, std::string_view type, const AdvancedValueBinder* binder) {
+void store(
+    Worksheet& sheet, CellAddress at, const zval* value, std::string_view type, const AdvancedValueBinder* binder) {
     // Convert first, so that an invalid value does not leave an empty cell behind.
     if (binder) {
         const bool string = Z_TYPE_P(value) == IS_STRING;
@@ -102,7 +104,7 @@ void fill(zval* out, const CellValue& value, zval* empty) {
 
 }  // namespace
 
-#define SHARPEXCEL_SHEET \
+#define SHARPEXCEL_SHEET                                     \
     SheetObject* const object = sheetOf(Z_OBJ_P(ZEND_THIS)); \
     BookObject* const owner = ownerOf(object)
 
@@ -171,7 +173,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getValue) {
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
-        if (const Cell* found = sheet.findCell(viewOf(cell))) sharpexcel_php::setValue(return_value, found->getValue(), &sheet.getWorkbook());
+        if (const Cell* found = sheet.findCell(viewOf(cell)))
+            sharpexcel_php::setValue(return_value, found->getValue(), &sheet.getWorkbook());
     });
 }
 
@@ -182,7 +185,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getCalculatedValue) {
     run(return_value, owner, Use::Change, [&] {
         const Busy busy(owner);
         const Worksheet& sheet = resolve(object);
-        if (const Cell* found = sheet.findCell(viewOf(cell))) sharpexcel_php::setValue(return_value, found->getCalculatedValue(), &sheet.getWorkbook());
+        if (const Cell* found = sheet.findCell(viewOf(cell)))
+            sharpexcel_php::setValue(return_value, found->getCalculatedValue(), &sheet.getWorkbook());
     });
 }
 
@@ -192,7 +196,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getCachedValue) {
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
-        if (const Cell* found = sheet.findCell(viewOf(cell))) sharpexcel_php::setValue(return_value, found->getOldCalculatedValue(), &sheet.getWorkbook());
+        if (const Cell* found = sheet.findCell(viewOf(cell)))
+            sharpexcel_php::setValue(return_value, found->getOldCalculatedValue(), &sheet.getWorkbook());
     });
 }
 
@@ -243,7 +248,8 @@ ZEND_METHOD(SharpExcel_Worksheet, hasCell) {
     SHARPEXCEL_SHEET;
     zend_string* cell;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
-    run(return_value, owner, Use::Read, [&] { ZVAL_BOOL(return_value, resolve(object).findCell(viewOf(cell)) != nullptr); });
+    run(return_value, owner, Use::Read,
+        [&] { ZVAL_BOOL(return_value, resolve(object).findCell(viewOf(cell)) != nullptr); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, removeCell) {
@@ -257,7 +263,8 @@ ZEND_METHOD(SharpExcel_Worksheet, setArrayFormula) {
     SHARPEXCEL_SHEET;
     zend_string *range, *formula;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "SS", &range, &formula) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).setArrayFormula(viewOf(range), std::string(viewOf(formula))); });
+    run(return_value, owner, Use::Change,
+        [&] { resolve(object).setArrayFormula(viewOf(range), std::string(viewOf(formula))); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, getArrayRange) {
@@ -270,7 +277,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getArrayRange) {
         const CellRange* range = sheet.getArrayFormulaRange(at);
         const Cell* found = range ? nullptr : sheet.findCell(at);
         if (range) setText(return_value, range->toString());
-        else if (found && found->isFormula() && found->getValue().formula().arrayRange) setText(return_value, found->getValue().formula().arrayRange->toString());
+        else if (found && found->isFormula() && found->getValue().formula().arrayRange)
+            setText(return_value, found->getValue().formula().arrayRange->toString());
         else setText(return_value, "");
     });
 }
@@ -299,7 +307,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getDimension) {
     run(return_value, owner, Use::Read, [&] {
         const CellRange range = resolve(object).calculateWorksheetDimension();
         ListOut list(return_value, 4);
-        for (const std::uint32_t v : {range.first.column, range.first.row, range.last.column, range.last.row}) ZVAL_LONG(list.slot(), v);
+        for (const std::uint32_t v : {range.first.column, range.first.row, range.last.column, range.last.row})
+            ZVAL_LONG(list.slot(), v);
     });
 }
 
@@ -329,7 +338,8 @@ ZEND_METHOD(SharpExcel_Worksheet, fromArray) {
             ZEND_HASH_FOREACH_VAL(items, item) {
                 ZVAL_DEREF(item);
                 if (isScalar(item)) {
-                    const bool empty = comparable && (strict ? zend_is_identical(item, nullValue) : looselyEqual(item, nullValue));
+                    const bool empty =
+                        comparable && (strict ? zend_is_identical(item, nullValue) : looselyEqual(item, nullValue));
                     if (!empty) store(sheet, at, item, kind, binder ? &*binder : nullptr);
                 } else {
                     ListOut entry(skipped.slot(), 2);
@@ -337,7 +347,8 @@ ZEND_METHOD(SharpExcel_Worksheet, fromArray) {
                     ZVAL_COPY(entry.slot(), item);
                 }
                 ++at.column;
-            } ZEND_HASH_FOREACH_END();
+            }
+            ZEND_HASH_FOREACH_END();
             ++at.row;
         };
         // Like PHPExcel, treat the data as a single row if the last element is not an array.
@@ -352,7 +363,8 @@ ZEND_METHOD(SharpExcel_Worksheet, fromArray) {
             ZVAL_DEREF(row);
             if (Z_TYPE_P(row) == IS_ARRAY) writeRow(Z_ARRVAL_P(row));
             else ++at.row;
-        } ZEND_HASH_FOREACH_END();
+        }
+        ZEND_HASH_FOREACH_END();
     });
 }
 
@@ -361,7 +373,9 @@ ZEND_METHOD(SharpExcel_Worksheet, toArray) {
     zend_string* rangeText;
     zval* nullValue = nullptr;
     sharpexcel_bool calculate = 1, format = 1, cellKeys = 0;
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|zbbb", &rangeText, &nullValue, &calculate, &format, &cellKeys) == FAILURE) return;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|zbbb", &rangeText, &nullValue, &calculate, &format, &cellKeys) ==
+        FAILURE)
+        return;
     if (nullValue) ZVAL_DEREF(nullValue);
     run(return_value, owner, Use::Change, [&] {
         const Busy busy(owner);
@@ -390,10 +404,13 @@ ZEND_METHOD(SharpExcel_Worksheet, toArray) {
             std::fill(line.begin(), line.end(), CellValue());
             if (next != filled.end() && (*next).getRowIndex() == number) {
                 const auto cells = *next;
-                for (auto it = cells.from(range.first.column); it != cells.end() && it->getColumn() <= range.last.column; ++it) {
+                for (auto it = cells.from(range.first.column);
+                    it != cells.end() && it->getColumn() <= range.last.column; ++it) {
                     CellValue value = shown(*it, calculate != 0, format != 0, options);
                     // Formulas and errors are passed to PHP as text.
-                    line[it->getColumn() - range.first.column] = value.isFormula() || value.isError() ? CellValue(std::string(value.toString())) : std::move(value);
+                    line[it->getColumn() - range.first.column] = value.isFormula() || value.isError()
+                        ? CellValue(std::string(value.toString()))
+                        : std::move(value);
                 }
                 ++next;
             }
@@ -423,7 +440,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getStyle) {
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         const Workbook& book = sheet.getWorkbook();
-        sharpexcel_php::setStyle(return_value, book.getStyleByIndex(sheet.getEffectiveStyleIndex(CellAddress::parse(viewOf(cell)))), book);
+        sharpexcel_php::setStyle(
+            return_value, book.getStyleByIndex(sheet.getEffectiveStyleIndex(CellAddress::parse(viewOf(cell)))), book);
     });
 }
 
@@ -436,7 +454,9 @@ ZEND_METHOD(SharpExcel_Worksheet, applyStyle) {
         Worksheet& sheet = resolve(object);
         Style checked;
         sharpexcel_php::applyStyle(checked, style, 15);  // detect an invalid value before any cell is changed
-        sheet.getStyle(rangesOf(viewOf(ranges))).modifyWithEdges([&](Style& s, unsigned edges) { sharpexcel_php::applyStyle(s, style, edges); });
+        sheet.getStyle(rangesOf(viewOf(ranges))).modifyWithEdges([&](Style& s, unsigned edges) {
+            sharpexcel_php::applyStyle(s, style, edges);
+        });
     });
 }
 
@@ -461,7 +481,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getStyleIndex) {
     SHARPEXCEL_SHEET;
     zend_string* cell;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
-    run(return_value, owner, Use::Read, [&] { ZVAL_LONG(return_value, resolve(object).getEffectiveStyleIndex(CellAddress::parse(viewOf(cell)))); });
+    run(return_value, owner, Use::Read,
+        [&] { ZVAL_LONG(return_value, resolve(object).getEffectiveStyleIndex(CellAddress::parse(viewOf(cell)))); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, setStyleIndex) {
@@ -485,7 +506,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getRows) {
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         ArrayOut rows(return_value);
-        for (const auto& [index, row] : sheet.getRowDimensions()) setRowInfo(rows.slot(static_cast<zend_ulong>(index)), row);
+        for (const auto& [index, row] : sheet.getRowDimensions())
+            setRowInfo(rows.slot(static_cast<zend_ulong>(index)), row);
     });
 }
 
@@ -517,7 +539,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getColumns) {
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         ArrayOut columns(return_value);
-        for (const auto& [index, column] : sheet.getColumnDimensions()) setColumnInfo(columns.slot(static_cast<zend_ulong>(index)), column);
+        for (const auto& [index, column] : sheet.getColumnDimensions())
+            setColumnInfo(columns.slot(static_cast<zend_ulong>(index)), column);
     });
 }
 
@@ -613,7 +636,8 @@ ZEND_METHOD(SharpExcel_Worksheet, setHyperlink) {
     zend_string *cell, *url, *tooltip = nullptr;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "SS|S", &cell, &url, &tooltip) == FAILURE) return;
     run(return_value, owner, Use::Change, [&] {
-        resolve(object).setHyperlink(viewOf(cell), {std::string(viewOf(url)), tooltip ? std::string(viewOf(tooltip)) : std::string()});
+        resolve(object).setHyperlink(
+            viewOf(cell), {std::string(viewOf(url)), tooltip ? std::string(viewOf(tooltip)) : std::string()});
     });
 }
 
@@ -623,7 +647,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getComments) {
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         ArrayOut comments(return_value);
-        for (const auto& [cell, comment] : sheet.getComments()) sharpexcel_php::setComment(comments.slot(cell.toString().c_str()), comment, sheet.getWorkbook());
+        for (const auto& [cell, comment] : sheet.getComments())
+            sharpexcel_php::setComment(comments.slot(cell.toString().c_str()), comment, sheet.getWorkbook());
     });
 }
 
@@ -659,7 +684,8 @@ void replaceAll(List& target, HashTable* items, F&& convert) {
     ZEND_HASH_FOREACH_VAL(items, item) {
         ZVAL_DEREF(item);
         converted.push_back(convert(static_cast<const zval*>(item)));
-    } ZEND_HASH_FOREACH_END();
+    }
+    ZEND_HASH_FOREACH_END();
     target = std::move(converted);
 }
 }  // namespace
@@ -683,7 +709,8 @@ ZEND_METHOD(SharpExcel_Worksheet, getConditionals) {
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         ListOut list(return_value, sheet.getConditionalFormats().size());
-        for (const ConditionalFormat& format : sheet.getConditionalFormats()) setConditional(list.slot(), format, sheet.getWorkbook());
+        for (const ConditionalFormat& format : sheet.getConditionalFormats())
+            setConditional(list.slot(), format, sheet.getWorkbook());
     });
 }
 
@@ -691,7 +718,8 @@ ZEND_METHOD(SharpExcel_Worksheet, setConditionals) {
     SHARPEXCEL_SHEET;
     HashTable* list;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "h", &list) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { replaceAll(resolve(object).getConditionalFormats(), list, conditionalOf); });
+    run(return_value, owner, Use::Change,
+        [&] { replaceAll(resolve(object).getConditionalFormats(), list, conditionalOf); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, getAutoFilter) {
@@ -763,26 +791,33 @@ ZEND_METHOD(SharpExcel_Worksheet, insertRows) {
     SHARPEXCEL_SHEET;
     zend_long before, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &before, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).insertNewRowBefore(rowIn(before), numberIn(count, kMaxRow, "Row count")); });
+    run(return_value, owner, Use::Change,
+        [&] { resolve(object).insertNewRowBefore(rowIn(before), numberIn(count, kMaxRow, "Row count")); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, removeRows) {
     SHARPEXCEL_SHEET;
     zend_long first, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &first, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).removeRow(rowIn(first), numberIn(count, kMaxRow, "Row count")); });
+    run(return_value, owner, Use::Change,
+        [&] { resolve(object).removeRow(rowIn(first), numberIn(count, kMaxRow, "Row count")); });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, insertColumns) {
     SHARPEXCEL_SHEET;
     zend_long before, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &before, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).insertNewColumnBefore(columnLetter(columnIn(before)), numberIn(count, kMaxColumn, "Column count")); });
+    run(return_value, owner, Use::Change, [&] {
+        resolve(object).insertNewColumnBefore(
+            columnLetter(columnIn(before)), numberIn(count, kMaxColumn, "Column count"));
+    });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, removeColumns) {
     SHARPEXCEL_SHEET;
     zend_long first, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &first, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change, [&] { resolve(object).removeColumn(columnLetter(columnIn(first)), numberIn(count, kMaxColumn, "Column count")); });
+    run(return_value, owner, Use::Change, [&] {
+        resolve(object).removeColumn(columnLetter(columnIn(first)), numberIn(count, kMaxColumn, "Column count"));
+    });
 }

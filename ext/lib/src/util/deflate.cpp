@@ -29,7 +29,7 @@ constexpr CrcTables kCrc;
 
 inline std::uint32_t load32(const std::uint8_t* p) noexcept {
     return static_cast<std::uint32_t>(p[0]) | static_cast<std::uint32_t>(p[1]) << 8 |
-           static_cast<std::uint32_t>(p[2]) << 16 | static_cast<std::uint32_t>(p[3]) << 24;
+        static_cast<std::uint32_t>(p[2]) << 16 | static_cast<std::uint32_t>(p[3]) << 24;
 }
 
 }  // namespace
@@ -41,9 +41,8 @@ std::uint32_t crc32(std::string_view data, std::uint32_t crc) noexcept {
     for (; n >= 8; p += 8, n -= 8) {
         const std::uint32_t a = load32(p) ^ crc;
         const std::uint32_t b = load32(p + 4);
-        crc = kCrc.t[7][a & 0xFF] ^ kCrc.t[6][(a >> 8) & 0xFF] ^ kCrc.t[5][(a >> 16) & 0xFF] ^
-              kCrc.t[4][a >> 24] ^ kCrc.t[3][b & 0xFF] ^ kCrc.t[2][(b >> 8) & 0xFF] ^
-              kCrc.t[1][(b >> 16) & 0xFF] ^ kCrc.t[0][b >> 24];
+        crc = kCrc.t[7][a & 0xFF] ^ kCrc.t[6][(a >> 8) & 0xFF] ^ kCrc.t[5][(a >> 16) & 0xFF] ^ kCrc.t[4][a >> 24] ^
+            kCrc.t[3][b & 0xFF] ^ kCrc.t[2][(b >> 8) & 0xFF] ^ kCrc.t[1][(b >> 16) & 0xFF] ^ kCrc.t[0][b >> 24];
     }
     for (; n > 0; ++p, --n) crc = (crc >> 8) ^ kCrc.t[0][(crc ^ *p) & 0xFF];
     return ~crc;
@@ -53,17 +52,15 @@ std::uint32_t crc32(std::string_view data, std::uint32_t crc) noexcept {
 
 namespace {
 
-constexpr std::uint16_t kLengthBase[29] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
-                                           31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
-constexpr std::uint8_t kLengthExtra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
-                                           2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-constexpr std::uint16_t kDistanceBase[30] = {1,   2,   3,   4,   5,   7,    9,    13,   17,   25,
-                                             33,  49,  65,  97,  129, 193,  257,  385,  513,  769,
-                                             1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
-constexpr std::uint8_t kDistanceExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
-                                             6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
-constexpr std::uint8_t kCodeLengthOrder[19] = {16, 17, 18, 0, 8,  7, 9,  6, 10, 5,
-                                               11, 4,  12, 3, 13, 2, 14, 1, 15};
+constexpr std::uint16_t kLengthBase[29] = {
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+constexpr std::uint8_t kLengthExtra[29] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+constexpr std::uint16_t kDistanceBase[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513,
+    769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+constexpr std::uint8_t kDistanceExtra[30] = {
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+constexpr std::uint8_t kCodeLengthOrder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
 
 constexpr std::uint32_t reverseBits(std::uint32_t code, int length) noexcept {
     std::uint32_t out = 0;
@@ -195,7 +192,8 @@ struct FixedCodes {
     Huffman literals, distances;
     FixedCodes() {
         std::uint8_t lengths[288];
-        for (int i = 0; i < 288; ++i) lengths[i] = static_cast<std::uint8_t>(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+        for (int i = 0; i < 288; ++i)
+            lengths[i] = static_cast<std::uint8_t>(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
         literals.build(lengths, 288);
         std::memset(lengths, 5, 30);
         distances.build(lengths, 30);
@@ -336,9 +334,7 @@ constexpr int kNiceLength = 128;
 constexpr int kLazyLimit = 32;
 constexpr int kMaxChain = 32;
 
-inline std::uint32_t hash4(const std::uint8_t* p) noexcept {
-    return (load32(p) * 2654435761u) >> (32 - kHashBits);
-}
+inline std::uint32_t hash4(const std::uint8_t* p) noexcept { return (load32(p) * 2654435761u) >> (32 - kHashBits); }
 
 inline int floorLog2(std::uint32_t v) noexcept {
     int n = 0;
@@ -381,9 +377,8 @@ void buildLengths(const std::uint32_t* frequency, int count, int maxLength, std:
         const bool used = !leaves.empty() && leaves.front().symbol == i;
         if (!used) leaves.push_back({1, i});
     }
-    std::sort(leaves.begin(), leaves.end(), [](const Leaf& a, const Leaf& b) {
-        return a.weight != b.weight ? a.weight < b.weight : a.symbol < b.symbol;
-    });
+    std::sort(leaves.begin(), leaves.end(),
+        [](const Leaf& a, const Leaf& b) { return a.weight != b.weight ? a.weight < b.weight : a.symbol < b.symbol; });
 
     // Huffman construction with two queues.
     const std::size_t n = leaves.size();
@@ -433,18 +428,15 @@ void assignCodes(const std::uint8_t* lengths, int count, std::uint16_t* codes) {
     for (int i = 0; i < count; ++i) ++perLength[lengths[i]];
     perLength[0] = 0;
     std::uint32_t next[16] = {};
-    for (int length = 1; length <= 15; ++length)
-        next[length] = (next[length - 1] + perLength[length - 1]) << 1;
+    for (int length = 1; length <= 15; ++length) next[length] = (next[length - 1] + perLength[length - 1]) << 1;
     for (int i = 0; i < count; ++i) {
-        if (lengths[i] != 0)
-            codes[i] = static_cast<std::uint16_t>(reverseBits(next[lengths[i]]++, lengths[i]));
+        if (lengths[i] != 0) codes[i] = static_cast<std::uint16_t>(reverseBits(next[lengths[i]]++, lengths[i]));
     }
 }
 
 }  // namespace
 
-Deflater::Deflater(std::string& out)
-    : out_(out), head_(std::size_t{1} << kHashBits), previous_(kWindow) {
+Deflater::Deflater(std::string& out) : out_(out), head_(std::size_t{1} << kHashBits), previous_(kWindow) {
     buffer_.reserve(kWindow + kBlock);
     tokens_.reserve(kBlock / 2);
 }
@@ -521,7 +513,7 @@ void Deflater::emitLiteral(std::uint8_t byte) {
 
 void Deflater::emitMatch(Match match) {
     tokens_.push_back(0x80000000u | static_cast<std::uint32_t>(match.length - 3) << 15 |
-                      static_cast<std::uint32_t>(match.distance - 1));
+        static_cast<std::uint32_t>(match.distance - 1));
     ++literalFrequency_[257u + kLengthCodes.code[match.length - 3]];
     ++distanceFrequency_[static_cast<std::size_t>(distanceCode(static_cast<std::uint32_t>(match.distance)))];
 }
@@ -651,7 +643,11 @@ void Deflater::flushTokens(std::string_view raw, bool last) {
     // Choose the smallest of the three block types.
     std::uint64_t dynamicBits = 14 + 3u * static_cast<unsigned>(codeCount);
     for (const Run& run : runs)
-        dynamicBits += codeLengths[run.symbol] + (run.symbol == 16 ? 2u : run.symbol == 17 ? 3u : run.symbol == 18 ? 7u : 0u);
+        dynamicBits += codeLengths[run.symbol] +
+            (run.symbol == 16          ? 2u
+                    : run.symbol == 17 ? 3u
+                    : run.symbol == 18 ? 7u
+                                       : 0u);
     std::uint64_t fixedBits = 0;
     for (std::size_t i = 0; i < 286; ++i) {
         const std::uint64_t extra = i > 256 ? kLengthExtra[i - 257] : 0;

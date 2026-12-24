@@ -23,3 +23,5 @@ BinPackArguments: true
 BinPackParameters: true
 AlignAfterOpenBracket: DontAlign
 AlignOperands: DontAlign
+BreakStringLiterals: false
+AllowShortNamespacesOnASingleLine: true

@@ -63,7 +63,8 @@ double cumulative(const Call& c, bool interest) {
     const double first = std::ceil(c.number(3)), last = std::floor(c.number(4));
     require(rate > 0 && n > 0 && pv > 0 && first >= 1 && last >= first && last <= n && last - first < kMaxPeriods);
     const double pmt = payment(rate, n, pv, 0, type);
-    const int count = static_cast<int>(last - first) + 1;  // beyond 1E+300, k + 1 == k: the counter has to be an integer
+    const int count =
+        static_cast<int>(last - first) + 1;  // beyond 1E+300, k + 1 == k: the counter has to be an integer
     detail::Poll poll;
     double total = 0;
     for (int k = 0; k < count; ++k) {
@@ -129,7 +130,8 @@ double decliningBalance(double cost, double salvage, double life, double period,
 
 /// Declining balance; switches to the straight-line method as soon as that gives more. Excel aligns the periods
 /// to a fractional start: a calculation starting at 3.5 goes [0, 0.5], [0.5, 1.5], [1.5, 2.5]...
-double variableDeclining(double cost, double salvage, double life, double from, double to, double factor, bool noSwitch) {
+double variableDeclining(
+    double cost, double salvage, double life, double from, double to, double factor, bool noSwitch) {
     const double rate = std::min(factor / life, 1.0);
     const double fraction = from - std::floor(from);
     detail::Poll poll;
@@ -195,9 +197,7 @@ struct Coupon {
     double daysBefore() const {
         return basis == 0 || basis == 4 ? days360(previous, settlement, basis == 4) : settlement - previous;
     }
-    double daysAfter() const {
-        return basis == 0 || basis == 4 ? daysInPeriod() - daysBefore() : next - settlement;
-    }
+    double daysAfter() const { return basis == 0 || basis == 4 ? daysInPeriod() - daysBefore() : next - settlement; }
     /// Share of the remaining days in the period. For prices and durations Excel uses the difference E-A, not
     /// the actual number of days.
     double remainingShare() const { return 1 - daysBefore() / daysInPeriod(); }
@@ -210,7 +210,7 @@ Coupon coupon(const Call& c, std::size_t frequencyAt, std::size_t basisAt) {
     p.frequency = c.integer(frequencyAt);
     p.basis = c.integer(basisAt, 0);
     require(p.settlement >= 1 && p.settlement < p.maturity && p.basis >= 0 && p.basis <= 4 &&
-            (p.frequency == 1 || p.frequency == 2 || p.frequency == 4));
+        (p.frequency == 1 || p.frequency == 2 || p.frequency == 4));
     const DateTime m = Date::fromSerial(p.maturity);
     const bool monthEnd = m.day == Date::daysInMonth(m.year, m.month);
     const int step = 12 / p.frequency;
@@ -267,209 +267,259 @@ double billDays(const Call& c) {
 
 std::vector<FunctionInfo> financialFunctions() {
     return {
-        {"PV", 3, 5, "V", [](Call& c) -> Value { return presentValue(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4)); }},
-        {"FV", 3, 5, "V", [](Call& c) -> Value { return futureValue(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4)); }},
-        {"PMT", 3, 5, "V", [](Call& c) -> Value { return payment(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4)); }},
-        {"NPER", 3, 5, "V", [](Call& c) -> Value {
-             const double r = c.number(0), pmt = c.number(1), pv = c.number(2), fv = c.number(3, 0), type = paymentType(c, 4);
-             if (r == 0) return pmt == 0 ? Value(ErrorCode::Num) : Value(-(pv + fv) / pmt);
-             const double k = pmt * (1 + r * type) / r;
-             return std::log((k - fv) / (k + pv)) / std::log1p(r);
-         }},
-        {"RATE", 3, 6, "V", [](Call& c) -> Value {
-             const double n = c.number(0), pmt = c.number(1), pv = c.number(2), fv = c.number(3, 0), type = paymentType(c, 4);
-             require(n > 0);
-             return solve([&](double r) { return pv * growth(r, n) + pmt * (1 + r * type) * annuity(r, n) + fv; }, c.number(5, 0.1), -1);
-         }},
-        {"IPMT", 4, 6, "V", [](Call& c) -> Value {
-             const LoanPeriod p = loanPeriod(c);
-             return interestPart(p.rate, p.period, p.n, p.pv, p.fv, p.type);
-         }},
-        {"PPMT", 4, 6, "V", [](Call& c) -> Value {
-             const LoanPeriod p = loanPeriod(c);
-             return payment(p.rate, p.n, p.pv, p.fv, p.type) - interestPart(p.rate, p.period, p.n, p.pv, p.fv, p.type);
-         }},
-        {"ISPMT", 4, 4, "V", [](Call& c) -> Value { return c.number(3) * c.number(0) * (c.number(1) / c.number(2) - 1); }},
+        {"PV", 3, 5, "V",
+            [](Call& c) -> Value {
+                return presentValue(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4));
+            }},
+        {"FV", 3, 5, "V",
+            [](Call& c) -> Value {
+                return futureValue(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4));
+            }},
+        {"PMT", 3, 5, "V",
+            [](Call& c) -> Value {
+                return payment(c.number(0), c.number(1), c.number(2), c.number(3, 0), paymentType(c, 4));
+            }},
+        {"NPER", 3, 5, "V",
+            [](Call& c) -> Value {
+                const double r = c.number(0), pmt = c.number(1), pv = c.number(2), fv = c.number(3, 0),
+                             type = paymentType(c, 4);
+                if (r == 0) return pmt == 0 ? Value(ErrorCode::Num) : Value(-(pv + fv) / pmt);
+                const double k = pmt * (1 + r * type) / r;
+                return std::log((k - fv) / (k + pv)) / std::log1p(r);
+            }},
+        {"RATE", 3, 6, "V",
+            [](Call& c) -> Value {
+                const double n = c.number(0), pmt = c.number(1), pv = c.number(2), fv = c.number(3, 0),
+                             type = paymentType(c, 4);
+                require(n > 0);
+                return solve([&](double r) { return pv * growth(r, n) + pmt * (1 + r * type) * annuity(r, n) + fv; },
+                    c.number(5, 0.1), -1);
+            }},
+        {"IPMT", 4, 6, "V",
+            [](Call& c) -> Value {
+                const LoanPeriod p = loanPeriod(c);
+                return interestPart(p.rate, p.period, p.n, p.pv, p.fv, p.type);
+            }},
+        {"PPMT", 4, 6, "V",
+            [](Call& c) -> Value {
+                const LoanPeriod p = loanPeriod(c);
+                return payment(p.rate, p.n, p.pv, p.fv, p.type) -
+                    interestPart(p.rate, p.period, p.n, p.pv, p.fv, p.type);
+            }},
+        {"ISPMT", 4, 4, "V",
+            [](Call& c) -> Value { return c.number(3) * c.number(0) * (c.number(1) / c.number(2) - 1); }},
         {"CUMIPMT", 6, 6, "V", [](Call& c) -> Value { return cumulative(c, true); }},
         {"CUMPRINC", 6, 6, "V", [](Call& c) -> Value { return cumulative(c, false); }},
-        {"EFFECT", 2, 2, "V", [](Call& c) -> Value {
-             const double rate = c.number(0), n = std::trunc(c.number(1));
-             require(rate > 0 && n >= 1);
-             return std::pow(1 + rate / n, n) - 1;
-         }},
-        {"NOMINAL", 2, 2, "V", [](Call& c) -> Value {
-             const double rate = c.number(0), n = std::trunc(c.number(1));
-             require(rate > 0 && n >= 1);
-             return n * (std::pow(1 + rate, 1 / n) - 1);
-         }},
-        {"PDURATION", 3, 3, "V", [](Call& c) -> Value {
-             const double r = c.number(0), pv = c.number(1), fv = c.number(2);
-             require(r > 0 && pv > 0 && fv > 0);
-             return (std::log(fv) - std::log(pv)) / std::log1p(r);
-         }},
-        {"RRI", 3, 3, "V", [](Call& c) -> Value {
-             const double n = c.number(0), pv = c.number(1), fv = c.number(2);
-             require(n > 0 && pv != 0);
-             return std::pow(fv / pv, 1 / n) - 1;
-         }},
-        {"FVSCHEDULE", 2, 2, "VR", [](Call& c) -> Value {
-             double v = c.number(0);
-             c.forEach(1, [&](const Value& r, bool) { v *= 1 + toNumber(r); });
-             return v;
-         }},
+        {"EFFECT", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(0), n = std::trunc(c.number(1));
+                require(rate > 0 && n >= 1);
+                return std::pow(1 + rate / n, n) - 1;
+            }},
+        {"NOMINAL", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(0), n = std::trunc(c.number(1));
+                require(rate > 0 && n >= 1);
+                return n * (std::pow(1 + rate, 1 / n) - 1);
+            }},
+        {"PDURATION", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double r = c.number(0), pv = c.number(1), fv = c.number(2);
+                require(r > 0 && pv > 0 && fv > 0);
+                return (std::log(fv) - std::log(pv)) / std::log1p(r);
+            }},
+        {"RRI", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double n = c.number(0), pv = c.number(1), fv = c.number(2);
+                require(n > 0 && pv != 0);
+                return std::pow(fv / pv, 1 / n) - 1;
+            }},
+        {"FVSCHEDULE", 2, 2, "VR",
+            [](Call& c) -> Value {
+                double v = c.number(0);
+                c.forEach(1, [&](const Value& r, bool) { v *= 1 + toNumber(r); });
+                return v;
+            }},
 
-        {"NPV", 2, -1, "VR", [](Call& c) -> Value {
-             const double rate = c.number(0);
-             return rate == -1 ? Value(ErrorCode::Div0) : Value(netPresentValue(rate, c.numbers(1), 1));
-         }},
-        {"IRR", 1, 2, "RV", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers(0, 1);
-             requireMixedSigns(v);
-             return solve([&](double r) { return netPresentValue(r, v, 0); }, c.number(1, 0.1), -1);
-         }},
-        {"MIRR", 3, 3, "RVV", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers(0, 1);
-             const double finance = 1 + c.number(1), reinvest = 1 + c.number(2);
-             const auto n = static_cast<double>(v.size());
-             double paid = 0, earned = 0;
-             for (std::size_t i = 0; i < v.size(); ++i) {
-                 const auto k = static_cast<double>(i);
-                 if (v[i] < 0) paid += v[i] / std::pow(finance, k);
-                 else earned += v[i] * std::pow(reinvest, n - 1 - k);
-             }
-             if (paid == 0 || earned == 0 || n < 2) return ErrorCode::Div0;
-             return std::pow(-earned / paid, 1 / (n - 1)) - 1;
-         }},
-        {"XNPV", 3, 3, "VRR", [](Call& c) -> Value {
-             const double rate = c.number(0);
-             require(rate > -1);
-             return netPresentValue(rate, datedFlows(c, 1, 2, true));
-         }},
-        {"XIRR", 2, 3, "RRV", [](Call& c) -> Value {
-             const DatedFlows f = datedFlows(c, 0, 1, false);  // here Excel accepts dates before the first one too
-             requireMixedSigns(f.amounts);
-             return solve([&](double r) { return netPresentValue(r, f); }, c.number(2, 0.1), -1);
-         }},
+        {"NPV", 2, -1, "VR",
+            [](Call& c) -> Value {
+                const double rate = c.number(0);
+                return rate == -1 ? Value(ErrorCode::Div0) : Value(netPresentValue(rate, c.numbers(1), 1));
+            }},
+        {"IRR", 1, 2, "RV",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers(0, 1);
+                requireMixedSigns(v);
+                return solve([&](double r) { return netPresentValue(r, v, 0); }, c.number(1, 0.1), -1);
+            }},
+        {"MIRR", 3, 3, "RVV",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers(0, 1);
+                const double finance = 1 + c.number(1), reinvest = 1 + c.number(2);
+                const auto n = static_cast<double>(v.size());
+                double paid = 0, earned = 0;
+                for (std::size_t i = 0; i < v.size(); ++i) {
+                    const auto k = static_cast<double>(i);
+                    if (v[i] < 0) paid += v[i] / std::pow(finance, k);
+                    else earned += v[i] * std::pow(reinvest, n - 1 - k);
+                }
+                if (paid == 0 || earned == 0 || n < 2) return ErrorCode::Div0;
+                return std::pow(-earned / paid, 1 / (n - 1)) - 1;
+            }},
+        {"XNPV", 3, 3, "VRR",
+            [](Call& c) -> Value {
+                const double rate = c.number(0);
+                require(rate > -1);
+                return netPresentValue(rate, datedFlows(c, 1, 2, true));
+            }},
+        {"XIRR", 2, 3, "RRV",
+            [](Call& c) -> Value {
+                const DatedFlows f = datedFlows(c, 0, 1, false);  // here Excel accepts dates before the first one too
+                requireMixedSigns(f.amounts);
+                return solve([&](double r) { return netPresentValue(r, f); }, c.number(2, 0.1), -1);
+            }},
 
-        {"SLN", 3, 3, "V", [](Call& c) -> Value {
-             const double life = c.number(2);
-             return life == 0 ? Value(ErrorCode::Div0) : Value((c.number(0) - c.number(1)) / life);
-         }},
-        {"SYD", 4, 4, "V", [](Call& c) -> Value {
-             const double life = c.number(2), period = c.number(3);
-             require(life > 0 && period >= 1 && period <= life);
-             return (c.number(0) - c.number(1)) * (life - period + 1) * 2 / (life * (life + 1));
-         }},
-        {"DB", 4, 5, "V", [](Call& c) -> Value {
-             const double cost = c.number(0), salvage = c.number(1), life = c.number(2), period = std::floor(c.number(3));
-             const double months = std::floor(c.number(4, 12));
-             require(cost >= 0 && salvage >= 0 && life > 0 && period >= 1 && months >= 1 && months <= 12 &&
-                     period <= life + (months < 12 ? 1 : 0) && period < kMaxPeriods);
-             if (cost == 0) return 0;
-             const double rate = std::round((1 - std::pow(salvage / cost, 1 / life)) * 1000) / 1000;
-             double total = cost * rate * months / 12, amount = total;
-             for (double k = 2; k <= period; ++k) {
-                 amount = (cost - total) * rate * (k > life ? (12 - months) / 12 : 1);
-                 total += amount;
-             }
-             return amount;
-         }},
-        {"DDB", 4, 5, "V", [](Call& c) -> Value {
-             const double cost = c.number(0), salvage = c.number(1), life = c.number(2), period = c.number(3), factor = c.number(4, 2);
-             require(cost >= 0 && salvage >= 0 && life > 0 && period > 0 && period <= life && factor > 0);
-             return decliningBalance(cost, salvage, life, period, factor);
-         }},
-        {"VDB", 5, 7, "V", [](Call& c) -> Value {
-             const double cost = c.number(0), salvage = c.number(1), life = c.number(2), from = c.number(3), to = c.number(4);
-             const double factor = c.number(5, 2);
-             const bool noSwitch = c.boolean(6, false);
-             require(cost >= 0 && salvage >= 0 && life > 0 && from >= 0 && to >= from && to <= life && factor >= 0 && to <= kMaxPeriods);
-             return variableDeclining(cost, salvage, life, from, to, factor, noSwitch);
-         }},
+        {"SLN", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double life = c.number(2);
+                return life == 0 ? Value(ErrorCode::Div0) : Value((c.number(0) - c.number(1)) / life);
+            }},
+        {"SYD", 4, 4, "V",
+            [](Call& c) -> Value {
+                const double life = c.number(2), period = c.number(3);
+                require(life > 0 && period >= 1 && period <= life);
+                return (c.number(0) - c.number(1)) * (life - period + 1) * 2 / (life * (life + 1));
+            }},
+        {"DB", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double cost = c.number(0), salvage = c.number(1), life = c.number(2),
+                             period = std::floor(c.number(3));
+                const double months = std::floor(c.number(4, 12));
+                require(cost >= 0 && salvage >= 0 && life > 0 && period >= 1 && months >= 1 && months <= 12 &&
+                    period <= life + (months < 12 ? 1 : 0) && period < kMaxPeriods);
+                if (cost == 0) return 0;
+                const double rate = std::round((1 - std::pow(salvage / cost, 1 / life)) * 1000) / 1000;
+                double total = cost * rate * months / 12, amount = total;
+                for (double k = 2; k <= period; ++k) {
+                    amount = (cost - total) * rate * (k > life ? (12 - months) / 12 : 1);
+                    total += amount;
+                }
+                return amount;
+            }},
+        {"DDB", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double cost = c.number(0), salvage = c.number(1), life = c.number(2), period = c.number(3),
+                             factor = c.number(4, 2);
+                require(cost >= 0 && salvage >= 0 && life > 0 && period > 0 && period <= life && factor > 0);
+                return decliningBalance(cost, salvage, life, period, factor);
+            }},
+        {"VDB", 5, 7, "V",
+            [](Call& c) -> Value {
+                const double cost = c.number(0), salvage = c.number(1), life = c.number(2), from = c.number(3),
+                             to = c.number(4);
+                const double factor = c.number(5, 2);
+                const bool noSwitch = c.boolean(6, false);
+                require(cost >= 0 && salvage >= 0 && life > 0 && from >= 0 && to >= from && to <= life && factor >= 0 &&
+                    to <= kMaxPeriods);
+                return variableDeclining(cost, salvage, life, from, to, factor, noSwitch);
+            }},
         {"AMORLINC", 6, 7, "V", amortizationLinear},
         {"AMORDEGRC", 6, 7, "V", amortizationDegressive},
 
-        {"DOLLARDE", 2, 2, "V", [](Call& c) -> Value {
-             const double v = c.number(0), f = std::trunc(c.number(1));
-             require(f >= 0);
-             if (f < 1) return ErrorCode::Div0;
-             const double whole = std::trunc(v);
-             return tidy(whole + (v - whole) * std::pow(10.0, std::ceil(std::log10(f))) / f);
-         }},
-        {"DOLLARFR", 2, 2, "V", [](Call& c) -> Value {
-             const double v = c.number(0), f = std::trunc(c.number(1));
-             require(f >= 0);
-             if (f < 1) return ErrorCode::Div0;
-             const double whole = std::trunc(v);
-             return tidy(whole + (v - whole) * f / std::pow(10.0, std::ceil(std::log10(f))));
-         }},
+        {"DOLLARDE", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double v = c.number(0), f = std::trunc(c.number(1));
+                require(f >= 0);
+                if (f < 1) return ErrorCode::Div0;
+                const double whole = std::trunc(v);
+                return tidy(whole + (v - whole) * std::pow(10.0, std::ceil(std::log10(f))) / f);
+            }},
+        {"DOLLARFR", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double v = c.number(0), f = std::trunc(c.number(1));
+                require(f >= 0);
+                if (f < 1) return ErrorCode::Div0;
+                const double whole = std::trunc(v);
+                return tidy(whole + (v - whole) * f / std::pow(10.0, std::ceil(std::log10(f))));
+            }},
 
         // --- Discounted securities ---
-        {"DISC", 4, 5, "V", [](Call& c) -> Value {
-             const double price = c.number(2), redemption = c.number(3);
-             require(price > 0 && redemption > 0);
-             return (redemption - price) / redemption / term(c, 4);
-         }},
-        {"INTRATE", 4, 5, "V", [](Call& c) -> Value {
-             const double investment = c.number(2), redemption = c.number(3);
-             require(investment > 0 && redemption > 0);
-             return (redemption - investment) / investment / term(c, 4);
-         }},
-        {"RECEIVED", 4, 5, "V", [](Call& c) -> Value {
-             const double investment = c.number(2), discount = c.number(3);
-             require(investment > 0 && discount > 0);
-             return investment / (1 - discount * term(c, 4));
-         }},
-        {"PRICEDISC", 4, 5, "V", [](Call& c) -> Value {
-             const double discount = c.number(2), redemption = c.number(3);
-             require(discount > 0 && redemption > 0);
-             return redemption * (1 - discount * term(c, 4));
-         }},
-        {"YIELDDISC", 4, 5, "V", [](Call& c) -> Value {
-             const double price = c.number(2), redemption = c.number(3);
-             require(price > 0 && redemption > 0);
-             return (redemption - price) / price / term(c, 4);
-         }},
-        {"PRICEMAT", 5, 6, "V", [](Call& c) -> Value {
-             const double issue = c.day(2), rate = c.number(3), yield = c.number(4);
-             const int basis = c.integer(5, 0);
-             require(rate >= 0 && yield >= 0);
-             const double accrued = yearFraction(issue, c.day(0), basis) * rate;
-             const double whole = yearFraction(issue, c.day(1), basis) * rate;
-             return ((1 + whole) / (1 + term(c, 5) * yield) - accrued) * 100;
-         }},
-        {"YIELDMAT", 5, 6, "V", [](Call& c) -> Value {
-             const double issue = c.day(2), rate = c.number(3), price = c.number(4);
-             const int basis = c.integer(5, 0);
-             require(rate >= 0 && price > 0);
-             const double accrued = yearFraction(issue, c.day(0), basis) * rate;
-             const double whole = yearFraction(issue, c.day(1), basis) * rate;
-             return ((1 + whole) / (price / 100 + accrued) - 1) / term(c, 5);
-         }},
-        {"ACCRINT", 6, 8, "V", [](Call& c) -> Value {
-             const double issue = c.day(0), settlement = c.day(2), rate = c.number(3);
-             const double par = c.number(4, 1000);
-             require(rate > 0 && par > 0 && issue < settlement);
-             return par * rate * yearFraction(issue, settlement, c.integer(6, 0));
-         }},
-        {"ACCRINTM", 3, 5, "V", [](Call& c) -> Value {
-             const double issue = c.day(0), settlement = c.day(1), rate = c.number(2);
-             const double par = c.number(3, 1000);
-             require(rate > 0 && par > 0 && issue < settlement);
-             return par * rate * yearFraction(issue, settlement, c.integer(4, 0));
-         }},
+        {"DISC", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double price = c.number(2), redemption = c.number(3);
+                require(price > 0 && redemption > 0);
+                return (redemption - price) / redemption / term(c, 4);
+            }},
+        {"INTRATE", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double investment = c.number(2), redemption = c.number(3);
+                require(investment > 0 && redemption > 0);
+                return (redemption - investment) / investment / term(c, 4);
+            }},
+        {"RECEIVED", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double investment = c.number(2), discount = c.number(3);
+                require(investment > 0 && discount > 0);
+                return investment / (1 - discount * term(c, 4));
+            }},
+        {"PRICEDISC", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double discount = c.number(2), redemption = c.number(3);
+                require(discount > 0 && redemption > 0);
+                return redemption * (1 - discount * term(c, 4));
+            }},
+        {"YIELDDISC", 4, 5, "V",
+            [](Call& c) -> Value {
+                const double price = c.number(2), redemption = c.number(3);
+                require(price > 0 && redemption > 0);
+                return (redemption - price) / price / term(c, 4);
+            }},
+        {"PRICEMAT", 5, 6, "V",
+            [](Call& c) -> Value {
+                const double issue = c.day(2), rate = c.number(3), yield = c.number(4);
+                const int basis = c.integer(5, 0);
+                require(rate >= 0 && yield >= 0);
+                const double accrued = yearFraction(issue, c.day(0), basis) * rate;
+                const double whole = yearFraction(issue, c.day(1), basis) * rate;
+                return ((1 + whole) / (1 + term(c, 5) * yield) - accrued) * 100;
+            }},
+        {"YIELDMAT", 5, 6, "V",
+            [](Call& c) -> Value {
+                const double issue = c.day(2), rate = c.number(3), price = c.number(4);
+                const int basis = c.integer(5, 0);
+                require(rate >= 0 && price > 0);
+                const double accrued = yearFraction(issue, c.day(0), basis) * rate;
+                const double whole = yearFraction(issue, c.day(1), basis) * rate;
+                return ((1 + whole) / (price / 100 + accrued) - 1) / term(c, 5);
+            }},
+        {"ACCRINT", 6, 8, "V",
+            [](Call& c) -> Value {
+                const double issue = c.day(0), settlement = c.day(2), rate = c.number(3);
+                const double par = c.number(4, 1000);
+                require(rate > 0 && par > 0 && issue < settlement);
+                return par * rate * yearFraction(issue, settlement, c.integer(6, 0));
+            }},
+        {"ACCRINTM", 3, 5, "V",
+            [](Call& c) -> Value {
+                const double issue = c.day(0), settlement = c.day(1), rate = c.number(2);
+                const double par = c.number(3, 1000);
+                require(rate > 0 && par > 0 && issue < settlement);
+                return par * rate * yearFraction(issue, settlement, c.integer(4, 0));
+            }},
         {"TBILLPRICE", 3, 3, "V", [](Call& c) -> Value { return 100 * (1 - c.number(2) * billDays(c) / 360); }},
-        {"TBILLYIELD", 3, 3, "V", [](Call& c) -> Value {
-             const double days = billDays(c), price = c.number(2);
-             return (100 - price) / price * 360 / days;
-         }},
-        {"TBILLEQ", 3, 3, "V", [](Call& c) -> Value {
-             const double days = billDays(c), discount = c.number(2);
-             if (days <= 182) return 365 * discount / (360 - discount * days);
-             const double price = 1 - discount * days / 360;
-             const double t = days / (days == 366 ? 366 : 365);
-             return 2 * (std::sqrt(t * t - (2 * t - 1) * (1 - 1 / price)) - t) / (2 * t - 1);
-         }},
+        {"TBILLYIELD", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double days = billDays(c), price = c.number(2);
+                return (100 - price) / price * 360 / days;
+            }},
+        {"TBILLEQ", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double days = billDays(c), discount = c.number(2);
+                if (days <= 182) return 365 * discount / (360 - discount * days);
+                const double price = 1 - discount * days / 360;
+                const double t = days / (days == 366 ? 366 : 365);
+                return 2 * (std::sqrt(t * t - (2 * t - 1) * (1 - 1 / price)) - t) / (2 * t - 1);
+            }},
 
         // --- Coupon bonds --------
         {"COUPPCD", 3, 4, "V", [](Call& c) -> Value { return c.fromDay(coupon(c, 2, 3).previous); }},
@@ -478,28 +528,33 @@ std::vector<FunctionInfo> financialFunctions() {
         {"COUPDAYS", 3, 4, "V", [](Call& c) -> Value { return coupon(c, 2, 3).daysInPeriod(); }},
         {"COUPDAYBS", 3, 4, "V", [](Call& c) -> Value { return coupon(c, 2, 3).daysBefore(); }},
         {"COUPDAYSNC", 3, 4, "V", [](Call& c) -> Value { return coupon(c, 2, 3).daysAfter(); }},
-        {"PRICE", 6, 7, "V", [](Call& c) -> Value {
-             const double rate = c.number(2), yield = c.number(3), redemption = c.number(4);
-             require(rate >= 0 && yield >= 0 && redemption > 0);
-             return bondPrice(coupon(c, 5, 6), rate, yield, redemption);
-         }},
-        {"YIELD", 6, 7, "V", [](Call& c) -> Value {
-             const double rate = c.number(2), price = c.number(3), redemption = c.number(4);
-             require(rate >= 0 && price > 0 && redemption > 0);
-             const Coupon p = coupon(c, 5, 6);
-             return solve([&](double y) { return bondPrice(p, rate, y, redemption) - price; }, rate > 0 ? rate : 0.05, -p.frequency);
-         }},
-        {"DURATION", 5, 6, "V", [](Call& c) -> Value {
-             const double rate = c.number(2), yield = c.number(3);
-             require(rate >= 0 && yield >= 0);
-             return macaulayDuration(coupon(c, 4, 5), rate, yield);
-         }},
-        {"MDURATION", 5, 6, "V", [](Call& c) -> Value {
-             const double rate = c.number(2), yield = c.number(3);
-             require(rate >= 0 && yield >= 0);
-             const Coupon p = coupon(c, 4, 5);
-             return macaulayDuration(p, rate, yield) / (1 + yield / p.frequency);
-         }},
+        {"PRICE", 6, 7, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(2), yield = c.number(3), redemption = c.number(4);
+                require(rate >= 0 && yield >= 0 && redemption > 0);
+                return bondPrice(coupon(c, 5, 6), rate, yield, redemption);
+            }},
+        {"YIELD", 6, 7, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(2), price = c.number(3), redemption = c.number(4);
+                require(rate >= 0 && price > 0 && redemption > 0);
+                const Coupon p = coupon(c, 5, 6);
+                return solve([&](double y) { return bondPrice(p, rate, y, redemption) - price; },
+                    rate > 0 ? rate : 0.05, -p.frequency);
+            }},
+        {"DURATION", 5, 6, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(2), yield = c.number(3);
+                require(rate >= 0 && yield >= 0);
+                return macaulayDuration(coupon(c, 4, 5), rate, yield);
+            }},
+        {"MDURATION", 5, 6, "V",
+            [](Call& c) -> Value {
+                const double rate = c.number(2), yield = c.number(3);
+                require(rate >= 0 && yield >= 0);
+                const Coupon p = coupon(c, 4, 5);
+                return macaulayDuration(p, rate, yield) / (1 + yield / p.frequency);
+            }},
     };
 }
 

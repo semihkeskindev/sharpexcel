@@ -42,10 +42,15 @@ TEST(function_table) {
         ++row;
         const CellValue v = s.setCellValue(1, row, "=" + formula).getCell(1, row).getCalculatedValue();
         if (f[1] == "n") {
-            if (v.isNumber()) check::near("formulas.tsv", static_cast<int>(row), formula.c_str(), v.number(), *text::parseNumber(expected), 1e-9);
-            else check::fail("formulas.tsv", static_cast<int>(row), formula + " → " + check::show(v) + ", expected " + expected);
+            if (v.isNumber())
+                check::near("formulas.tsv", static_cast<int>(row), formula.c_str(), v.number(),
+                    *text::parseNumber(expected), 1e-9);
+            else
+                check::fail(
+                    "formulas.tsv", static_cast<int>(row), formula + " → " + check::show(v) + ", expected " + expected);
         } else {
-            check::equal("formulas.tsv", static_cast<int>(row), formula.c_str(), v.isBoolean() ? std::string(v.boolean() ? "1" : "0") : v.toString(), expected);
+            check::equal("formulas.tsv", static_cast<int>(row), formula.c_str(),
+                v.isBoolean() ? std::string(v.boolean() ? "1" : "0") : v.toString(), expected);
         }
     }
     CHECK(row > 600);
@@ -69,7 +74,12 @@ TEST(basic_operations) {
 TEST(circular_reference) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "=B1+1").setCellValue("B1", "=C1").setCellValue("C1", "=A1").setCellValue("D1", "=D1").setCellValue("E1", "=SUM(E1:E5)").setCellValue("F1", 1);
+    s.setCellValue("A1", "=B1+1")
+        .setCellValue("B1", "=C1")
+        .setCellValue("C1", "=A1")
+        .setCellValue("D1", "=D1")
+        .setCellValue("E1", "=SUM(E1:E5)")
+        .setCellValue("F1", 1);
     for (const char* c : {"A1", "B1", "D1", "E1"}) THROWS(s.getCell(c).getCalculatedValue(), CalculationException);
     EQUAL(s.getCell("F1").getCalculatedValue(), 1);
     s.setCellValue("C1", 5);
@@ -154,7 +164,8 @@ TEST(unions) {
     EQUAL(s.setCellValue("E1", "=SUM(List)").getCell("E1").getCalculatedValue(), 14);
     EQUAL(s.setCellValue("E2", "=SUM((A1,B2),C1)").getCell("E2").getCalculatedValue(), 9);
     for (const char* type : {"Xlsx", "Xls", "Ods"}) {
-        const auto back = IOFactory::createReader(type)->loadFromMemory(IOFactory::createWriter(wb, type)->saveToMemory());
+        const auto back =
+            IOFactory::createReader(type)->loadFromMemory(IOFactory::createWriter(wb, type)->saveToMemory());
         EQUAL(back->getSheet(0).getCell("E1").getCalculatedValue(), 14);
         EQUAL(back->getSheet(0).getCell("E2").getCalculatedValue(), 9);
     }
@@ -193,8 +204,9 @@ TEST(formula_rewriting) {
 TEST(prefixes_of_new_functions) {
     using namespace formula;
     // A prefix read from a file has to be written back the same; one we do not know must never be removed.
-    for (const char* f : {"_xlfn._xlws.FILTER(A1:A9,B1:B9>1)", "_xlfn._xlws.SORT(A1:A9)", "_xlfn.UNIQUE(A1:A9)", "_xlfn.LET(_xlpm.x,1,_xlpm.x+1)",
-                          "_xlfn.BRANDNEWFUNCTION(1)", "SUM(_xlfn.ANCHORARRAY(A1))", "_xlfn.STDEV.S(A1:A3)"})
+    for (const char* f : {"_xlfn._xlws.FILTER(A1:A9,B1:B9>1)", "_xlfn._xlws.SORT(A1:A9)", "_xlfn.UNIQUE(A1:A9)",
+             "_xlfn.LET(_xlpm.x,1,_xlpm.x+1)", "_xlfn.BRANDNEWFUNCTION(1)", "SUM(_xlfn.ANCHORARRAY(A1))",
+             "_xlfn.STDEV.S(A1:A3)"})
         EQUAL(addFunctionPrefixes(stripFunctionPrefixes(f)), f);
     EQUAL(stripFunctionPrefixes("_xlfn._xlws.FILTER(A1,B1)"), "FILTER(A1,B1)");
     EQUAL(stripFunctionPrefixes("_xlfn.BRANDNEWFUNCTION(1)"), "_xlfn.BRANDNEWFUNCTION(1)");
@@ -210,7 +222,9 @@ TEST(table_references) {
     t.columns = {{"month", 0}, {"quantity", 1}, {"unit [usd]", 2}, {"amount", 3}};  // lowercase name → position
     TableSet tables;
     tables.add(t);
-    const auto resolve = [&](const char* f, const char* sheet = "Data 1") { return resolveTables(f, tables, sheet, CellAddress::parse("G5")); };
+    const auto resolve = [&](const char* f, const char* sheet = "Data 1") {
+        return resolveTables(f, tables, sheet, CellAddress::parse("G5"));
+    };
     EQUAL(resolve("SUM(Verkäufe[Amount])"), "SUM($E$4:$E$9)");
     EQUAL(resolve("SUM(verkäufe[amount])", "Other"), "SUM('Data 1'!$E$4:$E$9)");
     EQUAL(resolve("Verkäufe[[#This Row],[Quantity]]*2"), "$C5*2");
@@ -232,7 +246,9 @@ TEST(intersection_and_spill_operators) {
     Worksheet& s = wb.getActiveSheet();
     s.fromArray({{1}, {2}, {3}});
     s.setArrayFormula("B1:B3", "=A1:A3*10");
-    s.setCellValue("C2", "=SINGLE(A1:A3)").setCellValue("D1", "=SUM(ANCHORARRAY(B1))").setCellValue("D2", "=ANCHORARRAY(A1)");
+    s.setCellValue("C2", "=SINGLE(A1:A3)")
+        .setCellValue("D1", "=SUM(ANCHORARRAY(B1))")
+        .setCellValue("D2", "=ANCHORARRAY(A1)");
     EQUAL(s.getCell("C2").getCalculatedValue(), 2);
     EQUAL(s.getCell("D1").getCalculatedValue(), 60);
     EQUAL(s.getCell("D2").getCalculatedValue(), ErrorCode::Ref);
@@ -243,8 +259,7 @@ TEST(localized_formulas) {
         const char* locale;
         const char* local;
         const char* english;
-    } cases[] = {
-        {"de", "=WENN(A1>0;SUMME(B1:B5);0,5)", "=IF(A1>0,SUM(B1:B5),0.5)"},
+    } cases[] = {{"de", "=WENN(A1>0;SUMME(B1:B5);0,5)", "=IF(A1>0,SUM(B1:B5),0.5)"},
         {"de", "=SVERWEIS(A2;Preise!$A$1:$C$50;3;FALSCH)", "=VLOOKUP(A2,Preise!$A$1:$C$50,3,FALSE)"},
         {"de", "=ANZAHL2({1.2,5;\"a\".WAHR})", "=COUNTA({1,2.5;\"a\",TRUE})"},
         {"fr_FR", "=SOMMEPROD((A1:A9=\"x;1,5\")*1,25)", "=SUMPRODUCT((A1:A9=\"x;1,5\")*1.25)"},
@@ -259,7 +274,7 @@ TEST(localized_formulas) {
     }
     const auto german = [](const char* formula) { return Calculation::translateToEnglish(formula, "de"); };
     EQUAL(german("=SUM(A1;,5;1,5E-3)"), "=SUM(A1,.5,1.5E-3)");  // English names are accepted too
-    EQUAL(german("=Monat+monat(A1)"), "=Monat+MONTH(A1)");     // only calls are translated
+    EQUAL(german("=Monat+monat(A1)"), "=Monat+MONTH(A1)");      // only calls are translated
     EQUAL(evaluate(german("=RUNDEN(MITTELWERT(1,5;2,25);1)")), 1.9);
     // In Turkish the difference between ı and i does not matter.
     EQUAL(Calculation::translateToEnglish("=eğer(a1;min(1;2);MİN(3;4))", "tr"), "=IF(a1,MIN(1,2),MIN(3,4))");
@@ -284,7 +299,9 @@ TEST(empty_argument) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.fromArray({{1, "a"}, {2, "b"}, {4, "c"}});
-    const auto show = [&](const char* f) { return Calculation(wb).calculate(std::string("=") + f, s, CellAddress{4, 9}).toString(); };
+    const auto show = [&](const char* f) {
+        return Calculation(wb).calculate(std::string("=") + f, s, CellAddress{4, 9}).toString();
+    };
     EQUAL(show("VLOOKUP(3,A1:B3,2,)"), "#N/A");
     EQUAL(show("VLOOKUP(3,A1:B3,2)"), "b");
     EQUAL(show("VLOOKUP(4,A1:B3,2,)"), "c");
@@ -311,7 +328,9 @@ TEST(function_details) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.fromArray({{1, 2, "x"}, {2, 2, 4}, {3, 2, 5}});
-    const auto show = [&](const char* f) { return Calculation(wb).calculate(std::string("=") + f, s, CellAddress{8, 9}).toString(); };
+    const auto show = [&](const char* f) {
+        return Calculation(wb).calculate(std::string("=") + f, s, CellAddress{8, 9}).toString();
+    };
     // 1900 counts as a leap year
     EQUAL(show("DATE(1900,2,29)"), "60");
     EQUAL(show("DATE(1900,1,60)"), "60");
@@ -335,8 +354,9 @@ TEST(function_details) {
     EQUAL(show("TEXTBEFORE(\"a::b:c\",{\":\",\"::\"})&TEXTAFTER(\"a::b:c\",{\":\",\"::\"})"), "ab:c");
     EQUAL(show("TEXTAFTER(\"abc\",\"\")&TEXTBEFORE(\"abc\",\"\")&TEXTBEFORE(\"abc\",\"\",-1)"), "abcabc");
     // Functions of the old Analysis ToolPak do not accept booleans
-    for (const char* f : {"BIN2DEC(TRUE)", "DEC2HEX(TRUE)", "ERF(TRUE)", "DELTA(1,TRUE)", "COMPLEX(TRUE,1)", "BESSELJ(TRUE,1)",
-                          "EDATE(TRUE,1)", "LCM(6,FALSE)", "MROUND(TRUE,2)", "SQRTPI(TRUE)", "MULTINOMIAL(3,TRUE)"})
+    for (const char* f :
+        {"BIN2DEC(TRUE)", "DEC2HEX(TRUE)", "ERF(TRUE)", "DELTA(1,TRUE)", "COMPLEX(TRUE,1)", "BESSELJ(TRUE,1)",
+            "EDATE(TRUE,1)", "LCM(6,FALSE)", "MROUND(TRUE,2)", "SQRTPI(TRUE)", "MULTINOMIAL(3,TRUE)"})
         EQUAL(show(f), "#VALUE!");
     EQUAL(show("BESSELJ(0,1)&BESSELI(0,3)&BESSELJ(0,0)"), "001");
     EQUAL(show("LCM(7,0,-1)"), "#NUM!");
@@ -362,7 +382,8 @@ TEST(argument_counts) {
 TEST(bond_day_counts) {
     // The expected values are Excel's; with day count methods 2 and 3 they differ from the documented formula.
     const auto price = [](int basis) {
-        return evaluate("=PRICE(DATE(2008,2,15),DATE(2017,11,15),0.0575,0.065,100,2," + std::to_string(basis) + ")").number();
+        return evaluate("=PRICE(DATE(2008,2,15),DATE(2017,11,15),0.0575,0.065,100,2," + std::to_string(basis) + ")")
+            .number();
     };
     CHECK(std::abs(price(2) - 94.636564030025099) < 1e-10);
     CHECK(std::abs(price(3) - 94.635174796784497) < 1e-10);
@@ -402,32 +423,42 @@ TEST(calendar_1904) {
         const char* formula;  ///< the letters a, b and c are replaced with days
         bool isDate;
     };
-    static constexpr Case kCases[] = {
-        {"WEEKDAY({a})", false}, {"WEEKDAY({b},2)", false}, {"WEEKNUM({a})", false}, {"WEEKNUM({b},2)", false}, {"WEEKNUM({b},21)", false},
-        {"ISOWEEKNUM({a})", false}, {"YEAR({a})", false}, {"MONTH({b})", false}, {"DAY({c})", false}, {"DAYS({b},{a})", false}, {"DAYS360({a},{b})", false},
-        {"DAYS360({a},{b},TRUE)", false}, {"DATEDIF({a},{b},\"y\")", false}, {"DATEDIF({a},{b},\"md\")", false}, {"DATEDIF({a},{b},\"yd\")", false},
-        {"YEARFRAC({a},{b})", false}, {"YEARFRAC({a},{b},1)", false}, {"YEARFRAC({a},{b},4)", false}, {"NETWORKDAYS({a},{b},{c})", false},
-        {"NETWORKDAYS.INTL({a},{b},11,{c})", false}, {"WORKDAY({a},30,{c})", true}, {"WORKDAY({b},-700,{c})", true}, {"WORKDAY.INTL({a},100,\"0000011\",{c})", true},
-        {"EDATE({a},1)", true}, {"EDATE({b},-13)", true}, {"EOMONTH({a},0)", true}, {"EOMONTH({b},25)", true}, {"COUPPCD({a},{b},2)", true}, {"COUPNCD({a},{b},4,1)", true},
-        {"COUPNUM({a},{b},4)", false}, {"COUPDAYBS({a},{b},2,1)", false}, {"COUPDAYS({a},{b},2,1)", false}, {"COUPDAYSNC({a},{b},2,0)", false},
-        {"PRICE({a},{b},0.05,0.06,100,2,1)", false}, {"YIELD({a},{b},0.05,95,100,2,0)", false}, {"DURATION({a},{b},0.05,0.06,2)", false}, {"DISC({a},{b},97,100,1)", false},
-        {"ACCRINT({a},{c},{b},0.1,1000,2,0)", false}, {"ACCRINTM({a},{b},0.1,1000,1)", false}, {"AMORLINC(2400,{a},{b},300,1,0.15,1)", false}, {"TBILLPRICE({a},{c},0.09)", false},
-        {"XNPV(0.09,H1:H3,G1:G3)", false}, {"XIRR(H1:H3,G1:G3)", false}, {"DATE(2026,2,28)", true}, {"DATEVALUE(\"2026-12-24\")", true}, {"TEXT({a},\"yyyy-mm-dd\")", false}};
-    const double days[][3] = {{45322, 47542, 45400}, {46080, 46082, 46081}, {44620, 46446, 44800}, {1500, 40000, 1700}, {42369, 42735, 42600}};
+    static constexpr Case kCases[] = {{"WEEKDAY({a})", false}, {"WEEKDAY({b},2)", false}, {"WEEKNUM({a})", false},
+        {"WEEKNUM({b},2)", false}, {"WEEKNUM({b},21)", false}, {"ISOWEEKNUM({a})", false}, {"YEAR({a})", false},
+        {"MONTH({b})", false}, {"DAY({c})", false}, {"DAYS({b},{a})", false}, {"DAYS360({a},{b})", false},
+        {"DAYS360({a},{b},TRUE)", false}, {"DATEDIF({a},{b},\"y\")", false}, {"DATEDIF({a},{b},\"md\")", false},
+        {"DATEDIF({a},{b},\"yd\")", false}, {"YEARFRAC({a},{b})", false}, {"YEARFRAC({a},{b},1)", false},
+        {"YEARFRAC({a},{b},4)", false}, {"NETWORKDAYS({a},{b},{c})", false},
+        {"NETWORKDAYS.INTL({a},{b},11,{c})", false}, {"WORKDAY({a},30,{c})", true}, {"WORKDAY({b},-700,{c})", true},
+        {"WORKDAY.INTL({a},100,\"0000011\",{c})", true}, {"EDATE({a},1)", true}, {"EDATE({b},-13)", true},
+        {"EOMONTH({a},0)", true}, {"EOMONTH({b},25)", true}, {"COUPPCD({a},{b},2)", true},
+        {"COUPNCD({a},{b},4,1)", true}, {"COUPNUM({a},{b},4)", false}, {"COUPDAYBS({a},{b},2,1)", false},
+        {"COUPDAYS({a},{b},2,1)", false}, {"COUPDAYSNC({a},{b},2,0)", false},
+        {"PRICE({a},{b},0.05,0.06,100,2,1)", false}, {"YIELD({a},{b},0.05,95,100,2,0)", false},
+        {"DURATION({a},{b},0.05,0.06,2)", false}, {"DISC({a},{b},97,100,1)", false},
+        {"ACCRINT({a},{c},{b},0.1,1000,2,0)", false}, {"ACCRINTM({a},{b},0.1,1000,1)", false},
+        {"AMORLINC(2400,{a},{b},300,1,0.15,1)", false}, {"TBILLPRICE({a},{c},0.09)", false},
+        {"XNPV(0.09,H1:H3,G1:G3)", false}, {"XIRR(H1:H3,G1:G3)", false}, {"DATE(2026,2,28)", true},
+        {"DATEVALUE(\"2026-12-24\")", true}, {"TEXT({a},\"yyyy-mm-dd\")", false}};
+    const double days[][3] = {{45322, 47542, 45400}, {46080, 46082, 46081}, {44620, 46446, 44800}, {1500, 40000, 1700},
+        {42369, 42735, 42600}};
     Workbook wb1900, wb1904;
     wb1904.setDate1904(true);
     for (const auto& d : days) {
         for (Workbook* wb : {&wb1900, &wb1904}) {
             Worksheet& s = wb->getActiveSheet();
             const double shift = wb == &wb1904 ? 1462 : 0;
-            for (std::uint32_t i = 0; i < 3; ++i) s.setCellValue(7, i + 1, d[i == 0 ? 0 : 3 - i] - shift).setCellValue(8, i + 1, i == 0 ? -1000.0 : 700.0);
+            for (std::uint32_t i = 0; i < 3; ++i)
+                s.setCellValue(7, i + 1, d[i == 0 ? 0 : 3 - i] - shift)
+                    .setCellValue(8, i + 1, i == 0 ? -1000.0 : 700.0);
         }
         for (const Case& c : kCases) {
             const auto evaluate = [&](Workbook& wb, double shift) {
                 std::string formula = c.formula;
                 for (int i = 0; i < 3; ++i) {
                     const std::string mark = {'{', static_cast<char>('a' + i), '}'};
-                    for (std::size_t at; (at = formula.find(mark)) != std::string::npos;) formula.replace(at, 3, std::to_string(static_cast<int>(d[i] - shift)));
+                    for (std::size_t at; (at = formula.find(mark)) != std::string::npos;)
+                        formula.replace(at, 3, std::to_string(static_cast<int>(d[i] - shift)));
                 }
                 return wb.getCalculation().calculate("=" + formula, wb.getActiveSheet());
             };
@@ -457,9 +488,14 @@ TEST(workday_skips) {
                 int day = start, left = std::abs(n);
                 while (left > 0) {
                     day += n > 0 ? 1 : -1;
-                    if (mask[static_cast<std::size_t>(weekday(day))] == '0' && std::find(holidays.begin(), holidays.end(), day) == holidays.end()) --left;
+                    if (mask[static_cast<std::size_t>(weekday(day))] == '0' &&
+                        std::find(holidays.begin(), holidays.end(), day) == holidays.end())
+                        --left;
                 }
-                EQUAL(wb.getCalculation().calculate("=WORKDAY.INTL(" + std::to_string(start) + "," + std::to_string(n) + ",\"" + mask + "\",A1:A40)", s), CellValue(day));
+                EQUAL(wb.getCalculation().calculate("=WORKDAY.INTL(" + std::to_string(start) + "," + std::to_string(n) +
+                              ",\"" + mask + "\",A1:A40)",
+                          s),
+                    CellValue(day));
             }
         }
     }

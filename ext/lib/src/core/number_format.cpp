@@ -99,9 +99,9 @@ void parseBracket(std::string_view body, Section& section, std::vector<Token>& o
         std::string_view name;
         std::uint32_t argb;
     };
-    static constexpr Named kColors[] = {
-        {"black", 0xFF000000}, {"blue", 0xFF0000FF},  {"cyan", 0xFF00FFFF}, {"green", 0xFF00FF00},
-        {"magenta", 0xFFFF00FF}, {"red", 0xFFFF0000}, {"white", 0xFFFFFFFF}, {"yellow", 0xFFFFFF00}};
+    static constexpr Named kColors[] = {{"black", 0xFF000000}, {"blue", 0xFF0000FF}, {"cyan", 0xFF00FFFF},
+        {"green", 0xFF00FF00}, {"magenta", 0xFFFF00FF}, {"red", 0xFFFF0000}, {"white", 0xFFFFFFFF},
+        {"yellow", 0xFFFFFF00}};
     for (const Named& named : kColors) {
         if (text::iequals(body, named.name)) section.color = Color::argb(named.argb);
     }
@@ -183,13 +183,16 @@ Section parseSection(std::string_view s) {
             tokens.push_back({T::AmPm, std::string(s.substr(i, 3))});
             section.twelveHour = date = true;
             i += 3;
-        } else if (lower == 'y' || lower == 'm' || lower == 'd' || lower == 'h' || lower == 's' ||
-                   lower == 'e' || lower == 'b') {
+        } else if (lower == 'y' || lower == 'm' || lower == 'd' || lower == 'h' || lower == 's' || lower == 'e' ||
+            lower == 'b') {
             std::size_t end = i;
             while (end < s.size() && (s[end] | 0x20) == lower) ++end;
             const int count = static_cast<int>(end - i);
-            const T type = lower == 'm' ? T::Month : lower == 'd' ? T::Day : lower == 'h' ? T::Hour
-                         : lower == 's' ? T::Second : T::Year;
+            const T type = lower == 'm' ? T::Month
+                : lower == 'd'          ? T::Day
+                : lower == 'h'          ? T::Hour
+                : lower == 's'          ? T::Second
+                                        : T::Year;
             tokens.push_back({type, lower == 'b' ? "b" : "", lower == 'e' ? 4 : count});
             date = true;
             i = end;
@@ -227,7 +230,7 @@ Section parseSection(std::string_view s) {
                 if (zeros > 0 && (lastPart == T::Second || lastPart == T::ElapsedSecond)) {
                     t = {T::Fraction, "", static_cast<int>(zeros)};
                     tokens.erase(tokens.begin() + static_cast<std::ptrdiff_t>(i) + 1,
-                                 tokens.begin() + static_cast<std::ptrdiff_t>(i + 1 + zeros));
+                        tokens.begin() + static_cast<std::ptrdiff_t>(i + 1 + zeros));
                 } else {
                     toLiteral(t, ".");
                 }
@@ -286,8 +289,8 @@ Section parseSection(std::string_view s) {
             if (firstDigit >= 0 && at > firstDigit && at < integerEnd) {
                 section.grouping = true;
             } else if (firstDigit >= 0 && i > 0 &&
-                       (isDigitToken(tokens[i - 1].type) || tokens[i - 1].type == T::Group) &&
-                       (at > lastDigit || at == integerEnd + 1 || (at > integerEnd && !pointSeen))) {
+                (isDigitToken(tokens[i - 1].type) || tokens[i - 1].type == T::Group) &&
+                (at > lastDigit || at == integerEnd + 1 || (at > integerEnd && !pointSeen))) {
                 ++section.thousandScale;
             } else {
                 kept.push_back({T::Literal, ","});
@@ -408,7 +411,7 @@ std::string generalText(double value, const FormatOptions& options) {
 
 /// Places the digits into the placeholders, aligned to the right.
 void placeInteger(const std::vector<Token>& tokens, std::size_t from, std::size_t to, const std::string& digits,
-                  bool grouping, const FormatOptions& options, std::string& out) {
+    bool grouping, const FormatOptions& options, std::string& out) {
     int slots = 0;
     for (std::size_t i = from; i < to; ++i) slots += isDigitToken(tokens[i].type) ? 1 : 0;
     const int length = static_cast<int>(digits.size());
@@ -443,8 +446,8 @@ void placeInteger(const std::vector<Token>& tokens, std::size_t from, std::size_
     }
 }
 
-void placeFraction(const std::vector<Token>& tokens, std::size_t from, std::size_t to, const std::string& digits,
-                   std::string& out) {
+void placeFraction(
+    const std::vector<Token>& tokens, std::size_t from, std::size_t to, const std::string& digits, std::string& out) {
     std::size_t significant = digits.size();
     while (significant > 0 && digits[significant - 1] == '0') --significant;
     std::size_t k = 0;
@@ -768,7 +771,9 @@ Result format(const CellValue& value, std::string_view code, const FormatOptions
             if (options.phpStyle) return {value.boolean() ? "1" : "", std::nullopt};
             return {std::string(detail::localeOrEnglish(options.language).booleans[value.boolean()]), std::nullopt};
         case DataType::Error:
-            return {std::string(detail::localeOrEnglish(options.language).errors[static_cast<std::size_t>(value.error())]), std::nullopt};
+            return {
+                std::string(detail::localeOrEnglish(options.language).errors[static_cast<std::size_t>(value.error())]),
+                std::nullopt};
         case DataType::Null: break;
     }
     return {value.toString(), std::nullopt};
@@ -789,20 +794,18 @@ struct Builtin {
     int id;
     const char* code;
 };
-constexpr Builtin kBuiltins[] = {
-    {0, "General"}, {1, "0"}, {2, "0.00"}, {3, "#,##0"}, {4, "#,##0.00"},
+constexpr Builtin kBuiltins[] = {{0, "General"}, {1, "0"}, {2, "0.00"}, {3, "#,##0"}, {4, "#,##0.00"},
     {5, "\"$\"#,##0_);\\(\"$\"#,##0\\)"}, {6, "\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)"},
-    {7, "\"$\"#,##0.00_);\\(\"$\"#,##0.00\\)"}, {8, "\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)"},
-    {9, "0%"}, {10, "0.00%"}, {11, "0.00E+00"}, {12, "# ?/?"}, {13, "# ?\?/?\?"},
-    {14, "m/d/yyyy"}, {15, "d-mmm-yy"}, {16, "d-mmm"}, {17, "mmm-yy"}, {18, "h:mm AM/PM"},
-    {19, "h:mm:ss AM/PM"}, {20, "h:mm"}, {21, "h:mm:ss"}, {22, "m/d/yyyy h:mm"},
-    {37, "#,##0_);\\(#,##0\\)"}, {38, "#,##0_);[Red]\\(#,##0\\)"},
+    {7, "\"$\"#,##0.00_);\\(\"$\"#,##0.00\\)"}, {8, "\"$\"#,##0.00_);[Red]\\(\"$\"#,##0.00\\)"}, {9, "0%"},
+    {10, "0.00%"}, {11, "0.00E+00"}, {12, "# ?/?"}, {13, "# ?\?/?\?"}, {14, "m/d/yyyy"}, {15, "d-mmm-yy"},
+    {16, "d-mmm"}, {17, "mmm-yy"}, {18, "h:mm AM/PM"}, {19, "h:mm:ss AM/PM"}, {20, "h:mm"}, {21, "h:mm:ss"},
+    {22, "m/d/yyyy h:mm"}, {37, "#,##0_);\\(#,##0\\)"}, {38, "#,##0_);[Red]\\(#,##0\\)"},
     {39, "#,##0.00_);\\(#,##0.00\\)"}, {40, "#,##0.00_);[Red]\\(#,##0.00\\)"},
     {41, "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_)"},
     {42, "_(\"$\"* #,##0_);_(\"$\"* \\(#,##0\\);_(\"$\"* \"-\"_);_(@_)"},
     {43, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)"},
-    {44, "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)"},
-    {45, "mm:ss"}, {46, "[h]:mm:ss"}, {47, "mm:ss.0"}, {48, "##0.0E+0"}, {49, "@"}};
+    {44, "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)"}, {45, "mm:ss"}, {46, "[h]:mm:ss"},
+    {47, "mm:ss.0"}, {48, "##0.0E+0"}, {49, "@"}};
 
 }  // namespace
 

@@ -16,22 +16,23 @@ namespace {
 
 /// Functions whose Excel and ODF names differ. FDIST in ODF is the new left-tailed F.DIST; Excel's old FDIST is
 /// stored as LEGACY.FDIST.
-constexpr std::pair<std::string_view, std::string_view> kRenamed[] = {
-    {"SKEW.P", "SKEWP"}, {"FORMULATEXT", "FORMULA"}, {"BINOM.DIST.RANGE", "B"}, {"F.DIST", "FDIST"}, {"F.INV", "FINV"},
-    {"CHISQ.DIST", "CHISQDIST"}, {"CHISQ.INV", "CHISQINV"}, {"FDIST", "LEGACY.FDIST"}, {"FINV", "LEGACY.FINV"},
-    {"CHIDIST", "LEGACY.CHIDIST"}, {"CHIINV", "LEGACY.CHIINV"}, {"CHITEST", "LEGACY.CHITEST"}, {"TDIST", "LEGACY.TDIST"},
+constexpr std::pair<std::string_view, std::string_view> kRenamed[] = {{"SKEW.P", "SKEWP"}, {"FORMULATEXT", "FORMULA"},
+    {"BINOM.DIST.RANGE", "B"}, {"F.DIST", "FDIST"}, {"F.INV", "FINV"}, {"CHISQ.DIST", "CHISQDIST"},
+    {"CHISQ.INV", "CHISQINV"}, {"FDIST", "LEGACY.FDIST"}, {"FINV", "LEGACY.FINV"}, {"CHIDIST", "LEGACY.CHIDIST"},
+    {"CHIINV", "LEGACY.CHIINV"}, {"CHITEST", "LEGACY.CHITEST"}, {"TDIST", "LEGACY.TDIST"},
     {"NORMSDIST", "LEGACY.NORMSDIST"}, {"NORMSINV", "LEGACY.NORMSINV"}};
 
 std::string exportName(const std::string& name) {
     for (const auto& [excel, odf] : kRenamed) {
         if (name == excel) return std::string(odf);
     }
-    static constexpr std::string_view kPrefixed[] = {
-        "AGGREGATE", "CHOOSECOLS", "CHOOSEROWS", "CONCAT", "DROP", "EXPAND", "FILTER", "HSTACK", "IFS", "LET", "MAXIFS", "MINIFS",
-        "RANDARRAY", "SEQUENCE", "SORT", "SORTBY", "SWITCH", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN", "TEXTSPLIT", "TOCOL",
-        "TOROW", "UNIQUE", "VSTACK", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH"};
+    static constexpr std::string_view kPrefixed[] = {"AGGREGATE", "CHOOSECOLS", "CHOOSEROWS", "CONCAT", "DROP",
+        "EXPAND", "FILTER", "HSTACK", "IFS", "LET", "MAXIFS", "MINIFS", "RANDARRAY", "SEQUENCE", "SORT", "SORTBY",
+        "SWITCH", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN", "TEXTSPLIT", "TOCOL", "TOROW", "UNIQUE", "VSTACK",
+        "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH"};
     const bool dotted = name.find('.') != std::string::npos && name != "ERROR.TYPE";
-    if (dotted || std::binary_search(std::begin(kPrefixed), std::end(kPrefixed), std::string_view(name))) return "COM.MICROSOFT." + name;
+    if (dotted || std::binary_search(std::begin(kPrefixed), std::end(kPrefixed), std::string_view(name)))
+        return "COM.MICROSOFT." + name;
     return name;
 }
 
@@ -64,7 +65,8 @@ std::string referenceText(const formula::Reference& r) {
 
 /// "$'Sheet 1'.A1" → sheet name and cell
 void splitReference(std::string_view s, std::string& sheet, std::string& cell) {
-    if (!s.empty() && s.front() == '$' && s.size() > 1 && (s[1] == '\'' || s.find('.') != std::string_view::npos)) s.remove_prefix(1);
+    if (!s.empty() && s.front() == '$' && s.size() > 1 && (s[1] == '\'' || s.find('.') != std::string_view::npos))
+        s.remove_prefix(1);
     std::size_t dot = std::string_view::npos;
     if (!s.empty() && s.front() == '\'') {
         std::size_t i = 1;
@@ -174,7 +176,8 @@ std::string fromOpenFormula(std::string_view s) {
         const char c = s[i];
         if (c == '"') {
             std::size_t end = i + 1;
-            while (end < s.size() && (s[end] != '"' || (end + 1 < s.size() && s[end + 1] == '"'))) end += s[end] == '"' ? 2 : 1;
+            while (end < s.size() && (s[end] != '"' || (end + 1 < s.size() && s[end + 1] == '"')))
+                end += s[end] == '"' ? 2 : 1;
             end = std::min(end + 1, s.size());
             out += s.substr(i, end - i);
             i = end;
@@ -188,8 +191,10 @@ std::string fromOpenFormula(std::string_view s) {
             i += 2;  // $$Name: optional prefix that marks a defined name
         } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_') {
             std::size_t end = i;
-            while (end < s.size() && (text::isDigit(s[end]) || s[end] == '.' || s[end] == '_' || static_cast<unsigned char>(s[end]) >= 0x80 ||
-                                      (s[end] >= 'A' && s[end] <= 'Z') || (s[end] >= 'a' && s[end] <= 'z')))
+            while (end < s.size() &&
+                (text::isDigit(s[end]) || s[end] == '.' || s[end] == '_' ||
+                    static_cast<unsigned char>(s[end]) >= 0x80 || (s[end] >= 'A' && s[end] <= 'Z') ||
+                    (s[end] >= 'a' && s[end] <= 'z')))
                 ++end;
             const std::string word(s.substr(i, end - i));
             out += end < s.size() && s[end] == '(' ? importName(word) : word;

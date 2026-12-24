@@ -32,8 +32,20 @@ struct Reference {
 };
 
 enum class TokenType : std::uint8_t {
-    Number, String, Error, Reference, Name, Function, Operator, OpenParen, CloseParen,
-    OpenBrace, CloseBrace, Comma, Semicolon, Intersection,
+    Number,
+    String,
+    Error,
+    Reference,
+    Name,
+    Function,
+    Operator,
+    OpenParen,
+    CloseParen,
+    OpenBrace,
+    CloseBrace,
+    Comma,
+    Semicolon,
+    Intersection,
     Unsupported  ///< structured reference (Table1[Column]) or spill reference (A1#)
 };
 

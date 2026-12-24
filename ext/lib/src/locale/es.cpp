@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kEs;
-constexpr Locale kEs = {
-    "es", 0x040A, ",", ".", "\\;", "",
-    {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-     "noviembre", "diciembre"},
+constexpr Locale kEs = {"es", 0x040A, ",", ".", "\\;", "",
+    {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
+        "diciembre"},
     {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"},
     {"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"},
-    {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"},
-    {"FALSO", "VERDADERO"},
+    {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}, {"FALSO", "VERDADERO"},
     {"#¡NULO!", "#¡DIV/0!", "#¡VALOR!", "#¡REF!", "#¿NOMBRE?", "#¡NUM!", "#N/A"},
     R"(
 ACCRINT=INT.ACUM

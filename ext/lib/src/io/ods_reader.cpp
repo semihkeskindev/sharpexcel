@@ -70,7 +70,8 @@ public:
     using WantsSheet = std::function<bool(const std::string&)>;
     using WantsCell = std::function<bool(std::uint32_t, std::uint32_t, const std::string&)>;
 
-    OdsParser(const zip::ZipReader& archive, detail::Budget& budget, bool dataOnly) : archive_(archive), budget_(budget), dataOnly_(dataOnly) {}
+    OdsParser(const zip::ZipReader& archive, detail::Budget& budget, bool dataOnly)
+        : archive_(archive), budget_(budget), dataOnly_(dataOnly) {}
 
     std::unique_ptr<Workbook> load(const WantsSheet& wantsSheet, const WantsCell& wantsCell) {
         auto workbook = std::make_unique<Workbook>();
@@ -95,7 +96,8 @@ public:
                 if (wantsSheet(name)) table(r, sheets.add(name), name, wantsCell);
                 else r.skip();
             } else if (r.qualifiedName() == "table:named-expression" || r.qualifiedName() == "table:named-range") {
-                names_.emplace_back(r.attr("table:name", ""), r.attr("table:expression", ""), r.attr("table:cell-range-address", ""));
+                names_.emplace_back(
+                    r.attr("table:name", ""), r.attr("table:expression", ""), r.attr("table:cell-range-address", ""));
             } else if (r.qualifiedName() == "table:database-range" && !dataOnly_) {
                 databaseRange(r);
             }
@@ -103,7 +105,8 @@ public:
         if (sheets.empty()) throw ReaderException("Workbook contains no matching worksheets");
         for (const auto& [name, expression, range] : names_) {
             try {
-                std::string formula = expression.empty() ? ods::fromOpenFormula("of:=[" + range + "]") : ods::fromOpenFormula(expression);
+                std::string formula =
+                    expression.empty() ? ods::fromOpenFormula("of:=[" + range + "]") : ods::fromOpenFormula(expression);
                 workbook->addDefinedName({name, formula});
             } catch (const Exception&) {
                 // Invalid names are skipped.
@@ -136,18 +139,22 @@ private:
                 const int depth = r.depth();
                 while (r.nextChild(depth)) {
                     // Property names do not clash between families; all of them can go into one table.
-                    static constexpr std::string_view kAttributes[] = {
-                        "fo:background-color", "fo:border", "fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom", "style:diagonal-bl-tr",
-                        "style:diagonal-tl-br", "style:vertical-align", "fo:wrap-option", "style:shrink-to-fit", "style:rotation-angle", "style:direction",
-                        "style:cell-protect", "style:text-align-source", "fo:text-align", "fo:margin-left", "fo:font-family", "style:font-name", "fo:font-size",
-                        "fo:font-weight", "fo:font-style", "style:text-underline-style", "style:text-underline-type", "style:text-line-through-style",
-                        "fo:color", "style:text-position", "style:column-width", "style:row-height", "style:use-optimal-row-height", "table:display",
-                        "style:writing-mode"};
-                    if (r.name() == "table-cell-properties" || r.name() == "text-properties" || r.name() == "paragraph-properties" ||
-                        r.name() == "table-column-properties" || r.name() == "table-row-properties" || r.name() == "table-properties") {
+                    static constexpr std::string_view kAttributes[] = {"fo:background-color", "fo:border",
+                        "fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom",
+                        "style:diagonal-bl-tr", "style:diagonal-tl-br", "style:vertical-align", "fo:wrap-option",
+                        "style:shrink-to-fit", "style:rotation-angle", "style:direction", "style:cell-protect",
+                        "style:text-align-source", "fo:text-align", "fo:margin-left", "fo:font-family",
+                        "style:font-name", "fo:font-size", "fo:font-weight", "fo:font-style",
+                        "style:text-underline-style", "style:text-underline-type", "style:text-line-through-style",
+                        "fo:color", "style:text-position", "style:column-width", "style:row-height",
+                        "style:use-optimal-row-height", "table:display", "style:writing-mode"};
+                    if (r.name() == "table-cell-properties" || r.name() == "text-properties" ||
+                        r.name() == "paragraph-properties" || r.name() == "table-column-properties" ||
+                        r.name() == "table-row-properties" || r.name() == "table-properties") {
                         for (std::string_view a : kAttributes) {
                             // Style properties are short; a long value would be copied again at every use.
-                            if (auto value = r.attr(a); value && value->size() <= 256) s.properties[std::string(a)] = *value;
+                            if (auto value = r.attr(a); value && value->size() <= 256)
+                                s.properties[std::string(a)] = *value;
                         }
                     }
                     r.skip();
@@ -191,7 +198,8 @@ private:
             };
             if (tag == "text" || tag == "currency-symbol") {
                 const std::string literal = r.readText();
-                const bool separator = (kind == "date-style" || kind == "time-style") && (literal == "." || literal == ",");
+                const bool separator =
+                    (kind == "date-style" || kind == "time-style") && (literal == "." || literal == ",");
                 out.code += separator ? literal : quoteLiteral(literal);
                 continue;
             }
@@ -201,7 +209,8 @@ private:
                 else if (c && c->value == 0xFF0000FF) color = "[Blue]";
                 else if (c && c->value == 0xFF00FF00) color = "[Green]";
             } else if (tag == "number") {
-                if (!r.hasAttr("number:decimal-places") && !r.hasAttr("number:grouping") && r.intAttr("number:min-integer-digits", 1) <= 1) {
+                if (!r.hasAttr("number:decimal-places") && !r.hasAttr("number:grouping") &&
+                    r.intAttr("number:min-integer-digits", 1) <= 1) {
                     out.code += "General";
                 } else {
                     std::string whole = zeros("number:min-integer-digits", 1);
@@ -212,12 +221,16 @@ private:
                         whole = "#";
                     }
                     out.code += digits(whole);
-                    for (double f = std::min(r.numberAttr("number:display-factor", 1), 1e30); f >= 1000; f /= 1000) out.code += ',';
+                    for (double f = std::min(r.numberAttr("number:display-factor", 1), 1e30); f >= 1000; f /= 1000)
+                        out.code += ',';
                 }
             } else if (tag == "scientific-number") {
-                out.code += digits(zeros("number:min-integer-digits", 1)) + "E+" + zeros("number:min-exponent-digits", 2);
+                out.code +=
+                    digits(zeros("number:min-integer-digits", 1)) + "E+" + zeros("number:min-exponent-digits", 2);
             } else if (tag == "fraction") {
-                const auto marks = [&](std::string_view a) { return std::string(static_cast<std::size_t>(std::clamp(r.intAttr(a, 1), 1, 6)), '?'); };
+                const auto marks = [&](std::string_view a) {
+                    return std::string(static_cast<std::size_t>(std::clamp(r.intAttr(a, 1), 1, 6)), '?');
+                };
                 out.code += "# " + marks("number:min-numerator-digits") + "/" + marks("number:min-denominator-digits");
             } else if (tag == "year") {
                 out.code += isLong ? "yyyy" : "yy";
@@ -262,14 +275,16 @@ private:
             const auto part = numbers_.find(target);
             if (part == numbers_.end()) continue;
             const bool usual = condition == "value()>=0" || condition == "value()>0" || condition == "value()<0";
-            if (!usual && text::startsWith(condition, "value()")) code += "[" + text::replaceAll(condition.substr(7), "!=", "<>") + "]";
+            if (!usual && text::startsWith(condition, "value()"))
+                code += "[" + text::replaceAll(condition.substr(7), "!=", "<>") + "]";
             code += part->second.code + ";";
         }
         code += it->second.code;
         return code == "General%" ? "0%" : io::usableFormat(std::move(code));
     }
 
-    std::map<std::string, std::string> inherited(const std::string& family, const std::string& name, std::string& dataStyle) const {
+    std::map<std::string, std::string> inherited(
+        const std::string& family, const std::string& name, std::string& dataStyle) const {
         std::vector<const RawStyle*> chain;
         std::string current = name;
         for (int guard = 0; guard < 16 && !current.empty(); ++guard) {
@@ -283,7 +298,8 @@ private:
         for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
             for (const auto& [key, value] : (*it)->properties) {
                 if (key == "fo:border") {
-                    for (const char* side : {"fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom"}) out[side] = value;
+                    for (const char* side : {"fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom"})
+                        out[side] = value;
                 }
                 out[key] = value;
             }
@@ -299,9 +315,14 @@ private:
         const double width = points(parts[0]).value_or(0.75);
         const std::string_view style = parts[1];
         const bool heavy = width >= 1.3;
-        if (style == "solid") b.style = width >= 2.2 ? BorderStyle::Thick : heavy ? BorderStyle::Medium : width < 0.3 ? BorderStyle::Hair : BorderStyle::Thin;
+        if (style == "solid")
+            b.style = width >= 2.2 ? BorderStyle::Thick
+                : heavy            ? BorderStyle::Medium
+                : width < 0.3      ? BorderStyle::Hair
+                                   : BorderStyle::Thin;
         else if (style == "double" || style == "double-thin") b.style = BorderStyle::Double;
-        else if (style == "dashed" || style == "fine-dashed") b.style = heavy ? BorderStyle::MediumDashed : BorderStyle::Dashed;
+        else if (style == "dashed" || style == "fine-dashed")
+            b.style = heavy ? BorderStyle::MediumDashed : BorderStyle::Dashed;
         else if (style == "dotted") b.style = BorderStyle::Dotted;
         else if (style == "dash-dot") b.style = heavy ? BorderStyle::MediumDashDot : BorderStyle::DashDot;
         else if (style == "dash-dot-dot") b.style = heavy ? BorderStyle::MediumDashDotDot : BorderStyle::DashDotDot;
@@ -321,7 +342,8 @@ private:
         }
         if (const auto* v = get("fo:font-family")) f.name = text::replaceAll(*v, "'", "");
         f.name = io::usableFontName(std::move(f.name));
-        if (const auto* v = get("fo:font-size"); v && !text::endsWith(*v, "%")) f.size = std::clamp(points(*v).value_or(f.size), 1.0, 409.0);
+        if (const auto* v = get("fo:font-size"); v && !text::endsWith(*v, "%"))
+            f.size = std::clamp(points(*v).value_or(f.size), 1.0, 409.0);
         if (const auto* v = get("fo:font-weight")) f.bold = *v == "bold" || text::parseNumber(*v).value_or(400) >= 600;
         if (const auto* v = get("fo:font-style")) f.italic = *v == "italic" || *v == "oblique";
         if (const auto* v = get("style:text-underline-style"); v && *v != "none") f.underline = Underline::Single;
@@ -349,8 +371,10 @@ private:
         s.borders.right = borderOf(get("fo:border-right"));
         s.borders.top = borderOf(get("fo:border-top"));
         s.borders.bottom = borderOf(get("fo:border-bottom"));
-        if (const Border up = borderOf(get("style:diagonal-bl-tr")); up.style != BorderStyle::None) s.borders.diagonal = up, s.borders.diagonalUp = true;
-        if (const Border down = borderOf(get("style:diagonal-tl-br")); down.style != BorderStyle::None) s.borders.diagonal = down, s.borders.diagonalDown = true;
+        if (const Border up = borderOf(get("style:diagonal-bl-tr")); up.style != BorderStyle::None)
+            s.borders.diagonal = up, s.borders.diagonalUp = true;
+        if (const Border down = borderOf(get("style:diagonal-tl-br")); down.style != BorderStyle::None)
+            s.borders.diagonal = down, s.borders.diagonalDown = true;
         const std::string vertical = get("style:vertical-align"), horizontal = get("fo:text-align");
         if (vertical == "top") s.alignment.vertical = VerticalAlignment::Top;
         else if (vertical == "middle") s.alignment.vertical = VerticalAlignment::Center;
@@ -361,7 +385,8 @@ private:
             else if (horizontal == "justify") s.alignment.horizontal = HorizontalAlignment::Justify;
         }
         if (s.alignment.horizontal == HorizontalAlignment::Left)
-            s.alignment.indent = std::clamp(static_cast<int>(std::lround(points(get("fo:margin-left")).value_or(0) / 6.75)), 0, 250);
+            s.alignment.indent =
+                std::clamp(static_cast<int>(std::lround(points(get("fo:margin-left")).value_or(0) / 6.75)), 0, 250);
         s.alignment.wrapText = get("fo:wrap-option") == "wrap";
         s.alignment.shrinkToFit = get("style:shrink-to-fit") == "true";
         if (get("style:direction") == "ttb") s.alignment.textRotation = 255;
@@ -425,8 +450,10 @@ private:
             const std::string_view tag = r.qualifiedName();
             // Header and group containers (table-header-rows, table-row-group...) are transparent.
             if (tag == "table:table-column") {
-                const auto repeat = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-columns-repeated", 1), 1, static_cast<int>(kMaxColumn)));
-                const std::string columnStyle = r.attr("table:style-name", ""), cellStyle = r.attr("table:default-cell-style-name", "");
+                const auto repeat = static_cast<std::uint32_t>(
+                    std::clamp(r.intAttr("table:number-columns-repeated", 1), 1, static_cast<int>(kMaxColumn)));
+                const std::string columnStyle = r.attr("table:style-name", ""),
+                                  cellStyle = r.attr("table:default-cell-style-name", "");
                 const bool visible = r.attr("table:visibility", "visible") == "visible";
                 const auto width = points(property("table-column", columnStyle, "style:column-width"));
                 budget_.spend(repeat * std::uint64_t{32});
@@ -435,7 +462,10 @@ private:
                     // Do not record the default columns up to the end of the sheet one by one.
                     if (dataOnly_ || (repeat > 256 && visible)) continue;
                     ColumnDimension& d = sheet.getColumnDimension(column);
-                    if (width) d.width = std::round(*width * 4 / 3 / detail::maxDigitWidth(workbook_->getStyleByIndex(0).font) * 256) / 256;
+                    if (width)
+                        d.width = std::round(*width * 4 / 3 /
+                                      detail::maxDigitWidth(workbook_->getStyleByIndex(0).font) * 256) /
+                            256;
                     d.visible = visible;
                     d.styleIndex = styleIndex(cellStyle);
                 }
@@ -458,8 +488,10 @@ private:
         std::vector<Drawing> drawings;
     };
 
-    void row(xml::Reader& r, Worksheet& sheet, const std::string& name, std::uint32_t& row, const std::vector<std::string>& columnStyles, const WantsCell& wantsCell) {
-        const auto repeat = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-rows-repeated", 1), 1, static_cast<int>(kMaxRow)));
+    void row(xml::Reader& r, Worksheet& sheet, const std::string& name, std::uint32_t& row,
+        const std::vector<std::string>& columnStyles, const WantsCell& wantsCell) {
+        const auto repeat = static_cast<std::uint32_t>(
+            std::clamp(r.intAttr("table:number-rows-repeated", 1), 1, static_cast<int>(kMaxRow)));
         const std::string style = r.attr("table:style-name", "");
         const bool visible = r.attr("table:visibility", "visible") == "visible";
         struct Placed {
@@ -477,14 +509,17 @@ private:
                 r.skip();
                 continue;
             }
-            const auto times = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-columns-repeated", 1), 1, static_cast<int>(kMaxColumn)));
+            const auto times = static_cast<std::uint32_t>(
+                std::clamp(r.intAttr("table:number-columns-repeated", 1), 1, static_cast<int>(kMaxColumn)));
             CellContent content = cell(r, sheet);
             if (content.style.empty() && column <= columnStyles.size()) content.style = columnStyles[column - 1];
-            const bool filled = !content.value.isNull() || !content.formula.empty() || content.columnsSpanned > 1 || content.rowsSpanned > 1 || content.comment || !content.drawings.empty();
+            const bool filled = !content.value.isNull() || !content.formula.empty() || content.columnsSpanned > 1 ||
+                content.rowsSpanned > 1 || content.comment || !content.drawings.empty();
             hasContent = hasContent || filled;
             ++written;
             if (filled || (times <= 1024 && styleIndex(content.style) != 0)) {
-                for (std::uint32_t i = 0; i < times && column + i <= kMaxColumn; ++i) cells.push_back({column + i, contents.size()});
+                for (std::uint32_t i = 0; i < times && column + i <= kMaxColumn; ++i)
+                    cells.push_back({column + i, contents.size()});
                 contents.push_back(std::move(content));
             }
             column = std::min(kMaxColumn + 1, column + times);
@@ -496,7 +531,8 @@ private:
         const std::uint64_t copies = static_cast<std::uint64_t>(cells.size()) * repeat;
         if (!padding && copies > written) repeated_ += copies - written;
         if (repeated_ > kMaxRepeatedCells) {
-            if (hasContent) throw ReaderException("Refusing to expand more than 4 million repeated cells in sheet '" + name + "'");
+            if (hasContent)
+                throw ReaderException("Refusing to expand more than 4 million repeated cells in sheet '" + name + "'");
             padding = true;
         }
         const std::uint32_t last = std::min(kMaxRow, row + repeat - 1);
@@ -539,7 +575,8 @@ private:
                     default: break;
                 }
                 if (c.matrixColumns > 0 && c.matrixRows > 0) {
-                    f.arrayRange = CellRange(at.column, at.row, std::min(kMaxColumn, at.column + c.matrixColumns - 1), std::min(kMaxRow, at.row + c.matrixRows - 1));
+                    f.arrayRange = CellRange(at.column, at.row, std::min(kMaxColumn, at.column + c.matrixColumns - 1),
+                        std::min(kMaxRow, at.row + c.matrixRows - 1));
                     arrays_.push_back(*f.arrayRange);
                 }
                 cell.setValueExplicit(CellValue(std::move(f)), DataType::Formula);
@@ -548,7 +585,8 @@ private:
             cell.setValueExplicit(c.value, c.value.type());
         }
         if (c.columnsSpanned > 1 || c.rowsSpanned > 1)
-            merges_.push_back(CellRange(at.column, at.row, std::min(kMaxColumn, at.column + c.columnsSpanned - 1), std::min(kMaxRow, at.row + c.rowsSpanned - 1)));
+            merges_.push_back(CellRange(at.column, at.row, std::min(kMaxColumn, at.column + c.columnsSpanned - 1),
+                std::min(kMaxRow, at.row + c.rowsSpanned - 1)));
         if (dataOnly_) return;
         if (!c.link.empty()) {
             budget_.spend(c.link.size());
@@ -569,9 +607,12 @@ private:
         out.covered = r.name() == "covered-table-cell";
         out.style = r.attr("table:style-name", "");
         out.formula = r.attr("table:formula", "");
-        out.columnsSpanned = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-columns-spanned", 1), 1, static_cast<int>(kMaxColumn)));
-        out.rowsSpanned = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-rows-spanned", 1), 1, static_cast<int>(kMaxRow)));
-        out.matrixColumns = static_cast<std::uint32_t>(std::max(0, r.intAttr("table:number-matrix-columns-spanned", 0)));
+        out.columnsSpanned = static_cast<std::uint32_t>(
+            std::clamp(r.intAttr("table:number-columns-spanned", 1), 1, static_cast<int>(kMaxColumn)));
+        out.rowsSpanned = static_cast<std::uint32_t>(
+            std::clamp(r.intAttr("table:number-rows-spanned", 1), 1, static_cast<int>(kMaxRow)));
+        out.matrixColumns =
+            static_cast<std::uint32_t>(std::max(0, r.intAttr("table:number-matrix-columns-spanned", 0)));
         out.matrixRows = static_cast<std::uint32_t>(std::max(0, r.intAttr("table:number-matrix-rows-spanned", 0)));
         const std::string type = r.attr("office:value-type", "");
         const std::string calculated = r.attr("calcext:value-type", "");
@@ -665,7 +706,8 @@ private:
                 if (span) {
                     flush();
                     spans.push_back(style);
-                } else if (tag == "text:s") piece.append(static_cast<std::size_t>(std::clamp(r.intAttr("text:c", 1), 1, 32767)), ' ');
+                } else if (tag == "text:s")
+                    piece.append(static_cast<std::size_t>(std::clamp(r.intAttr("text:c", 1), 1, 32767)), ' ');
                 else if (tag == "text:tab") piece += '\t';
                 else if (tag == "text:line-break") piece += '\n';
                 else if (tag == "text:a") {
@@ -673,7 +715,9 @@ private:
                     if (text::startsWith(link, "#")) {
                         // "#'Sheet 1'.A1" → sheet://'Sheet 1'!A1
                         const std::size_t dot = link.rfind('.');
-                        link = "sheet://" + (dot == std::string::npos ? link.substr(1) : link.substr(1, dot - 1) + "!" + link.substr(dot + 1));
+                        link = "sheet://" +
+                            (dot == std::string::npos ? link.substr(1)
+                                                      : link.substr(1, dot - 1) + "!" + link.substr(dot + 1));
                     }
                 }
             }
@@ -708,8 +752,10 @@ private:
     Comment annotation(xml::Reader& r) {
         Comment c;
         c.visible = r.attr("office:display", "false") == "true";
-        if (const auto w = points(r.attr("svg:width", ""))) c.width = static_cast<int>(std::lround(std::clamp(*w * 4 / 3, 10.0, 5000.0)));
-        if (const auto h = points(r.attr("svg:height", ""))) c.height = static_cast<int>(std::lround(std::clamp(*h * 4 / 3, 10.0, 5000.0)));
+        if (const auto w = points(r.attr("svg:width", "")))
+            c.width = static_cast<int>(std::lround(std::clamp(*w * 4 / 3, 10.0, 5000.0)));
+        if (const auto h = points(r.attr("svg:height", "")))
+            c.height = static_cast<int>(std::lround(std::clamp(*h * 4 / 3, 10.0, 5000.0)));
         std::string plain, link;
         bool formatted = false, first = true;
         const int depth = r.depth();
@@ -729,7 +775,8 @@ private:
 
     std::optional<Drawing> frame(xml::Reader& r, const Worksheet&) const {
         const auto pixels = [&](std::string_view attribute) {
-            return static_cast<int>(std::lround(std::clamp(points(r.attr(attribute, "")).value_or(0) * 4 / 3, 0.0, 30000.0)));
+            return static_cast<int>(
+                std::lround(std::clamp(points(r.attr(attribute, "")).value_or(0) * 4 / 3, 0.0, 30000.0)));
         };
         Drawing d;
         d.name = r.attr("draw:name", "");
@@ -758,7 +805,8 @@ private:
 
     void databaseRange(xml::Reader& r) {
         if (r.attr("table:display-filter-buttons", "false") != "true") return;
-        const auto [name, body] = splitSheetReference(ods::fromOpenFormula("of:=[" + r.attr("table:target-range-address", "") + "]"));
+        const auto [name, body] =
+            splitSheetReference(ods::fromOpenFormula("of:=[" + r.attr("table:target-range-address", "") + "]"));
         Worksheet* sheet = workbook_->getSheetByName(name);
         if (const auto range = CellRange::tryParse(body); sheet && range) sheet->setAutoFilter(range->toString());
     }
@@ -794,9 +842,11 @@ private:
                 sheet = workbook_->getSheetByName(name);
             } else if (r.name() == "config-item") {
                 const std::string value = r.readText();
-                const auto number = static_cast<std::uint32_t>(std::max(0LL, std::min(2000000LL, text::parseInteger(value).value_or(0))));
+                const auto number = static_cast<std::uint32_t>(
+                    std::max(0LL, std::min(2000000LL, text::parseInteger(value).value_or(0))));
                 if (name == "ActiveTable") {
-                    if (const Worksheet* active = workbook_->getSheetByName(value)) workbook_->setActiveSheetIndex(workbook_->getIndex(*active));
+                    if (const Worksheet* active = workbook_->getSheetByName(value))
+                        workbook_->setActiveSheetIndex(workbook_->getIndex(*active));
                 } else if (!sheet) {
                     continue;
                 } else if (name == "HorizontalSplitMode") splitX = number == 2;
@@ -804,7 +854,8 @@ private:
                 else if (name == "HorizontalSplitPosition") x = number;
                 else if (name == "VerticalSplitPosition") y = number;
                 else if (name == "ShowGrid") sheet->showGridlines = value == "true";
-                else if (name == "ZoomValue" && number >= 10 && number <= 400) sheet->zoomScale = static_cast<int>(number);
+                else if (name == "ZoomValue" && number >= 10 && number <= 400)
+                    sheet->zoomScale = static_cast<int>(number);
             }
         }
     }
@@ -872,7 +923,7 @@ std::unique_ptr<Workbook> OdsReader::loadFromMemory(std::string_view data) {
     if (!archive.contains("content.xml")) throw ReaderException("Not an ODS file: content.xml is missing");
     return OdsParser(archive, budget, readDataOnly_)
         .load([this](const std::string& name) { return wantsSheet(name); },
-              [this](std::uint32_t c, std::uint32_t r, const std::string& name) { return wantsCell(c, r, name); });
+            [this](std::uint32_t c, std::uint32_t r, const std::string& name) { return wantsCell(c, r, name); });
 }
 
 }  // namespace sharpexcel

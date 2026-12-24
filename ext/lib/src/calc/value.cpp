@@ -3,8 +3,8 @@
 #include <cmath>
 
 #include "calc/engine.hpp"
-#include "calc/numeric.hpp"
 #include "calc/function.hpp"
+#include "calc/numeric.hpp"
 #include "core/input.hpp"
 #include "util/text.hpp"
 
@@ -264,7 +264,10 @@ bool Criterion::matches(const Value& v) const {
             equal = wildcard_ ? wildcard_->matches(v.string()) : text::compare(pattern_, v.string()) == 0;
         } else {
             const int order = text::compare(v.string(), operand_.string());
-            return op_ == Op::Less ? order < 0 : op_ == Op::LessEqual ? order <= 0 : op_ == Op::Greater ? order > 0 : order >= 0;
+            return op_ == Op::Less     ? order < 0
+                : op_ == Op::LessEqual ? order <= 0
+                : op_ == Op::Greater   ? order > 0
+                                       : order >= 0;
         }
     } else if (operand_.type() == v.type()) {
         const int order = compare(v, operand_);

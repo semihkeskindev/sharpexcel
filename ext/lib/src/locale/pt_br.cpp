@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kPtBr;
-constexpr Locale kPtBr = {
-    "pt-br", 0x0416, ",", ".", "\\;", "R$",
-    {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
-     "novembro", "dezembro"},
+constexpr Locale kPtBr = {"pt-br", 0x0416, ",", ".", "\\;", "R$",
+    {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
+        "dezembro"},
     {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"},
     {"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"},
-    {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"},
-    {"FALSO", "VERDADEIRO"},
+    {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"}, {"FALSO", "VERDADEIRO"},
     {"#NULO!", "#DIV/0!", "#VALOR!", "#REF!", "#NOME?", "#NÚM!", "#N/D"},
     R"(
 ACCRINT=JUROSACUM

@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kNb;
-constexpr Locale kNb = {
-    "nb", 0x0414, ",", "\u00A0", "\\;", "kr",
+constexpr Locale kNb = {"nb", 0x0414, ",", "\u00A0", "\\;", "kr",
     {"januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november",
-     "desember"},
+        "desember"},
     {"jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"},
     {"søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"},
-    {"søn", "man", "tir", "ons", "tor", "fre", "lør"},
-    {"USANN", "SANN"},
+    {"søn", "man", "tir", "ons", "tor", "fre", "lør"}, {"USANN", "SANN"},
     {"#NULL!", "#DIV/0!", "#VERDI!", "#REF!", "#NAVN?", "#NUM!", "#I/T"},
     R"(
 ACCRINT=PÅLØPT.PERIODISK.RENTE

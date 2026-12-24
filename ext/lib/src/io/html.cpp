@@ -5,8 +5,8 @@
 
 #include "io/common.hpp"
 #include "io/layout.hpp"
-#include "sharpexcel/range_set.hpp"
 #include "sharpexcel/io.hpp"
+#include "sharpexcel/range_set.hpp"
 #include "util/text.hpp"
 #include "util/xml.hpp"
 
@@ -20,7 +20,9 @@ std::string cssName(std::string_view name) {
     std::string out;
     for (char c : name.substr(0, 100)) {
         const auto u = static_cast<unsigned char>(c);
-        if (u >= 0x80 || (u >= '0' && u <= '9') || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || c == ' ' || c == '-' || c == '_' || c == '.' || c == ',') out += c;
+        if (u >= 0x80 || (u >= '0' && u <= '9') || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || c == ' ' ||
+            c == '-' || c == '_' || c == '.' || c == ',')
+            out += c;
     }
     return out;
 }
@@ -70,19 +72,26 @@ public:
         std::string body;
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) {
             Worksheet& sheet = workbook_.getSheet(i);
-            if (sheetIndex >= 0 ? static_cast<std::size_t>(sheetIndex) != i : sheet.getSheetState() != SheetState::Visible) continue;
+            if (sheetIndex >= 0 ? static_cast<std::size_t>(sheetIndex) != i
+                                : sheet.getSheetState() != SheetState::Visible)
+                continue;
             if (!fragment_ && sheetIndex < 0) body += "<h2>" + escape(sheet.getTitle()) + "</h2>\n";
             table(body, sheet);
         }
         if (fragment_) return body;
         const std::string& title = workbook_.getProperties().title;
-        std::string out = "<!DOCTYPE html>\n<html lang=\"" + escapeAttribute(workbook_.getFormatOptions().language) + "\">\n<head>\n<meta charset=\"utf-8\">\n";
-        out += "<title>" + escape(title.empty() ? workbook_.getActiveSheet().getTitle() : title) + "</title>\n<style>\n";
+        std::string out = "<!DOCTYPE html>\n<html lang=\"" + escapeAttribute(workbook_.getFormatOptions().language) +
+            "\">\n<head>\n<meta charset=\"utf-8\">\n";
+        out +=
+            "<title>" + escape(title.empty() ? workbook_.getActiveSheet().getTitle() : title) + "</title>\n<style>\n";
         out += "body{margin:16px;background:#fff;color:#000}\n";
-        out += "table{border-collapse:collapse;table-layout:fixed;" + fontCss(workbook_.getStyleByIndex(0).font, false) + "}\n";
-        out += "td{padding:0 3px;overflow:hidden;vertical-align:bottom;white-space:pre}\ntable.g td{border:1px solid #d9d9d9}\n";
+        out += "table{border-collapse:collapse;table-layout:fixed;" +
+            fontCss(workbook_.getStyleByIndex(0).font, false) + "}\n";
+        out +=
+            "td{padding:0 3px;overflow:hidden;vertical-align:bottom;white-space:pre}\ntable.g td{border:1px solid #d9d9d9}\n";
         out += ".n{text-align:right}.b{text-align:center}\n";
-        for (const auto& [index, name] : classes_) out += "td." + name + "{" + css(workbook_.getStyleByIndex(index)) + "}\n";
+        for (const auto& [index, name] : classes_)
+            out += "td." + name + "{" + css(workbook_.getStyleByIndex(index)) + "}\n";
         return out + "</style>\n</head>\n<body>\n" + body + "</body>\n</html>\n";
     }
 
@@ -117,23 +126,29 @@ private:
         std::string out = fontCss(s.font, true);
         if (s.fill.type == FillType::Solid) out += "background-color:" + color(s.fill.startColor, 0xFFFFFFFF) + ";";
         else if (s.fill.type == FillType::GradientLinear)
-            out += "background:linear-gradient(" + number(s.fill.rotation + 90) + "deg," + color(s.fill.startColor, 0xFFFFFFFF) + "," + color(s.fill.endColor, 0xFFFFFFFF) + ");";
+            out += "background:linear-gradient(" + number(s.fill.rotation + 90) + "deg," +
+                color(s.fill.startColor, 0xFFFFFFFF) + "," + color(s.fill.endColor, 0xFFFFFFFF) + ");";
         else if (s.fill.type == FillType::GradientPath)
-            out += "background:radial-gradient(" + color(s.fill.startColor, 0xFFFFFFFF) + "," + color(s.fill.endColor, 0xFFFFFFFF) + ");";
-        else if (s.fill.type != FillType::None && !s.fill.endColor.isAuto()) out += "background-color:" + color(s.fill.endColor, 0xFFFFFFFF) + ";";
+            out += "background:radial-gradient(" + color(s.fill.startColor, 0xFFFFFFFF) + "," +
+                color(s.fill.endColor, 0xFFFFFFFF) + ");";
+        else if (s.fill.type != FillType::None && !s.fill.endColor.isAuto())
+            out += "background-color:" + color(s.fill.endColor, 0xFFFFFFFF) + ";";
 
         const auto border = [&](std::string_view side, const Border& b) {
-            static constexpr std::string_view kCss[] = {"", "1px solid", "2px solid", "1px dashed", "1px dotted", "3px solid", "3px double",
-                                                        "1px dotted", "2px dashed", "1px dashed", "2px dashed", "1px dotted", "2px dotted", "2px dashed"};
+            static constexpr std::string_view kCss[] = {"", "1px solid", "2px solid", "1px dashed", "1px dotted",
+                "3px solid", "3px double", "1px dotted", "2px dashed", "1px dashed", "2px dashed", "1px dotted",
+                "2px dotted", "2px dashed"};
             if (b.style == BorderStyle::None) return;
-            out += "border-" + std::string(side) + ":" + std::string(kCss[static_cast<std::size_t>(b.style)]) + " " + color(b.color) + ";";
+            out += "border-" + std::string(side) + ":" + std::string(kCss[static_cast<std::size_t>(b.style)]) + " " +
+                color(b.color) + ";";
         };
         border("left", s.borders.left);
         border("right", s.borders.right);
         border("top", s.borders.top);
         border("bottom", s.borders.bottom);
 
-        static constexpr std::string_view kHorizontal[] = {"", "left", "center", "right", "left", "justify", "center", "justify"};
+        static constexpr std::string_view kHorizontal[] = {
+            "", "left", "center", "right", "left", "justify", "center", "justify"};
         const std::string_view horizontal = kHorizontal[static_cast<std::size_t>(s.alignment.horizontal)];
         if (!horizontal.empty()) out += "text-align:" + std::string(horizontal) + ";";
         static constexpr std::string_view kVertical[] = {"top", "middle", "", "middle", "middle"};
@@ -141,8 +156,11 @@ private:
         if (!vertical.empty()) out += "vertical-align:" + std::string(vertical) + ";";
         if (s.alignment.wrapText) out += "white-space:pre-wrap;overflow-wrap:anywhere;";
         if (s.alignment.indent > 0)
-            out += std::string(s.alignment.horizontal == HorizontalAlignment::Right ? "padding-right:" : "padding-left:") + std::to_string(3 + 9 * s.alignment.indent) + "px;";
-        if (s.alignment.textRotation == 90 || s.alignment.textRotation == 255) out += "writing-mode:vertical-rl;transform:rotate(180deg);";
+            out +=
+                std::string(s.alignment.horizontal == HorizontalAlignment::Right ? "padding-right:" : "padding-left:") +
+                std::to_string(3 + 9 * s.alignment.indent) + "px;";
+        if (s.alignment.textRotation == 90 || s.alignment.textRotation == 255)
+            out += "writing-mode:vertical-rl;transform:rotate(180deg);";
         else if (s.alignment.textRotation == -90) out += "writing-mode:vertical-rl;";
         return out;
     }
@@ -151,16 +169,19 @@ private:
         if (value.isRichText()) {
             std::string out;
             for (const RichText::Run& run : value.richText().runs())
-                out += run.font ? "<span style=\"" + escapeAttribute(fontCss(*run.font, true)) + "\">" + escape(run.text) + "</span>" : escape(run.text);
+                out += run.font ? "<span style=\"" + escapeAttribute(fontCss(*run.font, true)) + "\">" +
+                        escape(run.text) + "</span>"
+                                : escape(run.text);
             return out;
         }
-        const NumberFormat::Result shown = NumberFormat::format(value, cell.getStyle().numberFormat, workbook_.getFormatOptions());
+        const NumberFormat::Result shown =
+            NumberFormat::format(value, cell.getStyle().numberFormat, workbook_.getFormatOptions());
         if (shown.color) extra += "color:" + color(*shown.color) + ";";
         return escape(shown.text);
     }
 
     struct Merge {
-        CellAddress anchor;                 ///< the cell that holds the value (may be in a hidden row/column)
+        CellAddress anchor;                    ///< the cell that holds the value (may be in a hidden row/column)
         std::ptrdiff_t columns = 1, rows = 1;  ///< number of visible columns and rows
     };
 
@@ -183,7 +204,8 @@ private:
             images.emplace(d.anchor, &d);
             // The table extends to where the picture ends; otherwise the picture would cover the content after
             // it.
-            const io::GridPoint end = grid.advance({d.anchor.column, d.anchor.row, d.offsetX, d.offsetY}, d.width, d.height);
+            const io::GridPoint end =
+                grid.advance({d.anchor.column, d.anchor.row, d.offsetX, d.offsetY}, d.width, d.height);
             area.last.column = std::max(area.last.column, std::min(end.column, d.anchor.column + 100));
             area.last.row = std::max(area.last.row, std::min(end.row, d.anchor.row + 500));
         }
@@ -205,18 +227,22 @@ private:
             if (dimension == sheet.getRowDimensions().end() || dimension->second.visible) visibleRows.push_back(r);
         }
         const auto countIn = [](const std::vector<std::uint32_t>& visible, std::uint32_t from, std::uint32_t to) {
-            return std::upper_bound(visible.begin(), visible.end(), to) - std::lower_bound(visible.begin(), visible.end(), from);
+            return std::upper_bound(visible.begin(), visible.end(), to) -
+                std::lower_bound(visible.begin(), visible.end(), from);
         };
         std::map<CellAddress, Merge> merges;
         for (const CellRange& range : covered.items()) {
             const auto c = std::lower_bound(visibleColumns.begin(), visibleColumns.end(), range.first.column);
             const auto r = std::lower_bound(visibleRows.begin(), visibleRows.end(), range.first.row);
-            if (c == visibleColumns.end() || *c > range.last.column || r == visibleRows.end() || *r > range.last.row) continue;
-            merges[{*c, *r}] = {range.first, countIn(visibleColumns, range.first.column, range.last.column), countIn(visibleRows, range.first.row, range.last.row)};
+            if (c == visibleColumns.end() || *c > range.last.column || r == visibleRows.end() || *r > range.last.row)
+                continue;
+            merges[{*c, *r}] = {range.first, countIn(visibleColumns, range.first.column, range.last.column),
+                countIn(visibleRows, range.first.row, range.last.row)};
         }
         detail::Poll poll;
-        out += std::string("<table") + (sheet.showGridlines && !fragment_ ? " class=\"g\"" : "") + (sheet.rightToLeft ? " dir=\"rtl\"" : "") +
-               " style=\"width:" + std::to_string(total) + "px\">\n<colgroup>" + columns + "</colgroup>\n";
+        out += std::string("<table") + (sheet.showGridlines && !fragment_ ? " class=\"g\"" : "") +
+            (sheet.rightToLeft ? " dir=\"rtl\"" : "") + " style=\"width:" + std::to_string(total) +
+            "px\">\n<colgroup>" + columns + "</colgroup>\n";
         for (const std::uint32_t r : visibleRows) {
             out += "<tr style=\"height:" + std::to_string(grid.rowHeight(r)) + "px\">";
             for (const std::uint32_t c : visibleColumns) {
@@ -230,7 +256,7 @@ private:
     }
 
     void cell(std::string& out, const Worksheet& sheet, CellAddress at, const std::map<CellAddress, Merge>& merges,
-              const std::multimap<CellAddress, const Drawing*>& images) {
+        const std::multimap<CellAddress, const Drawing*>& images) {
         std::string attributes, extra, html, names;
         if (const auto merge = merges.find(at); merge != merges.end()) {
             if (merge->second.columns > 1) attributes += " colspan=\"" + std::to_string(merge->second.columns) + "\"";
@@ -250,7 +276,8 @@ private:
         }
         if (const auto link = sheet.getHyperlinks().find(at); link != sheet.getHyperlinks().end() && !html.empty()) {
             const std::string url = link->second.url;
-            if (!link->second.isInternal() && isSafeUrl(url)) html = "<a href=\"" + escapeAttribute(url) + "\">" + html + "</a>";
+            if (!link->second.isInternal() && isSafeUrl(url))
+                html = "<a href=\"" + escapeAttribute(url) + "\">" + html + "</a>";
         }
         if (const auto comment = sheet.getComments().find(at); comment != sheet.getComments().end())
             attributes += " title=\"" + escapeAttribute(comment->second.text.plainText()) + "\"";
@@ -259,9 +286,12 @@ private:
             const Drawing& d = *it->second;
             const std::string_view type = imageType(d);
             if (type.empty()) continue;
-            html += "<div style=\"position:relative;height:0\"><img alt=\"" + escapeAttribute(d.description.empty() ? d.name : d.description) +
-                    "\" style=\"position:absolute;left:" + std::to_string(d.offsetX) + "px;top:" + std::to_string(d.offsetY) + "px;width:" +
-                    std::to_string(d.width) + "px;height:" + std::to_string(d.height) + "px\" src=\"data:image/" + std::string(type) + ";base64," + text::base64(d.data) + "\"></div>";
+            html += "<div style=\"position:relative;height:0\"><img alt=\"" +
+                escapeAttribute(d.description.empty() ? d.name : d.description) +
+                "\" style=\"position:absolute;left:" + std::to_string(d.offsetX) +
+                "px;top:" + std::to_string(d.offsetY) + "px;width:" + std::to_string(d.width) +
+                "px;height:" + std::to_string(d.height) + "px\" src=\"data:image/" + std::string(type) + ";base64," +
+                text::base64(d.data) + "\"></div>";
             extra += "overflow:visible;";
         }
         if (styleIndex != 0) {

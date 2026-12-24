@@ -35,24 +35,22 @@ std::string_view toName(const std::string_view (&names)[N], E value) noexcept {
 }
 
 inline constexpr std::string_view kUnderlines[] = {"none", "single", "double", "singleAccounting", "doubleAccounting"};
-inline constexpr std::string_view kBorderStyles[] = {
-    "none", "thin", "medium", "dashed", "dotted", "thick", "double", "hair", "mediumDashed",
-    "dashDot", "mediumDashDot", "dashDotDot", "mediumDashDotDot", "slantDashDot"};
-inline constexpr std::string_view kPatterns[] = {
-    "none", "solid", "mediumGray", "darkGray", "lightGray", "darkHorizontal", "darkVertical", "darkDown",
-    "darkUp", "darkGrid", "darkTrellis", "lightHorizontal", "lightVertical", "lightDown", "lightUp",
-    "lightGrid", "lightTrellis", "gray125", "gray0625"};
+inline constexpr std::string_view kBorderStyles[] = {"none", "thin", "medium", "dashed", "dotted", "thick", "double",
+    "hair", "mediumDashed", "dashDot", "mediumDashDot", "dashDotDot", "mediumDashDotDot", "slantDashDot"};
+inline constexpr std::string_view kPatterns[] = {"none", "solid", "mediumGray", "darkGray", "lightGray",
+    "darkHorizontal", "darkVertical", "darkDown", "darkUp", "darkGrid", "darkTrellis", "lightHorizontal",
+    "lightVertical", "lightDown", "lightUp", "lightGrid", "lightTrellis", "gray125", "gray0625"};
 inline constexpr std::string_view kHorizontal[] = {
     "general", "left", "center", "right", "fill", "justify", "centerContinuous", "distributed"};
 inline constexpr std::string_view kVertical[] = {"top", "center", "bottom", "justify", "distributed"};
-inline constexpr std::string_view kValidationTypes[] = {"none", "whole", "decimal", "list", "date", "time", "textLength", "custom"};
+inline constexpr std::string_view kValidationTypes[] = {
+    "none", "whole", "decimal", "list", "date", "time", "textLength", "custom"};
 inline constexpr std::string_view kOperators[] = {
     "between", "notBetween", "equal", "notEqual", "greaterThan", "lessThan", "greaterThanOrEqual", "lessThanOrEqual"};
 inline constexpr std::string_view kErrorStyles[] = {"stop", "warning", "information"};
-inline constexpr std::string_view kRuleTypes[] = {
-    "cellIs", "expression", "containsText", "notContainsText", "beginsWith", "endsWith", "containsBlanks",
-    "notContainsBlanks", "containsErrors", "notContainsErrors", "duplicateValues", "uniqueValues",
-    "top10", "aboveAverage", "colorScale", "dataBar", "iconSet"};
+inline constexpr std::string_view kRuleTypes[] = {"cellIs", "expression", "containsText", "notContainsText",
+    "beginsWith", "endsWith", "containsBlanks", "notContainsBlanks", "containsErrors", "notContainsErrors",
+    "duplicateValues", "uniqueValues", "top10", "aboveAverage", "colorScale", "dataBar", "iconSet"};
 inline constexpr std::string_view kViewModes[] = {"normal", "pageBreakPreview", "pageLayout"};
 inline constexpr std::string_view kStates[] = {"visible", "hidden", "veryHidden"};
 inline constexpr std::string_view kOrientations[] = {"default", "portrait", "landscape"};
@@ -60,7 +58,7 @@ inline constexpr std::string_view kOrientations[] = {"default", "portrait", "lan
 /// Protection flags. In the XML "1" means forbidden; here true means allowed.
 struct ProtectionFlag {
     std::string_view name;
-    bool SheetProtection::*allow;
+    bool SheetProtection::* allow;
     bool lockedByDefault;
 };
 inline constexpr ProtectionFlag kProtectionFlags[] = {
@@ -81,7 +79,7 @@ inline constexpr ProtectionFlag kProtectionFlags[] = {
 
 struct Relationship {
     std::string id;
-    std::string type;    ///< last part of the type: "worksheet", "hyperlink"...
+    std::string type;  ///< last part of the type: "worksheet", "hyperlink"...
     std::string target;
     bool external = false;
 };

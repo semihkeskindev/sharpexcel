@@ -18,7 +18,8 @@ bool contains(const std::string& text, std::string_view part) { return text.find
 
 TEST(csv_reading) {
     CsvReader reader;
-    const auto wb = reader.loadFromMemory("name,quantity,note\r\n\"Stone, Ann\",12,\"two\r\nlines\"\r\nEmpty,,\r\n\"in \"\"quotes\"\"\",1.5,true\r\n00123,12345678901234567,=1+1");
+    const auto wb = reader.loadFromMemory(
+        "name,quantity,note\r\n\"Stone, Ann\",12,\"two\r\nlines\"\r\nEmpty,,\r\n\"in \"\"quotes\"\"\",1.5,true\r\n00123,12345678901234567,=1+1");
     const Worksheet& s = wb->getSheet(0);
     EQUAL(s.findCell("A2")->getValue(), "Stone, Ann");
     EQUAL(s.findCell("B2")->getValue(), 12);
@@ -85,14 +86,21 @@ TEST(csv_locale) {
 TEST(csv_writing) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "a,b").setCellValue("B1", "quote \"x\"").setCellValue("C1", 1234.5).setCellValue("A3", "=C1*2").setCellValue("C3", "two\nlines");
+    s.setCellValue("A1", "a,b")
+        .setCellValue("B1", "quote \"x\"")
+        .setCellValue("C1", 1234.5)
+        .setCellValue("A3", "=C1*2")
+        .setCellValue("C3", "two\nlines");
     s.getStyle("C1").getNumberFormat().setFormatCode("#,##0.00");
     CsvWriter writer(wb);
     EQUAL(writer.saveToMemory(), "\"a,b\",\"quote \"\"x\"\"\",\"1,234.50\"\r\n,,\r\n2469,,\"two\nlines\"\r\n");
     writer.setLocale("de");
-    EQUAL(writer.saveToMemory(), "\xEF\xBB\xBF" "a,b;\"quote \"\"x\"\"\";1.234,50\r\n;;\r\n2469;;\"two\nlines\"\r\n");
+    EQUAL(writer.saveToMemory(),
+        "\xEF\xBB\xBF"
+        "a,b;\"quote \"\"x\"\"\";1.234,50\r\n;;\r\n2469;;\"two\nlines\"\r\n");
     writer.setFormatValues(false).setUseBom(false).setOutputEncoding("windows-1252");
-    EQUAL(text::decode(writer.saveToMemory(), 1252), "a,b;\"quote \"\"x\"\"\";1234,5\r\n;;\r\n2469;;\"two\nlines\"\r\n");
+    EQUAL(
+        text::decode(writer.saveToMemory(), 1252), "a,b;\"quote \"\"x\"\"\";1234,5\r\n;;\r\n2469;;\"two\nlines\"\r\n");
 
     Workbook logical;
     logical.getActiveSheet().setCellValue("A1", true).setCellValue("B1", "=1/0").setCellValue("C1", 0.5);
@@ -101,7 +109,9 @@ TEST(csv_writing) {
     THROWS(CsvWriter(logical).setLocale("xx"), Exception);
 
     Workbook risky;
-    risky.getActiveSheet().setCellValueExplicit("A1", "=HYPERLINK(\"http://x\")", DataType::String).setCellValue("B1", -5);
+    risky.getActiveSheet()
+        .setCellValueExplicit("A1", "=HYPERLINK(\"http://x\")", DataType::String)
+        .setCellValue("B1", -5);
     CsvWriter safe(risky);
     safe.setEscapeFormulas();
     EQUAL(safe.saveToMemory(), "\"'=HYPERLINK(\"\"http://x\"\")\",-5\r\n");
@@ -129,7 +139,11 @@ TEST(html_writing) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setTitle("Report <1>");
-    s.setCellValue("A1", "<script>alert('x')</script>").setCellValue("A2", 1234.5).setCellValue("B2", "=A2*2").setCellValue("C5", "corner").setCellValue("E1", "concealed");
+    s.setCellValue("A1", "<script>alert('x')</script>")
+        .setCellValue("A2", 1234.5)
+        .setCellValue("B2", "=A2*2")
+        .setCellValue("C5", "corner")
+        .setCellValue("E1", "concealed");
     s.getStyle("A2").getNumberFormat().setFormatCode("#,##0.00");
     s.getStyle("A2").getFont().setBold().setColor("C00000");
     s.mergeCells("A3:C4");

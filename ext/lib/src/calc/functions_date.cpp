@@ -144,7 +144,8 @@ Value dateDifference(Call& c) {
     if (from > to) return ErrorCode::Num;
     const DateTime a = Date::fromSerial(from), b = Date::fromSerial(to);
     std::string unit = c.text(2);
-    std::transform(unit.begin(), unit.end(), unit.begin(), [](char ch) { return static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch); });
+    std::transform(unit.begin(), unit.end(), unit.begin(),
+        [](char ch) { return static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch); });
     int months = (b.year - a.year) * 12 + b.month - a.month;
     if (b.day < a.day) --months;
     if (unit == "d") return to - from;
@@ -162,7 +163,8 @@ Value dateDifference(Call& c) {
         const bool passed = b.month > a.month || (b.month == a.month && b.day >= a.day);
         const int year = passed ? a.year : a.year + 1;
         const double days = Date::toSerial(year, b.month, b.day) - from;
-        const bool extra = Date::isLeapYear(year) && b.month > 2 && !Date::isLeapYear(a.year) && !Date::isLeapYear(b.year);
+        const bool extra =
+            Date::isLeapYear(year) && b.month > 2 && !Date::isLeapYear(a.year) && !Date::isLeapYear(b.year);
         return days - (extra ? 1 : 0);
     }
     return ErrorCode::Num;
@@ -172,31 +174,35 @@ Value dateDifference(Call& c) {
 
 std::vector<FunctionInfo> dateFunctions() {
     return {
-        {"DATE", 3, 3, "V", [](Call& c) -> Value {
-             int year = c.integer(0);
-             if (year >= 0 && year < 1900) year += 1900;
-             if (year < 1900 || year > 9999) return ErrorCode::Num;
-             const int month = c.integer(1), day = c.integer(2);
-             if (std::abs(month) > 120000 || std::abs(day) > 4000000) return ErrorCode::Num;
-             const double serial = Date::toSerial(year, month, day, 0, 0, 0, is1904(c));
-             return serial < 0 || serial > 2958465 ? Value(ErrorCode::Num) : Value(serial);
-         }},
-        {"DATEVALUE", 1, 1, "V", [](Call& c) -> Value {
-             const FormatOptions& options = c.context.engine.workbook().getFormatOptions();
-             const std::string s = c.text(0);
-             const auto serial = Date::parse(s, options.language != "en", options.date1904, options.language);
-             if (serial) return std::floor(*serial);
-             return shortDate(s, options.language != "en", is1904(c));
-         }},
-        {"TIMEVALUE", 1, 1, "V", [](Call& c) -> Value {
-             const auto serial = Date::parse(c.text(0));
-             return serial ? Value(*serial - std::floor(*serial)) : Value(ErrorCode::Value);
-         }},
-        {"TIME", 3, 3, "V", [](Call& c) -> Value {
-             const double seconds = c.integer(0) * 3600.0 + c.integer(1) * 60.0 + c.integer(2);
-             if (seconds < 0) return ErrorCode::Num;
-             return std::fmod(seconds, 86400) / 86400;
-         }},
+        {"DATE", 3, 3, "V",
+            [](Call& c) -> Value {
+                int year = c.integer(0);
+                if (year >= 0 && year < 1900) year += 1900;
+                if (year < 1900 || year > 9999) return ErrorCode::Num;
+                const int month = c.integer(1), day = c.integer(2);
+                if (std::abs(month) > 120000 || std::abs(day) > 4000000) return ErrorCode::Num;
+                const double serial = Date::toSerial(year, month, day, 0, 0, 0, is1904(c));
+                return serial < 0 || serial > 2958465 ? Value(ErrorCode::Num) : Value(serial);
+            }},
+        {"DATEVALUE", 1, 1, "V",
+            [](Call& c) -> Value {
+                const FormatOptions& options = c.context.engine.workbook().getFormatOptions();
+                const std::string s = c.text(0);
+                const auto serial = Date::parse(s, options.language != "en", options.date1904, options.language);
+                if (serial) return std::floor(*serial);
+                return shortDate(s, options.language != "en", is1904(c));
+            }},
+        {"TIMEVALUE", 1, 1, "V",
+            [](Call& c) -> Value {
+                const auto serial = Date::parse(c.text(0));
+                return serial ? Value(*serial - std::floor(*serial)) : Value(ErrorCode::Value);
+            }},
+        {"TIME", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double seconds = c.integer(0) * 3600.0 + c.integer(1) * 60.0 + c.integer(2);
+                if (seconds < 0) return ErrorCode::Num;
+                return std::fmod(seconds, 86400) / 86400;
+            }},
         {"NOW", 0, 0, "", [](Call& c) -> Value { return c.context.engine.now(); }},
         {"TODAY", 0, 0, "", [](Call& c) -> Value { return std::floor(c.context.engine.now()); }},
         {"YEAR", 1, 1, "V", [](Call& c) -> Value { return dateOf(c, 0).year; }},
@@ -205,33 +211,38 @@ std::vector<FunctionInfo> dateFunctions() {
         {"HOUR", 1, 1, "V", [](Call& c) -> Value { return timeOf(c, 0).hour; }},
         {"MINUTE", 1, 1, "V", [](Call& c) -> Value { return timeOf(c, 0).minute; }},
         {"SECOND", 1, 1, "V", [](Call& c) -> Value { return std::round(timeOf(c, 0).second); }},
-        {"WEEKDAY", 1, 2, "V", [](Call& c) -> Value {
-             const int sundayFirst = Date::weekday(serialOf(c, 0), is1904(c));  // 1 = Sunday
-             const int type = c.given(1) ? c.integer(1) : 1;
-             if (type == 1) return sundayFirst;
-             if (type == 2) return (sundayFirst + 5) % 7 + 1;
-             if (type == 3) return (sundayFirst + 5) % 7;
-             if (type >= 11 && type <= 17) return (sundayFirst + 5 - (type - 11) + 7) % 7 + 1;
-             return ErrorCode::Num;
-         }},
-        {"WEEKNUM", 1, 2, "V", [](Call& c) -> Value {
-             const double day = c.day(0);
-             const int type = c.given(1) ? c.integer(1) : 1;
-             if (type == 21) return isoWeek(day);
-             int firstDay = 0;  // 0 = Sunday
-             if (type == 2 || type == 11) firstDay = 1;
-             else if (type >= 12 && type <= 17) firstDay = (type - 10) % 7;
-             else if (type != 1) return ErrorCode::Num;
-             const double newYear = Date::toSerial(Date::fromSerial(day).year, 1, 1);
-             const int lead = (Date::weekday(newYear) - 1 - firstDay + 7) % 7;
-             return std::floor((day - newYear + lead) / 7) + 1;
-         }, FunctionInfo::NoBooleans},
+        {"WEEKDAY", 1, 2, "V",
+            [](Call& c) -> Value {
+                const int sundayFirst = Date::weekday(serialOf(c, 0), is1904(c));  // 1 = Sunday
+                const int type = c.given(1) ? c.integer(1) : 1;
+                if (type == 1) return sundayFirst;
+                if (type == 2) return (sundayFirst + 5) % 7 + 1;
+                if (type == 3) return (sundayFirst + 5) % 7;
+                if (type >= 11 && type <= 17) return (sundayFirst + 5 - (type - 11) + 7) % 7 + 1;
+                return ErrorCode::Num;
+            }},
+        {"WEEKNUM", 1, 2, "V",
+            [](Call& c) -> Value {
+                const double day = c.day(0);
+                const int type = c.given(1) ? c.integer(1) : 1;
+                if (type == 21) return isoWeek(day);
+                int firstDay = 0;  // 0 = Sunday
+                if (type == 2 || type == 11) firstDay = 1;
+                else if (type >= 12 && type <= 17) firstDay = (type - 10) % 7;
+                else if (type != 1) return ErrorCode::Num;
+                const double newYear = Date::toSerial(Date::fromSerial(day).year, 1, 1);
+                const int lead = (Date::weekday(newYear) - 1 - firstDay + 7) % 7;
+                return std::floor((day - newYear + lead) / 7) + 1;
+            },
+            FunctionInfo::NoBooleans},
         {"ISOWEEKNUM", 1, 1, "V", [](Call& c) -> Value { return isoWeek(c.day(0)); }},
         {"DAYS", 2, 2, "V", [](Call& c) -> Value { return c.day(0) - c.day(1); }},
         {"DAYS360", 2, 3, "V", [](Call& c) -> Value { return days360(c.day(0), c.day(1), c.boolean(2, false)); }},
         {"DATEDIF", 3, 3, "V", dateDifference},
-        {"EDATE", 2, 2, "V", [](Call& c) -> Value { return c.fromDay(addMonths(c.day(0), c.number(1), false)); }, FunctionInfo::NoBooleans},
-        {"EOMONTH", 2, 2, "V", [](Call& c) -> Value { return c.fromDay(addMonths(c.day(0), c.number(1), true)); }, FunctionInfo::NoBooleans},
+        {"EDATE", 2, 2, "V", [](Call& c) -> Value { return c.fromDay(addMonths(c.day(0), c.number(1), false)); },
+            FunctionInfo::NoBooleans},
+        {"EOMONTH", 2, 2, "V", [](Call& c) -> Value { return c.fromDay(addMonths(c.day(0), c.number(1), true)); },
+            FunctionInfo::NoBooleans},
         {"YEARFRAC", 2, 3, "V", [](Call& c) -> Value { return yearFraction(c.day(0), c.day(1), c.integer(2, 0)); }},
         {"NETWORKDAYS", 2, 3, "VVR", [](Call& c) -> Value { return networkDays(c, weekendMask(c, 99), 2); }},
         {"NETWORKDAYS.INTL", 2, 4, "VVVR", [](Call& c) -> Value { return networkDays(c, weekendMask(c, 2), 3); }},

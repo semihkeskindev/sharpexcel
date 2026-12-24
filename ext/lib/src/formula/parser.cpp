@@ -38,7 +38,9 @@ private:
     std::string tokenText(const Token& t) const { return std::string(source_.substr(t.begin, t.end - t.begin)); }
 
     bool peek(TokenType type) const noexcept { return i_ < tokens_.size() && tokens_[i_].type == type; }
-    bool peekOperator(std::string_view text) const noexcept { return peek(TokenType::Operator) && tokens_[i_].text == text; }
+    bool peekOperator(std::string_view text) const noexcept {
+        return peek(TokenType::Operator) && tokens_[i_].text == text;
+    }
     void expect(TokenType type, const char* what) {
         if (!peek(type)) fail(std::string("expected ") + what);
         ++i_;
@@ -50,11 +52,11 @@ private:
             BinaryOp op;
             int precedence;
         };
-        static constexpr Entry kTable[] = {
-            {"=", BinaryOp::Equal, 1},         {"<>", BinaryOp::NotEqual, 1},  {"<", BinaryOp::Less, 1},
-            {"<=", BinaryOp::LessEqual, 1},    {">", BinaryOp::Greater, 1},    {">=", BinaryOp::GreaterEqual, 1},
-            {"&", BinaryOp::Concat, 2},        {"+", BinaryOp::Add, 3},        {"-", BinaryOp::Subtract, 3},
-            {"*", BinaryOp::Multiply, 4},      {"/", BinaryOp::Divide, 4},     {"^", BinaryOp::Power, 5}};
+        static constexpr Entry kTable[] = {{"=", BinaryOp::Equal, 1}, {"<>", BinaryOp::NotEqual, 1},
+            {"<", BinaryOp::Less, 1}, {"<=", BinaryOp::LessEqual, 1}, {">", BinaryOp::Greater, 1},
+            {">=", BinaryOp::GreaterEqual, 1}, {"&", BinaryOp::Concat, 2}, {"+", BinaryOp::Add, 3},
+            {"-", BinaryOp::Subtract, 3}, {"*", BinaryOp::Multiply, 4}, {"/", BinaryOp::Divide, 4},
+            {"^", BinaryOp::Power, 5}};
         if (token.type != TokenType::Operator) return false;
         for (const Entry& e : kTable) {
             if (e.text == token.text) {
@@ -68,7 +70,7 @@ private:
 
     static bool isReferenceLike(const Node& n) noexcept {
         return n.kind == Kind::Reference || n.kind == Kind::Name || n.kind == Kind::Function || n.kind == Kind::Group ||
-               n.kind == Kind::Range || n.kind == Kind::Intersection || n.kind == Kind::Error;
+            n.kind == Kind::Range || n.kind == Kind::Intersection || n.kind == Kind::Error;
     }
 
     static Node wrap(Kind kind, Node a) {
@@ -254,7 +256,7 @@ private:
             }
             Node item = primary();
             const bool constant = item.kind == Kind::Number || item.kind == Kind::String ||
-                                  item.kind == Kind::Boolean || item.kind == Kind::Error;
+                item.kind == Kind::Boolean || item.kind == Kind::Error;
             if (!constant || (negative && item.kind != Kind::Number)) fail("array constants may only hold values");
             if (negative) item.number = -item.number;
             node.children.push_back(std::move(item));

@@ -39,8 +39,8 @@ double cutDecimal(double v, int places, bool up) {
         text::Decimal kept = d;
         kept.digits.resize(static_cast<std::size_t>(std::max(keep, 0)));
         const double base = kept.digits.empty()
-                                ? 0
-                                : text::parseNumber("0." + kept.digits + "e" + std::to_string(d.exponent)).value_or(0);
+            ? 0
+            : text::parseNumber("0." + kept.digits + "e" + std::to_string(d.exponent)).value_or(0);
         const double result = tidy(places >= 0 ? base + 1 / unit : base + std::pow(10.0, -places));
         return d.negative ? -result : result;
     }
@@ -84,8 +84,8 @@ double normalInverse(double p) {
     // A rough rational estimate, brought close to machine precision with Halley steps.
     const double tail = std::min(p, 1 - p);
     const double t = std::sqrt(-2 * std::log(tail));
-    double z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) /
-                       (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
+    double z =
+        t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
     z = -z;  // lower tail
     for (int i = 0; i < 4; ++i) {
         const double error = normalCdf(z) - tail;
@@ -108,7 +108,8 @@ double gammaSeries(double a, double x) {
     for (int n = 1; n < kMaxSteps; ++n) {
         term *= x / (a + n);
         total += term;
-        if (std::fabs(term) < std::fabs(total) * kEpsilon) return total * std::exp(-x + a * std::log(x) - std::lgamma(a));
+        if (std::fabs(term) < std::fabs(total) * kEpsilon)
+            return total * std::exp(-x + a * std::log(x) - std::lgamma(a));
     }
     fail(ErrorCode::Num);
 }
@@ -173,7 +174,8 @@ double gammaQ(double a, double x) {
 double betaRegularized(double x, double a, double b) {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
-    const double front = std::exp(std::lgamma(a + b) - std::lgamma(a) - std::lgamma(b) + a * std::log(x) + b * std::log1p(-x));
+    const double front =
+        std::exp(std::lgamma(a + b) - std::lgamma(a) - std::lgamma(b) + a * std::log(x) + b * std::log1p(-x));
     if (x < (a + 1) / (a + b + 2)) return front * betaFraction(x, a, b) / a;
     return 1 - front * betaFraction(1 - x, b, a) / b;
 }
@@ -366,8 +368,8 @@ double determinant(std::vector<double> m, std::size_t n) {
 
 /// Columns that are not a linear combination of the others. Excel drops the redundant ones from the model and
 /// their coefficients become 0.
-static std::vector<std::size_t> independentColumns(const std::vector<double>& normal, const std::vector<double>& x,
-                                                   std::size_t n, std::size_t k) {
+static std::vector<std::size_t> independentColumns(
+    const std::vector<double>& normal, const std::vector<double>& x, std::size_t n, std::size_t k) {
     std::vector<std::size_t> used;
     std::vector<double> lower(k * k);  // Cholesky factor of the columns in use
     detail::Poll poll;
@@ -514,8 +516,8 @@ double besselK(int n, double x) {
     if (x <= 0 || n > kMaxBesselOrder) fail(ErrorCode::Num);
     double end = 1;
     while (x * std::cosh(end) - n * end < 750 && end < 750) end += 0.5;
-    return trapezoid([&](double t) { return std::exp(-x * std::cosh(t) + n * t) * (1 + std::exp(-2.0 * n * t)) / 2; }, 0,
-                     end, static_cast<int>(end * 64) + 200);
+    return trapezoid([&](double t) { return std::exp(-x * std::cosh(t) + n * t) * (1 + std::exp(-2.0 * n * t)) / 2; },
+        0, end, static_cast<int>(end * 64) + 200);
 }
 
 double besselY(int n, double x) {
@@ -525,13 +527,14 @@ double besselY(int n, double x) {
         const int pieces = 1 + static_cast<int>(x / 20);
         double oscillating = 0;
         for (int i = 0; i < pieces; ++i)
-            oscillating += tanhSinh([&](double t) { return std::sin(x * std::sin(t) - m * t); }, kPi * i / pieces,
-                                    kPi * (i + 1) / pieces);
+            oscillating += tanhSinh(
+                [&](double t) { return std::sin(x * std::sin(t) - m * t); }, kPi * i / pieces, kPi * (i + 1) / pieces);
         double end = 1;
         while (x * std::sinh(end) - m * end < 745 && end < 750) end += 0.5;
         const double sign = m % 2 == 0 ? 1 : -1;
         const double decaying = tanhSinh(
-            [&](double t) { return (std::exp(m * t) + sign * std::exp(-m * t)) * std::exp(-x * std::sinh(t)); }, 0, end);
+            [&](double t) { return (std::exp(m * t) + sign * std::exp(-m * t)) * std::exp(-x * std::sinh(t)); }, 0,
+            end);
         return (oscillating - decaying) / kPi;
     };
     double previous = base(0);
@@ -590,7 +593,8 @@ double yearFraction(double start, double end, int basis) {
             return ((b.year - a.year) * 360.0 + (b.month - a.month) * 30.0 + d2 - d1) / 360;
         }
         case 1: {
-            const bool withinYear = a.year == b.year || (b.year == a.year + 1 && (a.month > b.month || (a.month == b.month && a.day >= b.day)));
+            const bool withinYear = a.year == b.year ||
+                (b.year == a.year + 1 && (a.month > b.month || (a.month == b.month && a.day >= b.day)));
             double yearLength = 0;
             if (withinYear) {
                 bool leap = false;

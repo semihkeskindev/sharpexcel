@@ -20,7 +20,7 @@ class Worksheet;
 namespace detail {
 class CellStore;
 struct Access;
-}
+}  // namespace detail
 
 /// A cell of a worksheet. Not copyable; keep it as `Cell& c = sheet.getCell("A1")`.
 /// The reference stays valid until the cell is deleted (even when rows are inserted).

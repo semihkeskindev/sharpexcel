@@ -26,14 +26,12 @@ constexpr std::pair<std::string_view, std::string_view> kNamespaces[] = {
     {"xmlns:table", "urn:oasis:names:tc:opendocument:xmlns:table:1.0"},
     {"xmlns:draw", "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"},
     {"xmlns:fo", "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"},
-    {"xmlns:xlink", "http://www.w3.org/1999/xlink"},
-    {"xmlns:dc", "http://purl.org/dc/elements/1.1/"},
+    {"xmlns:xlink", "http://www.w3.org/1999/xlink"}, {"xmlns:dc", "http://purl.org/dc/elements/1.1/"},
     {"xmlns:meta", "urn:oasis:names:tc:opendocument:xmlns:meta:1.0"},
     {"xmlns:number", "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"},
     {"xmlns:svg", "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"},
     {"xmlns:config", "urn:oasis:names:tc:opendocument:xmlns:config:1.0"},
-    {"xmlns:of", "urn:oasis:names:tc:opendocument:xmlns:of:1.2"},
-    {"xmlns:ooo", "http://openoffice.org/2004/office"}};
+    {"xmlns:of", "urn:oasis:names:tc:opendocument:xmlns:of:1.2"}, {"xmlns:ooo", "http://openoffice.org/2004/office"}};
 
 xml::Writer& openRoot(xml::Writer& w, std::string_view name) {
     w.declaration();
@@ -46,7 +44,8 @@ std::string inches(double pixels) { return text::numberToText(text::roundDecimal
 
 class OdsPackage {
 public:
-    OdsPackage(Workbook& workbook, const std::function<CellValue(const Cell&)>& result) : workbook_(workbook), result_(result), display_(workbook.getFormatOptions()) {
+    OdsPackage(Workbook& workbook, const std::function<CellValue(const Cell&)>& result)
+        : workbook_(workbook), result_(result), display_(workbook.getFormatOptions()) {
         display_.phpStyle = false;
     }
 
@@ -76,7 +75,8 @@ public:
         zip.add("styles.xml", stylesXml());
         zip.add("meta.xml", metaXml());
         zip.add("settings.xml", settingsXml());
-        for (std::size_t i = 0; i < pictures_.size(); ++i) zip.add(pictures_[i].first, pictures_[i].second->data, false);
+        for (std::size_t i = 0; i < pictures_.size(); ++i)
+            zip.add(pictures_[i].first, pictures_[i].second->data, false);
         zip.add("META-INF/manifest.xml", manifestXml());
         return zip.finish();
     }
@@ -107,7 +107,9 @@ private:
             const std::string part = name + "P" + std::to_string(i);
             section(part, *numeric[i], {});
             std::string condition;
-            if (!numeric[i]->condition.empty()) condition = "value()" + text::replaceAll(numeric[i]->condition, "<>", "!=") + text::numberToString(numeric[i]->limit);
+            if (!numeric[i]->condition.empty())
+                condition = "value()" + text::replaceAll(numeric[i]->condition, "<>", "!=") +
+                    text::numberToString(numeric[i]->limit);
             else if (i == 0) condition = numeric.size() == 2 ? "value()>=0" : "value()>0";
             else condition = "value()<0";
             maps.emplace_back(condition, part);
@@ -117,12 +119,15 @@ private:
         return name;
     }
 
-    void section(const std::string& name, const format::Section& s, const std::vector<std::pair<std::string, std::string>>& maps) {
+    void section(const std::string& name, const format::Section& s,
+        const std::vector<std::pair<std::string, std::string>>& maps) {
         using format::Kind;
         using format::T;
         xml::Writer& w = styles_;
         const std::string_view element = s.kind == Kind::Date ? (hasDate(s) ? "number:date-style" : "number:time-style")
-                                       : s.kind == Kind::Text ? "number:text-style" : s.percent > 0 ? "number:percentage-style" : "number:number-style";
+            : s.kind == Kind::Text                            ? "number:text-style"
+            : s.percent > 0                                   ? "number:percentage-style"
+                                                              : "number:number-style";
         w.open(element).attr("style:name", name);
         if (!s.language.empty()) {
             const std::size_t dash = s.language.find('-');
@@ -162,7 +167,8 @@ private:
                     case T::ElapsedSecond:
                         w.open("number:seconds");
                         if (t.count > 1) w.attr("number:style", "long");
-                        if (i + 1 < s.tokens.size() && s.tokens[i + 1].type == T::Fraction) w.attr("number:decimal-places", s.tokens[i + 1].count);
+                        if (i + 1 < s.tokens.size() && s.tokens[i + 1].type == T::Fraction)
+                            w.attr("number:decimal-places", s.tokens[i + 1].count);
                         w.close();
                         break;
                     case T::AmPm: w.open("number:am-pm").close(); break;
@@ -182,7 +188,8 @@ private:
         } else {
             digits(s, literal);
         }
-        for (const auto& [condition, target] : maps) w.open("style:map").attr("style:condition", condition).attr("style:apply-style-name", target).close();
+        for (const auto& [condition, target] : maps)
+            w.open("style:map").attr("style:condition", condition).attr("style:apply-style-name", target).close();
         w.close();
     }
 
@@ -218,9 +225,17 @@ private:
         }
         for (std::size_t i = 0; i < first; ++i) literal(s.tokens[i].text);
         if (s.kind == format::Kind::Scientific) {
-            w.open("number:scientific-number").attr("number:decimal-places", places).attr("number:min-integer-digits", whole).attr("number:min-exponent-digits", exponent).close();
+            w.open("number:scientific-number")
+                .attr("number:decimal-places", places)
+                .attr("number:min-integer-digits", whole)
+                .attr("number:min-exponent-digits", exponent)
+                .close();
         } else if (s.kind == format::Kind::Fraction) {
-            w.open("number:fraction").attr("number:min-integer-digits", whole).attr("number:min-numerator-digits", std::max(numerator, 1)).attr("number:min-denominator-digits", std::max(denominator, 1)).close();
+            w.open("number:fraction")
+                .attr("number:min-integer-digits", whole)
+                .attr("number:min-numerator-digits", std::max(numerator, 1))
+                .attr("number:min-denominator-digits", std::max(denominator, 1))
+                .close();
         } else {
             w.open("number:number").attr("number:decimal-places", places).attr("number:min-integer-digits", whole);
             if (s.grouping) w.attr("number:grouping", "true");
@@ -240,7 +255,10 @@ private:
         const std::string format = dataStyle(s.numberFormat);
         const std::string name = "ce" + std::to_string(cellStyles_.size() + 1);
         cellStyles_.emplace(index, name);
-        styles_.open("style:style").attr("style:name", name).attr("style:family", "table-cell").attr("style:parent-style-name", "Default");
+        styles_.open("style:style")
+            .attr("style:name", name)
+            .attr("style:family", "table-cell")
+            .attr("style:parent-style-name", "Default");
         if (!format.empty()) styles_.attr("style:data-style-name", format);
         cellProperties(styles_, s, false);
         styles_.close();
@@ -250,13 +268,16 @@ private:
     void cellProperties(xml::Writer& w, const Style& s, bool isDefault) const {
         w.open("style:table-cell-properties");
         if (s.fill.type != FillType::None) {
-            const Color& c = s.fill.type == FillType::Solid || s.fill.endColor.isAuto() ? s.fill.startColor : s.fill.endColor;
+            const Color& c =
+                s.fill.type == FillType::Solid || s.fill.endColor.isAuto() ? s.fill.startColor : s.fill.endColor;
             w.attr("fo:background-color", color(c, 0xFFFFFFFF));
         }
         const auto border = [&](std::string_view attribute, const Border& b) {
-            static constexpr std::string_view kStyles[] = {"", "0.75pt solid", "1.5pt solid", "0.75pt dashed", "0.75pt dotted", "2.5pt solid", "2.5pt double",
-                                                           "0.05pt solid", "1.5pt dashed", "0.75pt dash-dot", "1.5pt dash-dot", "0.75pt dash-dot-dot", "1.5pt dash-dot-dot", "1.5pt dash-dot"};
-            if (b.style != BorderStyle::None) w.attr(attribute, std::string(kStyles[static_cast<std::size_t>(b.style)]) + " " + color(b.color));
+            static constexpr std::string_view kStyles[] = {"", "0.75pt solid", "1.5pt solid", "0.75pt dashed",
+                "0.75pt dotted", "2.5pt solid", "2.5pt double", "0.05pt solid", "1.5pt dashed", "0.75pt dash-dot",
+                "1.5pt dash-dot", "0.75pt dash-dot-dot", "1.5pt dash-dot-dot", "1.5pt dash-dot"};
+            if (b.style != BorderStyle::None)
+                w.attr(attribute, std::string(kStyles[static_cast<std::size_t>(b.style)]) + " " + color(b.color));
         };
         border("fo:border-left", s.borders.left);
         border("fo:border-right", s.borders.right);
@@ -266,18 +287,24 @@ private:
         if (s.borders.diagonalDown) border("style:diagonal-tl-br", s.borders.diagonal);
         const Alignment& a = s.alignment;
         static constexpr std::string_view kVertical[] = {"top", "middle", "bottom", "middle", "middle"};
-        if (a.vertical != VerticalAlignment::Bottom || isDefault) w.attr("style:vertical-align", kVertical[static_cast<std::size_t>(a.vertical)]);
+        if (a.vertical != VerticalAlignment::Bottom || isDefault)
+            w.attr("style:vertical-align", kVertical[static_cast<std::size_t>(a.vertical)]);
         if (a.wrapText) w.attr("fo:wrap-option", "wrap");
         if (a.shrinkToFit) w.attr("style:shrink-to-fit", "true");
         if (a.textRotation == 255) w.attr("style:direction", "ttb");
         else if (a.textRotation != 0) w.attr("style:rotation-angle", (a.textRotation + 360) % 360);
-        if (a.horizontal != HorizontalAlignment::General) w.attr("style:text-align-source", "fix").attr("style:repeat-content", a.horizontal == HorizontalAlignment::Fill ? "true" : "false");
+        if (a.horizontal != HorizontalAlignment::General)
+            w.attr("style:text-align-source", "fix")
+                .attr("style:repeat-content", a.horizontal == HorizontalAlignment::Fill ? "true" : "false");
         if (!s.protection.locked || s.protection.hidden)
-            w.attr("style:cell-protect", !s.protection.locked ? (s.protection.hidden ? "formula-hidden" : "none") : "protected formula-hidden");
+            w.attr("style:cell-protect",
+                !s.protection.locked ? (s.protection.hidden ? "formula-hidden" : "none") : "protected formula-hidden");
         w.close();
-        static constexpr std::string_view kHorizontal[] = {"", "start", "center", "end", "start", "justify", "center", "justify"};
+        static constexpr std::string_view kHorizontal[] = {
+            "", "start", "center", "end", "start", "justify", "center", "justify"};
         if (a.horizontal != HorizontalAlignment::General) {
-            w.open("style:paragraph-properties").attr("fo:text-align", kHorizontal[static_cast<std::size_t>(a.horizontal)]);
+            w.open("style:paragraph-properties")
+                .attr("fo:text-align", kHorizontal[static_cast<std::size_t>(a.horizontal)]);
             if (a.indent > 0) w.attr("fo:margin-left", inches(a.indent * 9));
             w.close();
         }
@@ -287,16 +314,26 @@ private:
     void textProperties(xml::Writer& w, const Font& f, bool isDefault) const {
         const Font& base = workbook_.getStyleByIndex(0).font;
         w.open("style:text-properties");
-        if (isDefault || f.name != base.name) w.attr("fo:font-family", f.name).attr("style:font-family-asian", f.name).attr("style:font-family-complex", f.name);
+        if (isDefault || f.name != base.name)
+            w.attr("fo:font-family", f.name)
+                .attr("style:font-family-asian", f.name)
+                .attr("style:font-family-complex", f.name);
         if (isDefault || f.size != base.size) {
             const std::string size = text::numberToText(f.size) + "pt";
             w.attr("fo:font-size", size).attr("style:font-size-asian", size).attr("style:font-size-complex", size);
         }
-        if (f.bold != base.bold || (isDefault && f.bold)) w.attr("fo:font-weight", f.bold ? "bold" : "normal").attr("style:font-weight-asian", f.bold ? "bold" : "normal");
-        if (f.italic != base.italic || (isDefault && f.italic)) w.attr("fo:font-style", f.italic ? "italic" : "normal").attr("style:font-style-asian", f.italic ? "italic" : "normal");
+        if (f.bold != base.bold || (isDefault && f.bold))
+            w.attr("fo:font-weight", f.bold ? "bold" : "normal")
+                .attr("style:font-weight-asian", f.bold ? "bold" : "normal");
+        if (f.italic != base.italic || (isDefault && f.italic))
+            w.attr("fo:font-style", f.italic ? "italic" : "normal")
+                .attr("style:font-style-asian", f.italic ? "italic" : "normal");
         if (f.underline != Underline::None) {
-            w.attr("style:text-underline-style", "solid").attr("style:text-underline-width", "auto").attr("style:text-underline-color", "font-color");
-            if (f.underline == Underline::Double || f.underline == Underline::DoubleAccounting) w.attr("style:text-underline-type", "double");
+            w.attr("style:text-underline-style", "solid")
+                .attr("style:text-underline-width", "auto")
+                .attr("style:text-underline-color", "font-color");
+            if (f.underline == Underline::Double || f.underline == Underline::DoubleAccounting)
+                w.attr("style:text-underline-type", "double");
         }
         if (f.strikethrough) w.attr("style:text-line-through-style", "solid");
         if (!f.color.isAuto()) w.attr("fo:color", color(f.color));
@@ -314,7 +351,11 @@ private:
         const auto [it, added] = sharedStyles_.try_emplace(std::string(family) + properties);
         if (added) {
             it->second = std::string(prefix) + std::to_string(sharedStyles_.size());
-            styles_.open("style:style").attr("style:name", it->second).attr("style:family", family).raw(properties).close();
+            styles_.open("style:style")
+                .attr("style:name", it->second)
+                .attr("style:family", family)
+                .raw(properties)
+                .close();
         }
         return it->second;
     }
@@ -325,24 +366,31 @@ private:
         sheet.calculateColumnWidths();
         const bool visible = sheet.getSheetState() == SheetState::Visible;
         const std::string style = shared("ta", "table", [&](xml::Writer& p) {
-            p.open("style:table-properties").attr("table:display", visible ? "true" : "false").attr("style:writing-mode", sheet.rightToLeft ? "rl-tb" : "lr-tb").close();
+            p.open("style:table-properties")
+                .attr("table:display", visible ? "true" : "false")
+                .attr("style:writing-mode", sheet.rightToLeft ? "rl-tb" : "lr-tb")
+                .close();
         });
         w.open("table:table").attr("table:name", sheet.getTitle()).attr("table:style-name", style);
         if (!sheet.getPageSetup().printArea.empty()) {
             std::string ranges;
-            for (const CellRange& r : sheet.getPageSetup().printArea) ranges += (ranges.empty() ? "" : " ") + address(sheet, r);
+            for (const CellRange& r : sheet.getPageSetup().printArea)
+                ranges += (ranges.empty() ? "" : " ") + address(sheet, r);
             w.attr("table:print-ranges", ranges);
         }
 
         CellRange used = sheet.calculateWorksheetDimension();
-        const auto extend = [&](CellAddress to) { used.last = {std::max(used.last.column, to.column), std::max(used.last.row, to.row)}; };
+        const auto extend = [&](CellAddress to) {
+            used.last = {std::max(used.last.column, to.column), std::max(used.last.row, to.row)};
+        };
         std::vector<CellRange> merges;
         for (const CellRange& r : sheet.getMergedCells()) {
             if (r.cellCount() > 200000) continue;
             merges.push_back(r);
             extend(r.last);
         }
-        std::sort(merges.begin(), merges.end(), [](const CellRange& x, const CellRange& y) { return x.first < y.first; });
+        std::sort(
+            merges.begin(), merges.end(), [](const CellRange& x, const CellRange& y) { return x.first < y.first; });
         for (const auto& [cell, comment] : sheet.getComments()) extend(cell);
         std::multimap<CellAddress, const Drawing*> drawings;
         for (const Drawing& d : sheet.getDrawings()) {
@@ -376,8 +424,14 @@ private:
         std::uint32_t emptyFrom = 1;
         for (std::uint32_t row = 1; row <= lastRow; ++row) {
             if (!needed[row]) continue;
-            if (emptyFrom < row) w.open("table:table-row").attr("table:number-rows-repeated", row - emptyFrom).open("table:table-cell").close().close();
-            for (auto it = active.begin(); it != active.end();) it = it->second.last.row < row ? active.erase(it) : std::next(it);
+            if (emptyFrom < row)
+                w.open("table:table-row")
+                    .attr("table:number-rows-repeated", row - emptyFrom)
+                    .open("table:table-cell")
+                    .close()
+                    .close();
+            for (auto it = active.begin(); it != active.end();)
+                it = it->second.last.row < row ? active.erase(it) : std::next(it);
             for (; merge != merges.end() && merge->first.row <= row; ++merge) active[merge->first.column] = *merge;
             this->row(w, sheet, grid, row, used.last.column, active, drawings);
             emptyFrom = row + 1;
@@ -403,7 +457,9 @@ private:
             while (end <= last && describe(end) == description) ++end;
             const auto& [pixels, visible, style] = description;
             const double width = pixels;
-            const std::string name = shared("co", "table-column", [&](xml::Writer& p) { p.open("style:table-column-properties").attr("style:column-width", inches(width)).close(); });
+            const std::string name = shared("co", "table-column", [&](xml::Writer& p) {
+                p.open("style:table-column-properties").attr("style:column-width", inches(width)).close();
+            });
             w.open("table:table-column").attr("table:style-name", name);
             if (end - c > 1) w.attr("table:number-columns-repeated", end - c);
             if (!visible) w.attr("table:visibility", "collapse");
@@ -413,13 +469,16 @@ private:
     }
 
     void row(xml::Writer& w, const Worksheet& sheet, const io::Grid& grid, std::uint32_t row, std::uint32_t last,
-             const std::map<std::uint32_t, CellRange>& merges, const std::multimap<CellAddress, const Drawing*>& drawings) {
+        const std::map<std::uint32_t, CellRange>& merges, const std::multimap<CellAddress, const Drawing*>& drawings) {
         const auto it = sheet.getRowDimensions().find(row);
         const RowDimension* d = it == sheet.getRowDimensions().end() ? nullptr : &it->second;
         const bool custom = d && d->height >= 0;
         const double points = custom ? d->height : io::defaultRowPoints(sheet);
         const std::string name = shared("ro", "table-row", [&](xml::Writer& p) {
-            p.open("style:table-row-properties").attr("style:row-height", text::numberToText(points) + "pt").attr("style:use-optimal-row-height", custom ? "false" : "true").close();
+            p.open("style:table-row-properties")
+                .attr("style:row-height", text::numberToText(points) + "pt")
+                .attr("style:use-optimal-row-height", custom ? "false" : "true")
+                .close();
         });
         w.open("table:table-row").attr("table:style-name", name);
         if (d && !d->visible) w.attr("table:visibility", "collapse");
@@ -431,8 +490,10 @@ private:
         for (const auto& line : sheet.rows(row, row)) {
             for (const Cell& cell : line) stops[cell.getColumn()] = true;
         }
-        for (auto c = sheet.getComments().lower_bound(begin); c != sheet.getComments().end() && c->first < end; ++c) stops[c->first.column] = true;
-        for (auto p = drawings.lower_bound(begin); p != drawings.end() && p->first < end; ++p) stops[p->first.column] = true;
+        for (auto c = sheet.getComments().lower_bound(begin); c != sheet.getComments().end() && c->first < end; ++c)
+            stops[c->first.column] = true;
+        for (auto p = drawings.lower_bound(begin); p != drawings.end() && p->first < end; ++p)
+            stops[p->first.column] = true;
         for (const auto& [column, range] : merges) {
             if (range.first.row == row) stops[column] = true;
             else stops.try_emplace(column, false);
@@ -463,39 +524,51 @@ private:
             const CellAddress address{column, row};
             const auto merge = merges.find(column);
             const bool anchor = merge != merges.end() && merge->second.first == address;
-            cell(w, sheet, grid, address, sheet.findCell(address), covering(column) != nullptr, anchor ? &merge->second : nullptr, drawings);
+            cell(w, sheet, grid, address, sheet.findCell(address), covering(column) != nullptr,
+                anchor ? &merge->second : nullptr, drawings);
             at = column + 1;
         }
         fill(at, last);
         w.close();
     }
 
-    void cell(xml::Writer& w, const Worksheet& sheet, const io::Grid& grid, CellAddress at, const Cell* cell, bool isCovered, const CellRange* merge,
-              const std::multimap<CellAddress, const Drawing*>& drawings) {
+    void cell(xml::Writer& w, const Worksheet& sheet, const io::Grid& grid, CellAddress at, const Cell* cell,
+        bool isCovered, const CellRange* merge, const std::multimap<CellAddress, const Drawing*>& drawings) {
         const std::uint32_t style = sheet.getEffectiveStyleIndex(at);
         w.open(isCovered ? "table:covered-table-cell" : "table:table-cell").attr("table:style-name", cellStyle(style));
-        if (merge) w.attr("table:number-columns-spanned", merge->columnCount()).attr("table:number-rows-spanned", merge->rowCount());
+        if (merge)
+            w.attr("table:number-columns-spanned", merge->columnCount())
+                .attr("table:number-rows-spanned", merge->rowCount());
         const CellValue value = cell ? result_(*cell) : CellValue();
         const std::string& code = workbook_.getStyleByIndex(style).numberFormat;
         if (cell && cell->isFormula()) {
             io::requireBalanced(*cell);
             const Formula& f = cell->getValue().formula();
             const std::string formula = ods::toOpenFormula(f.text);
-            if (!formula.empty()) w.attr("table:formula", formula);  // only the result is written if there is no counterpart
-            if (f.arrayRange && !formula.empty()) w.attr("table:number-matrix-columns-spanned", f.arrayRange->columnCount()).attr("table:number-matrix-rows-spanned", f.arrayRange->rowCount());
+            if (!formula.empty())
+                w.attr("table:formula", formula);  // only the result is written if there is no counterpart
+            if (f.arrayRange && !formula.empty())
+                w.attr("table:number-matrix-columns-spanned", f.arrayRange->columnCount())
+                    .attr("table:number-matrix-rows-spanned", f.arrayRange->rowCount());
         } else if (value.isError()) {
-            w.attr("table:formula", "of:=" + std::string(errorText(value.error())));  // there is no separate type for a constant error
+            w.attr("table:formula",
+                "of:=" + std::string(errorText(value.error())));  // there is no separate type for a constant error
         }
         switch (value.type()) {
             case DataType::Number: numberValue(w, value.number(), code); break;
-            case DataType::Boolean: w.attr("office:value-type", "boolean").attr("office:boolean-value", value.boolean() ? "true" : "false"); break;
+            case DataType::Boolean:
+                w.attr("office:value-type", "boolean").attr("office:boolean-value", value.boolean() ? "true" : "false");
+                break;
             case DataType::Error: w.attr("office:value-type", "string").attr("office:string-value", ""); break;
             case DataType::String:
             case DataType::RichText: w.attr("office:value-type", "string"); break;
             default: break;
         }
         if (const auto comment = sheet.getComments().find(at); comment != sheet.getComments().end()) {
-            w.open("office:annotation").attr("office:display", comment->second.visible ? "true" : "false").attr("svg:width", inches(comment->second.width)).attr("svg:height", inches(comment->second.height));
+            w.open("office:annotation")
+                .attr("office:display", comment->second.visible ? "true" : "false")
+                .attr("svg:width", inches(comment->second.width))
+                .attr("svg:height", inches(comment->second.height));
             if (!comment->second.author.empty()) w.element("dc:creator", comment->second.author);
             paragraphs(w, comment->second.text, "");
             w.close();
@@ -510,7 +583,10 @@ private:
                 }
             }
             if (value.isRichText()) paragraphs(w, value.richText(), link);
-            else paragraphs(w, RichText(value.isString() ? value.string() : NumberFormat::format(value, code, display_).text), link);
+            else
+                paragraphs(w,
+                    RichText(value.isString() ? value.string() : NumberFormat::format(value, code, display_).text),
+                    link);
         }
         const auto [first, end] = drawings.equal_range(at);
         for (auto it = first; it != end; ++it) picture(w, sheet, grid, *it->second);
@@ -530,7 +606,8 @@ private:
                 if (time) {
                     // Decimals are written as integers; %f would use the comma of the locale.
                     const auto thousandths = static_cast<int>(std::lround(t.second * 1000));
-                    std::snprintf(buffer, sizeof buffer, "T%02d:%02d:%02d.%03d", t.hour, t.minute, thousandths / 1000, thousandths % 1000);
+                    std::snprintf(buffer, sizeof buffer, "T%02d:%02d:%02d.%03d", t.hour, t.minute, thousandths / 1000,
+                        thousandths % 1000);
                     value += buffer;
                 }
                 w.attr("office:value-type", "date").attr("office:date-value", value);
@@ -539,7 +616,8 @@ private:
             if (!hasDate(format->sections.front())) {
                 const auto thousandths = static_cast<long long>(std::llround(v * 86400000));
                 const long long seconds = thousandths / 1000;
-                std::snprintf(buffer, sizeof buffer, "PT%02lldH%02lldM%02lld.%03lldS", seconds / 3600, seconds / 60 % 60, seconds % 60, thousandths % 1000);
+                std::snprintf(buffer, sizeof buffer, "PT%02lldH%02lldM%02lld.%03lldS", seconds / 3600,
+                    seconds / 60 % 60, seconds % 60, thousandths % 1000);
                 w.attr("office:value-type", "time").attr("office:time-value", buffer);
                 return;
             }
@@ -564,7 +642,9 @@ private:
                     ++i;
                 } else {
                     std::size_t end = i + 1;
-                    while (end < s.size() && s[end] != '\t' && !(s[end] == ' ' && (end + 1 == s.size() || s[end + 1] == ' '))) ++end;
+                    while (end < s.size() && s[end] != '\t' &&
+                        !(s[end] == ' ' && (end + 1 == s.size() || s[end + 1] == ' ')))
+                        ++end;
                     w.text(s.substr(i, end - i));
                     i = end;
                 }
@@ -572,7 +652,8 @@ private:
         };
         for (const RichText::Run& run : rich.runs()) {
             const auto lines = text::split(run.text, '\n');
-            const std::string style = run.font ? shared("T", "text", [&](xml::Writer& p) { textProperties(p, *run.font, false); }) : "";
+            const std::string style =
+                run.font ? shared("T", "text", [&](xml::Writer& p) { textProperties(p, *run.font, false); }) : "";
             for (std::size_t i = 0; i < lines.size(); ++i) {
                 if (i > 0) w.close().open("text:p");
                 if (!link.empty()) w.open("text:a").attr("xlink:href", link).attr("xlink:type", "simple");
@@ -586,13 +667,27 @@ private:
     }
 
     void picture(xml::Writer& w, const Worksheet& sheet, const io::Grid& grid, const Drawing& d) {
-        const std::string path = "Pictures/image" + std::to_string(pictures_.size() + 1) + "." + io::imageExtension(d.data, "." + d.extension);
+        const std::string path = "Pictures/image" + std::to_string(pictures_.size() + 1) + "." +
+            io::imageExtension(d.data, "." + d.extension);
         pictures_.emplace_back(path, &d);
         const io::GridPoint to = grid.advance({d.anchor.column, d.anchor.row, d.offsetX, d.offsetY}, d.width, d.height);
-        w.open("draw:frame").attr("draw:z-index", pictures_.size() - 1).attr("draw:name", d.name).attr("svg:width", inches(d.width)).attr("svg:height", inches(d.height));
+        w.open("draw:frame")
+            .attr("draw:z-index", pictures_.size() - 1)
+            .attr("draw:name", d.name)
+            .attr("svg:width", inches(d.width))
+            .attr("svg:height", inches(d.height));
         w.attr("svg:x", inches(d.offsetX)).attr("svg:y", inches(d.offsetY));
-        w.attr("table:end-cell-address", quoteSheetName(sheet.getTitle()) + "." + CellAddress{to.column, to.row}.toString()).attr("table:end-x", inches(to.x)).attr("table:end-y", inches(to.y));
-        w.open("draw:image").attr("xlink:href", path).attr("xlink:type", "simple").attr("xlink:show", "embed").attr("xlink:actuate", "onLoad").close().close();
+        w.attr("table:end-cell-address",
+             quoteSheetName(sheet.getTitle()) + "." + CellAddress{to.column, to.row}.toString())
+            .attr("table:end-x", inches(to.x))
+            .attr("table:end-y", inches(to.y));
+        w.open("draw:image")
+            .attr("xlink:href", path)
+            .attr("xlink:type", "simple")
+            .attr("xlink:show", "embed")
+            .attr("xlink:actuate", "onLoad")
+            .close()
+            .close();
     }
 
     // --- Workbook level ---
@@ -609,7 +704,12 @@ private:
                 if (n.scope) continue;
                 const std::string base = "$" + quoteSheetName(workbook_.getSheet(0).getTitle()) + ".$A$1";
                 const std::string expression = ods::toOpenFormula(n.formula);
-                if (!expression.empty()) w.open("table:named-expression").attr("table:name", n.name).attr("table:base-cell-address", base).attr("table:expression", expression).close();
+                if (!expression.empty())
+                    w.open("table:named-expression")
+                        .attr("table:name", n.name)
+                        .attr("table:base-cell-address", base)
+                        .attr("table:expression", expression)
+                        .close();
             }
             w.close();
         }
@@ -619,7 +719,11 @@ private:
             if (!filter) continue;
             if (!opened) w.open("table:database-ranges");
             opened = true;
-            w.open("table:database-range").attr("table:name", "__Anonymous_Sheet_DB__" + std::to_string(i)).attr("table:target-range-address", address(workbook_.getSheet(i), filter->range)).attr("table:display-filter-buttons", "true").close();
+            w.open("table:database-range")
+                .attr("table:name", "__Anonymous_Sheet_DB__" + std::to_string(i))
+                .attr("table:target-range-address", address(workbook_.getSheet(i), filter->range))
+                .attr("table:display-filter-buttons", "true")
+                .close();
         }
         if (opened) w.close();
     }
@@ -658,7 +762,11 @@ private:
     std::string settingsXml() const {
         xml::Writer w;
         openRoot(w, "office:document-settings").open("office:settings");
-        w.open("config:config-item-set").attr("config:name", "ooo:view-settings").open("config:config-item-map-indexed").attr("config:name", "Views").open("config:config-item-map-entry");
+        w.open("config:config-item-set")
+            .attr("config:name", "ooo:view-settings")
+            .open("config:config-item-map-indexed")
+            .attr("config:name", "Views")
+            .open("config:config-item-map-entry");
         const auto item = [&](std::string_view name, std::string_view type, const std::string& value) {
             w.open("config:config-item").attr("config:name", name).attr("config:type", type).text(value).close();
         };
@@ -691,8 +799,12 @@ private:
     std::string manifestXml() const {
         xml::Writer w;
         w.declaration();
-        w.open("manifest:manifest").attr("xmlns:manifest", "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0").attr("manifest:version", "1.2");
-        const auto entry = [&](std::string_view path, std::string_view type) { w.open("manifest:file-entry").attr("manifest:full-path", path).attr("manifest:media-type", type).close(); };
+        w.open("manifest:manifest")
+            .attr("xmlns:manifest", "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0")
+            .attr("manifest:version", "1.2");
+        const auto entry = [&](std::string_view path, std::string_view type) {
+            w.open("manifest:file-entry").attr("manifest:full-path", path).attr("manifest:media-type", type).close();
+        };
         entry("/", "application/vnd.oasis.opendocument.spreadsheet");
         for (std::string_view part : {"content.xml", "styles.xml", "meta.xml", "settings.xml"}) entry(part, "text/xml");
         for (const auto& [path, d] : pictures_) entry(path, "image/" + d->extension);

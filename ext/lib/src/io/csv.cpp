@@ -18,7 +18,8 @@ namespace {
 /// Reads fields from the stream in order; delimiters and line breaks inside quotes are part of the field.
 class Tokenizer {
 public:
-    Tokenizer(std::string_view data, char delimiter, char enclosure) : data_(data), delimiter_(delimiter), enclosure_(enclosure) {}
+    Tokenizer(std::string_view data, char delimiter, char enclosure)
+        : data_(data), delimiter_(delimiter), enclosure_(enclosure) {}
 
     bool finished() const noexcept { return at_ >= data_.size(); }
 
@@ -223,12 +224,17 @@ std::string CsvWriter::saveToMemory() {
     FormatOptions options = workbook_.getFormatOptions();
     if (!language_.empty()) options.language = language_;
     options.decimalSeparator = std::string(1, decimal_);
-    if (options.thousandsSeparator == options.decimalSeparator) options.thousandsSeparator = decimal_ == ',' ? "." : ",";
+    if (options.thousandsSeparator == options.decimalSeparator)
+        options.thousandsSeparator = decimal_ == ',' ? "." : ",";
 
     const std::string special = std::string("\r\n") + delimiter_ + (enclosure_ ? std::string(1, enclosure_) : "");
     const auto append = [&](std::string& out, std::string s, bool isText) {
-        if (escapeFormulas_ && isText && !s.empty() && std::string_view("=+-@\t\r").find(s[0]) != std::string_view::npos) s.insert(0, 1, '\'');
-        const bool quote = enclosure_ != '\0' && (encloseAll_ || s.find_first_of(special) != std::string::npos || (!s.empty() && (s.front() == ' ' || s.back() == ' ')));
+        if (escapeFormulas_ && isText && !s.empty() &&
+            std::string_view("=+-@\t\r").find(s[0]) != std::string_view::npos)
+            s.insert(0, 1, '\'');
+        const bool quote = enclosure_ != '\0' &&
+            (encloseAll_ || s.find_first_of(special) != std::string::npos ||
+                (!s.empty() && (s.front() == ' ' || s.back() == ' ')));
         if (!quote) {
             out += s;
             return;
@@ -278,8 +284,9 @@ std::string CsvWriter::saveToMemory() {
                 std::replace(number.begin(), number.end(), '.', decimal_);
                 append(out, number, false);
             } else {
-                append(out, NumberFormat::format(value, format_ ? cell.getStyle().numberFormat : "General", options).text,
-                       value.isString() || value.isRichText());
+                append(out,
+                    NumberFormat::format(value, format_ ? cell.getStyle().numberFormat : "General", options).text,
+                    value.isString() || value.isRichText());
             }
         }
         if (column < width) {

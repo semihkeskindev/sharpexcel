@@ -23,7 +23,10 @@ inline constexpr std::size_t kMaxRecord = 8224;
 
 class Bytes {
 public:
-    Bytes& u8(unsigned v) { data_ += static_cast<char>(v & 0xFF); return *this; }
+    Bytes& u8(unsigned v) {
+        data_ += static_cast<char>(v & 0xFF);
+        return *this;
+    }
     Bytes& u16(unsigned v) { return u8(v).u8(v >> 8); }
     Bytes& u32(std::uint32_t v) { return u16(v & 0xFFFF).u16(v >> 16); }
     Bytes& f64(double v) {
@@ -31,8 +34,14 @@ public:
         std::memcpy(&bits, &v, sizeof bits);
         return u32(static_cast<std::uint32_t>(bits)).u32(static_cast<std::uint32_t>(bits >> 32));
     }
-    Bytes& raw(std::string_view s) { data_ += s; return *this; }
-    Bytes& zeros(std::size_t n) { data_.append(n, '\0'); return *this; }
+    Bytes& raw(std::string_view s) {
+        data_ += s;
+        return *this;
+    }
+    Bytes& zeros(std::size_t n) {
+        data_.append(n, '\0');
+        return *this;
+    }
     /// BIFF8 string whose length is written in 1 or 2 bytes.
     Bytes& string(std::string_view utf8, int lengthBytes);
     /// Without a length: flags + characters
@@ -48,7 +57,8 @@ private:
 /// Bounds-checked reader. The points where CONTINUE records were joined (breaks) matter when reading strings.
 class Cursor {
 public:
-    explicit Cursor(std::string_view data, const std::vector<std::size_t>* breaks = nullptr) : data_(data), breaks_(breaks) {}
+    explicit Cursor(std::string_view data, const std::vector<std::size_t>* breaks = nullptr)
+        : data_(data), breaks_(breaks) {}
     std::size_t at() const noexcept { return at_; }
     std::size_t left() const noexcept { return data_.size() - at_; }
     void seek(std::size_t at) {
@@ -116,10 +126,12 @@ ErrorCode errorFromByte(unsigned value) noexcept;
 
 /// Connects the sheets, names and add-in functions a formula refers to with the indexes in the file.
 struct CompileContext {
-    std::function<int(const std::string& first, const std::string& last)> sheetIndex;  ///< EXTERNSHEET index; -1 if there is none
-    std::function<int(const std::string& name, const std::string& sheet)> nameIndex;   ///< starts at 1; -1 if there is none
-    std::function<int(const std::string& function)> futureName;                        ///< _xlfn. name (starts at 1)
-    std::function<std::pair<int, int>(const std::string& function)> addIn;             ///< {EXTERNSHEET, EXTERNNAME}
+    std::function<int(const std::string& first, const std::string& last)>
+        sheetIndex;  ///< EXTERNSHEET index; -1 if there is none
+    std::function<int(const std::string& name, const std::string& sheet)>
+        nameIndex;                                                          ///< starts at 1; -1 if there is none
+    std::function<int(const std::string& function)> futureName;             ///< _xlfn. name (starts at 1)
+    std::function<std::pair<int, int>(const std::string& function)> addIn;  ///< {EXTERNSHEET, EXTERNNAME}
 };
 
 struct Compiled {
@@ -134,12 +146,13 @@ enum class FormulaKind { Cell, Array, Name, Rule };
 Compiled compile(std::string_view formula, const CompileContext& context, FormulaKind kind, CellAddress base = {});
 
 struct DecompileContext {
-    std::function<std::string(unsigned index)> sheetPrefix;                ///< EXTERNSHEET index → "Sheet1!"
-    std::function<std::string(unsigned index)> name;                       ///< index of the name, starting at 1
+    std::function<std::string(unsigned index)> sheetPrefix;                 ///< EXTERNSHEET index → "Sheet1!"
+    std::function<std::string(unsigned index)> name;                        ///< index of the name, starting at 1
     std::function<std::string(unsigned sheet, unsigned index)> externName;  ///< tNameX
 };
 
 /// Turns tokens into formula text. base: the cell used to resolve relative tokens (tRefN).
-std::string decompile(std::string_view tokens, std::string_view extra, const DecompileContext& context, CellAddress base);
+std::string decompile(
+    std::string_view tokens, std::string_view extra, const DecompileContext& context, CellAddress base);
 
 }  // namespace sharpexcel::biff

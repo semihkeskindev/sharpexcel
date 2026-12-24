@@ -10,9 +10,9 @@
 #include "sharpexcel/sharpexcel.hpp"
 
 namespace {
-long live = 0;       // number of live blocks
-long made = 0;       // number of allocations
-long failAt = -1;    // the allocation with this number fails
+long live = 0;     // number of live blocks
+long made = 0;     // number of allocations
+long failAt = -1;  // the allocation with this number fails
 }  // namespace
 
 void* operator new(std::size_t size) {
@@ -49,7 +49,9 @@ std::unique_ptr<Workbook> sample() {
     auto wb = std::make_unique<Workbook>();
     Worksheet& s = wb->getActiveSheet();
     for (std::uint32_t r = 1; r <= 6; ++r)
-        s.setCellValue(1, r, "a rather long text value " + std::to_string(r)).setCellValue(2, r, r * 1.5).setCellValue(3, r, "=B" + std::to_string(r) + "*2+SUM(B1:B6)");
+        s.setCellValue(1, r, "a rather long text value " + std::to_string(r))
+            .setCellValue(2, r, r * 1.5)
+            .setCellValue(3, r, "=B" + std::to_string(r) + "*2+SUM(B1:B6)");
     s.getStyle("A1:C1").getFont().setBold();
     s.getStyle("B2:B4").getNumberFormat().setFormatCode("#,##0.00 \"pieces and a long suffix\"");
     s.mergeCells("E1:F2");
@@ -150,47 +152,68 @@ int main(int argc, char** argv) {
     const long step = argc > 1 ? std::atol(argv[1]) : 1;
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::vector<std::pair<FileFormat, std::string>> files;
-    for (const FileFormat f : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv}) files.emplace_back(f, IOFactory::createWriter(*sample(), f)->saveToMemory());
+    for (const FileFormat f : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv})
+        files.emplace_back(f, IOFactory::createWriter(*sample(), f)->saveToMemory());
     const char* names[] = {"", "xlsx", "xls", "ods", "csv", "html"};
 
     for (const auto& [format, data] : files) {
         const std::string label = std::string(names[static_cast<int>(format)]) + " read";
-        each(label.c_str(), [] { return 0; }, [&, f = format, &d = data](int&) { IOFactory::createReader(f)->loadFromMemory(d); }, step);
+        each(
+            label.c_str(), [] { return 0; },
+            [&, f = format, &d = data](int&) { IOFactory::createReader(f)->loadFromMemory(d); }, step);
     }
-    for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv, FileFormat::Html}) {
+    for (const FileFormat format :
+        {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods, FileFormat::Csv, FileFormat::Html}) {
         const std::string label = std::string(names[static_cast<int>(format)]) + " write";
         each(label.c_str(), sample, [&](auto& wb) { IOFactory::createWriter(*wb, format)->saveToMemory(); }, step);
     }
-    each("calculate", sample, [](auto& wb) {
-        wb->getActiveSheet().getCell("C6").getCalculatedValue();
-        wb->getSheet(1).getCell("A1").getCalculatedValue();
-        wb->getCalculation().calculate("SUMPRODUCT(B1:B6*(B1:B6>2))&TEXT(NOW(),\"yyyy\")", wb->getSheet(0));
-    }, step);
-    each("write cells", sample, [](auto& wb) {
-        Worksheet& s = wb->getActiveSheet();
-        s.setCellValue("Z99", "a very long text that does not fit the short string optimization").setCellValue("Z98", 5.0).setCellValue("A1", "=1+1");
-        s.removeCell("B2");
-        s.setCellValue("H1", 3.0);
-    }, step);
-    each("insert/delete rows", sample, [](auto& wb) {
-        wb->getActiveSheet().insertNewRowBefore(3, 2);
-        wb->getActiveSheet().removeRow(1, 1);
-        wb->getActiveSheet().insertNewColumnBefore("B", 1);
-        wb->getActiveSheet().removeColumn("A", 1);
-    }, step);
-    each("apply styles", sample, [](auto& wb) {
-        wb->getActiveSheet().getStyle("A1:D8").getBorders().getAllBorders().setBorderStyle(BorderStyle::Thin);
-        wb->getActiveSheet().getStyle("A:C").getFill().setStartColor(Color("FFFF0000"));
-        wb->getDefaultStyle().getFont().setName("A font family with a long name");
-    }, step);
-    each("sheet operations", sample, [](auto& wb) {
-        wb->copySheet(wb->getSheet(0), "A long name for a copied sheet");
-        wb->getSheet(0).setTitle("A sheet that was renamed");
-        wb->createSheet("A new sheet with a long name", 0);
-        wb->addDefinedName({"a_new_and_long_defined_name", "Sheet1!$A$1"});
-        wb->removeSheetByIndex(2);
-        wb->moveSheet(0, 1);
-    }, step);
+    each(
+        "calculate", sample,
+        [](auto& wb) {
+            wb->getActiveSheet().getCell("C6").getCalculatedValue();
+            wb->getSheet(1).getCell("A1").getCalculatedValue();
+            wb->getCalculation().calculate("SUMPRODUCT(B1:B6*(B1:B6>2))&TEXT(NOW(),\"yyyy\")", wb->getSheet(0));
+        },
+        step);
+    each(
+        "write cells", sample,
+        [](auto& wb) {
+            Worksheet& s = wb->getActiveSheet();
+            s.setCellValue("Z99", "a very long text that does not fit the short string optimization")
+                .setCellValue("Z98", 5.0)
+                .setCellValue("A1", "=1+1");
+            s.removeCell("B2");
+            s.setCellValue("H1", 3.0);
+        },
+        step);
+    each(
+        "insert/delete rows", sample,
+        [](auto& wb) {
+            wb->getActiveSheet().insertNewRowBefore(3, 2);
+            wb->getActiveSheet().removeRow(1, 1);
+            wb->getActiveSheet().insertNewColumnBefore("B", 1);
+            wb->getActiveSheet().removeColumn("A", 1);
+        },
+        step);
+    each(
+        "apply styles", sample,
+        [](auto& wb) {
+            wb->getActiveSheet().getStyle("A1:D8").getBorders().getAllBorders().setBorderStyle(BorderStyle::Thin);
+            wb->getActiveSheet().getStyle("A:C").getFill().setStartColor(Color("FFFF0000"));
+            wb->getDefaultStyle().getFont().setName("A font family with a long name");
+        },
+        step);
+    each(
+        "sheet operations", sample,
+        [](auto& wb) {
+            wb->copySheet(wb->getSheet(0), "A long name for a copied sheet");
+            wb->getSheet(0).setTitle("A sheet that was renamed");
+            wb->createSheet("A new sheet with a long name", 0);
+            wb->addDefinedName({"a_new_and_long_defined_name", "Sheet1!$A$1"});
+            wb->removeSheetByIndex(2);
+            wb->moveSheet(0, 1);
+        },
+        step);
     each("filter", sample, [](auto& wb) { wb->getActiveSheet().applyAutoFilter(); }, step);
     std::printf("%d failures\n", failures);
     return failures == 0 ? 0 : 1;

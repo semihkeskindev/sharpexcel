@@ -133,7 +133,7 @@ struct Observations {
     std::vector<double> y;
     std::vector<double> x;  ///< row-major n×k
     std::size_t k = 1;
-    bool vertical = true;   ///< observations are in rows
+    bool vertical = true;  ///< observations are in rows
 };
 
 Observations observations(const Call& c, bool logarithmic) {
@@ -186,7 +186,9 @@ Value fit(Call& c, bool logarithmic) {
         const std::size_t source = j + 1 == width ? o.k : o.k - 1 - j;
         const double b = r.coefficients[source];
         out.at(0, j) = logarithmic ? std::exp(b) : b;
-        if (statistics) out.at(1, j) = std::isnan(r.standardErrors[source]) ? Value(ErrorCode::NA) : Value(r.standardErrors[source]);
+        if (statistics)
+            out.at(1, j) =
+                std::isnan(r.standardErrors[source]) ? Value(ErrorCode::NA) : Value(r.standardErrors[source]);
     }
     if (statistics) {
         out.at(2, 0) = r.rSquared;
@@ -326,101 +328,116 @@ std::vector<FunctionInfo> statisticalFunctions() {
     return {
         {"AVERAGE", 1, -1, "R", [](Call& c) -> Value { return mean(c.numbers()); }},
         {"AVERAGEA", 1, -1, "R", [](Call& c) -> Value { return mean(numbersA(c)); }},
-        {"AVEDEV", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             if (v.empty()) return ErrorCode::Num;
-             const double m = mean(v);
-             double total = 0;
-             for (double x : v) total += std::fabs(x - m);
-             return total / static_cast<double>(v.size());
-         }},
-        {"COUNT", 1, -1, "R", [](Call& c) -> Value {
-             std::size_t n = 0;
-             for (std::size_t i = 0; i < c.size(); ++i) {
-                 c.forEach(i, [&](const Value& v, bool fromReference) {
-                     if (v.isNumber()) ++n;
-                     else if (!fromReference && !v.isError()) {
-                         try {
-                             toNumber(v);
-                             ++n;
-                         } catch (const FormulaError&) {
-                         }
-                     }
-                 });
-             }
-             return n;
-         }, FunctionInfo::AcceptsErrors},
-        {"COUNTA", 1, -1, "R", [](Call& c) -> Value {
-             std::size_t n = 0;
-             for (std::size_t i = 0; i < c.size(); ++i) c.forEach(i, [&](const Value&, bool) { ++n; });
-             return n;
-         }, FunctionInfo::AcceptsErrors},
-        {"COUNTBLANK", 1, 1, "R", [](Call& c) -> Value {
-             double blank = 0;
-             for (const Area& area : c.areas(0)) blank += static_cast<double>(area.range.cellCount());
-             c.forEach(0, [&](const Value& v, bool) {
-                 if (!v.isString() || !v.string().empty()) --blank;
-             });
-             return blank;
-         }},
-        {"MAX", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
-         }},
-        {"MIN", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
-         }},
-        {"MAXA", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = numbersA(c);
-             return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
-         }},
-        {"MINA", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = numbersA(c);
-             return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
-         }},
+        {"AVEDEV", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                if (v.empty()) return ErrorCode::Num;
+                const double m = mean(v);
+                double total = 0;
+                for (double x : v) total += std::fabs(x - m);
+                return total / static_cast<double>(v.size());
+            }},
+        {"COUNT", 1, -1, "R",
+            [](Call& c) -> Value {
+                std::size_t n = 0;
+                for (std::size_t i = 0; i < c.size(); ++i) {
+                    c.forEach(i, [&](const Value& v, bool fromReference) {
+                        if (v.isNumber()) ++n;
+                        else if (!fromReference && !v.isError()) {
+                            try {
+                                toNumber(v);
+                                ++n;
+                            } catch (const FormulaError&) {
+                            }
+                        }
+                    });
+                }
+                return n;
+            },
+            FunctionInfo::AcceptsErrors},
+        {"COUNTA", 1, -1, "R",
+            [](Call& c) -> Value {
+                std::size_t n = 0;
+                for (std::size_t i = 0; i < c.size(); ++i) c.forEach(i, [&](const Value&, bool) { ++n; });
+                return n;
+            },
+            FunctionInfo::AcceptsErrors},
+        {"COUNTBLANK", 1, 1, "R",
+            [](Call& c) -> Value {
+                double blank = 0;
+                for (const Area& area : c.areas(0)) blank += static_cast<double>(area.range.cellCount());
+                c.forEach(0, [&](const Value& v, bool) {
+                    if (!v.isString() || !v.string().empty()) --blank;
+                });
+                return blank;
+            }},
+        {"MAX", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
+            }},
+        {"MIN", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
+            }},
+        {"MAXA", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = numbersA(c);
+                return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
+            }},
+        {"MINA", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = numbersA(c);
+                return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
+            }},
         {"MEDIAN", 1, -1, "R", [](Call& c) -> Value { return percentileInclusive(c.numbers(), 0.5); }},
         {"MODE", 1, -1, "R", kMode},
         {"MODE.SNGL", 1, -1, "R", kMode},
-        {"MODE.MULT", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> m = modes(c.numbers());
-             if (m.empty()) return ErrorCode::NA;
-             Array out(static_cast<std::uint32_t>(m.size()), 1);
-             for (std::size_t i = 0; i < m.size(); ++i) out.items[i] = m[i];
-             return out;
-         }},
-        {"GEOMEAN", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             if (v.empty()) return ErrorCode::Num;
-             double total = 0;
-             for (double x : v) {
-                 if (x <= 0) return ErrorCode::Num;
-                 total += std::log(x);
-             }
-             return std::exp(total / static_cast<double>(v.size()));
-         }},
-        {"HARMEAN", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             if (v.empty()) return ErrorCode::NA;
-             double total = 0;
-             for (double x : v) {
-                 if (x <= 0) return ErrorCode::Num;
-                 total += 1 / x;
-             }
-             return static_cast<double>(v.size()) / total;
-         }},
-        {"TRIMMEAN", 2, 2, "RV", [](Call& c) -> Value {
-             std::vector<double> v = c.numbers(0, 1);
-             const double percent = c.number(1);
-             if (v.empty() || percent < 0 || percent >= 1) return ErrorCode::Num;
-             std::sort(v.begin(), v.end());
-             const auto cut = static_cast<std::ptrdiff_t>(stableFloor(percent * static_cast<double>(v.size()) / 2));
-             return mean(std::vector<double>(v.begin() + cut, v.end() - cut));
-         }},
-        {"DEVSQ", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             return v.empty() ? Value(ErrorCode::Num) : Value(sumOfSquaredDeviations(v));
-         }},
+        {"MODE.MULT", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> m = modes(c.numbers());
+                if (m.empty()) return ErrorCode::NA;
+                Array out(static_cast<std::uint32_t>(m.size()), 1);
+                for (std::size_t i = 0; i < m.size(); ++i) out.items[i] = m[i];
+                return out;
+            }},
+        {"GEOMEAN", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                if (v.empty()) return ErrorCode::Num;
+                double total = 0;
+                for (double x : v) {
+                    if (x <= 0) return ErrorCode::Num;
+                    total += std::log(x);
+                }
+                return std::exp(total / static_cast<double>(v.size()));
+            }},
+        {"HARMEAN", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                if (v.empty()) return ErrorCode::NA;
+                double total = 0;
+                for (double x : v) {
+                    if (x <= 0) return ErrorCode::Num;
+                    total += 1 / x;
+                }
+                return static_cast<double>(v.size()) / total;
+            }},
+        {"TRIMMEAN", 2, 2, "RV",
+            [](Call& c) -> Value {
+                std::vector<double> v = c.numbers(0, 1);
+                const double percent = c.number(1);
+                if (v.empty() || percent < 0 || percent >= 1) return ErrorCode::Num;
+                std::sort(v.begin(), v.end());
+                const auto cut = static_cast<std::ptrdiff_t>(stableFloor(percent * static_cast<double>(v.size()) / 2));
+                return mean(std::vector<double>(v.begin() + cut, v.end() - cut));
+            }},
+        {"DEVSQ", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                return v.empty() ? Value(ErrorCode::Num) : Value(sumOfSquaredDeviations(v));
+            }},
 
         {"STDEV", 1, -1, "R", kSampleDeviation},
         {"STDEV.S", 1, -1, "R", kSampleDeviation},
@@ -436,16 +453,18 @@ std::vector<FunctionInfo> statisticalFunctions() {
         {"VARPA", 1, -1, "R", [](Call& c) -> Value { return populationVariance(numbersA(c)); }},
         {"SKEW", 1, -1, "R", [](Call& c) -> Value { return skewness(c.numbers(), false); }},
         {"SKEW.P", 1, -1, "R", [](Call& c) -> Value { return skewness(c.numbers(), true); }},
-        {"KURT", 1, -1, "R", [](Call& c) -> Value {
-             const std::vector<double> v = c.numbers();
-             const auto n = static_cast<double>(v.size());
-             if (v.size() < 4) return ErrorCode::Div0;
-             const double m = mean(v), s = std::sqrt(sampleVariance(v));
-             if (s == 0) return ErrorCode::Div0;
-             double total = 0;
-             for (double x : v) total += std::pow((x - m) / s, 4);
-             return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * total - 3 * (n - 1) * (n - 1) / ((n - 2) * (n - 3));
-         }},
+        {"KURT", 1, -1, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> v = c.numbers();
+                const auto n = static_cast<double>(v.size());
+                if (v.size() < 4) return ErrorCode::Div0;
+                const double m = mean(v), s = std::sqrt(sampleVariance(v));
+                if (s == 0) return ErrorCode::Div0;
+                double total = 0;
+                for (double x : v) total += std::pow((x - m) / s, 4);
+                return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * total -
+                    3 * (n - 1) * (n - 1) / ((n - 2) * (n - 3));
+            }},
 
         {"LARGE", 2, 2, "RV", [](Call& c) -> Value { return nth(c, true); }},
         {"SMALL", 2, 2, "RV", [](Call& c) -> Value { return nth(c, false); }},
@@ -454,79 +473,89 @@ std::vector<FunctionInfo> statisticalFunctions() {
         {"RANK.AVG", 2, 3, "VRV", [](Call& c) -> Value { return rank(c, true); }},
         {"PERCENTILE", 2, 2, "RV", kPercentile},
         {"PERCENTILE.INC", 2, 2, "RV", kPercentile},
-        {"PERCENTILE.EXC", 2, 2, "RV", [](Call& c) -> Value { return percentileExclusive(c.numbers(0, 1), c.number(1)); }},
+        {"PERCENTILE.EXC", 2, 2, "RV",
+            [](Call& c) -> Value { return percentileExclusive(c.numbers(0, 1), c.number(1)); }},
         {"QUARTILE", 2, 2, "RV", kQuartile},
         {"QUARTILE.INC", 2, 2, "RV", kQuartile},
-        {"QUARTILE.EXC", 2, 2, "RV", [](Call& c) -> Value {
-             const int q = c.integer(1);
-             return q < 1 || q > 3 ? Value(ErrorCode::Num) : Value(percentileExclusive(c.numbers(0, 1), q / 4.0));
-         }},
+        {"QUARTILE.EXC", 2, 2, "RV",
+            [](Call& c) -> Value {
+                const int q = c.integer(1);
+                return q < 1 || q > 3 ? Value(ErrorCode::Num) : Value(percentileExclusive(c.numbers(0, 1), q / 4.0));
+            }},
         {"PERCENTRANK", 2, 3, "RV", kPercentRank},
         {"PERCENTRANK.INC", 2, 3, "RV", kPercentRank},
         {"PERCENTRANK.EXC", 2, 3, "RV", [](Call& c) -> Value { return percentRank(c, true); }},
-        {"FREQUENCY", 2, 2, "R", [](Call& c) -> Value {
-             const std::vector<double> data = c.numbers(0, 1);
-             const std::vector<double> bins = c.numbers(1, 2);
-             std::vector<double> sorted = bins;
-             std::sort(sorted.begin(), sorted.end());
-             std::map<double, double> counts;
-             double above = 0;
-             for (double x : data) {
-                 const auto it = std::lower_bound(sorted.begin(), sorted.end(), x);
-                 if (it == sorted.end()) ++above;
-                 else ++counts[*it];
-             }
-             Array out(static_cast<std::uint32_t>(bins.size()) + 1, 1);
-             for (std::size_t i = 0; i < bins.size(); ++i) {
-                 out.items[i] = counts[bins[i]];
-                 counts[bins[i]] = 0;  // a repeated bin is not counted twice
-             }
-             out.items[bins.size()] = above;
-             return out;
-         }},
-        {"PROB", 3, 4, "RRVV", [](Call& c) -> Value {
-             std::vector<double> x, p;
-             c.pairs(0, 1, x, p);
-             const double low = c.number(2), high = c.number(3, low);
-             double total = 0, all = 0;
-             for (std::size_t i = 0; i < x.size(); ++i) {
-                 if (p[i] < 0 || p[i] > 1) return ErrorCode::Num;
-                 all += p[i];
-                 if (x[i] >= low && x[i] <= high) total += p[i];
-             }
-             return std::fabs(all - 1) > 1e-7 ? Value(ErrorCode::Num) : Value(total);
-         }},
-        {"STANDARDIZE", 3, 3, "V", [](Call& c) -> Value {
-             const double s = c.number(2);
-             return s <= 0 ? Value(ErrorCode::Num) : Value((c.number(0) - c.number(1)) / s);
-         }},
+        {"FREQUENCY", 2, 2, "R",
+            [](Call& c) -> Value {
+                const std::vector<double> data = c.numbers(0, 1);
+                const std::vector<double> bins = c.numbers(1, 2);
+                std::vector<double> sorted = bins;
+                std::sort(sorted.begin(), sorted.end());
+                std::map<double, double> counts;
+                double above = 0;
+                for (double x : data) {
+                    const auto it = std::lower_bound(sorted.begin(), sorted.end(), x);
+                    if (it == sorted.end()) ++above;
+                    else ++counts[*it];
+                }
+                Array out(static_cast<std::uint32_t>(bins.size()) + 1, 1);
+                for (std::size_t i = 0; i < bins.size(); ++i) {
+                    out.items[i] = counts[bins[i]];
+                    counts[bins[i]] = 0;  // a repeated bin is not counted twice
+                }
+                out.items[bins.size()] = above;
+                return out;
+            }},
+        {"PROB", 3, 4, "RRVV",
+            [](Call& c) -> Value {
+                std::vector<double> x, p;
+                c.pairs(0, 1, x, p);
+                const double low = c.number(2), high = c.number(3, low);
+                double total = 0, all = 0;
+                for (std::size_t i = 0; i < x.size(); ++i) {
+                    if (p[i] < 0 || p[i] > 1) return ErrorCode::Num;
+                    all += p[i];
+                    if (x[i] >= low && x[i] <= high) total += p[i];
+                }
+                return std::fabs(all - 1) > 1e-7 ? Value(ErrorCode::Num) : Value(total);
+            }},
+        {"STANDARDIZE", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double s = c.number(2);
+                return s <= 0 ? Value(ErrorCode::Num) : Value((c.number(0) - c.number(1)) / s);
+            }},
 
         // --- Two variables ---
         {"CORREL", 2, 2, "R", kCorrelation},
         {"PEARSON", 2, 2, "R", kCorrelation},
-        {"RSQ", 2, 2, "R", [](Call& c) -> Value {
-             const double r = correlation(bivariate(c, 0, 1));
-             return r * r;
-         }},
+        {"RSQ", 2, 2, "R",
+            [](Call& c) -> Value {
+                const double r = correlation(bivariate(c, 0, 1));
+                return r * r;
+            }},
         {"COVAR", 2, 2, "R", kCovarianceP},
         {"COVARIANCE.P", 2, 2, "R", kCovarianceP},
-        {"COVARIANCE.S", 2, 2, "R", [](Call& c) -> Value {
-             const Bivariate s = bivariate(c, 0, 1);
-             return divide(s.sxy, static_cast<double>(s.n) - 1);
-         }},
-        {"SLOPE", 2, 2, "R", [](Call& c) -> Value {
-             const Bivariate s = bivariate(c, 1, 0);
-             return divide(s.sxy, s.sxx);
-         }},
-        {"INTERCEPT", 2, 2, "R", [](Call& c) -> Value {
-             const Bivariate s = bivariate(c, 1, 0);
-             return s.meanY - divide(s.sxy, s.sxx) * s.meanX;
-         }},
-        {"STEYX", 2, 2, "R", [](Call& c) -> Value {
-             const Bivariate s = bivariate(c, 1, 0);
-             if (s.n < 3) return ErrorCode::Div0;
-             return std::sqrt((s.syy - divide(s.sxy * s.sxy, s.sxx)) / (static_cast<double>(s.n) - 2));
-         }},
+        {"COVARIANCE.S", 2, 2, "R",
+            [](Call& c) -> Value {
+                const Bivariate s = bivariate(c, 0, 1);
+                return divide(s.sxy, static_cast<double>(s.n) - 1);
+            }},
+        {"SLOPE", 2, 2, "R",
+            [](Call& c) -> Value {
+                const Bivariate s = bivariate(c, 1, 0);
+                return divide(s.sxy, s.sxx);
+            }},
+        {"INTERCEPT", 2, 2, "R",
+            [](Call& c) -> Value {
+                const Bivariate s = bivariate(c, 1, 0);
+                return s.meanY - divide(s.sxy, s.sxx) * s.meanX;
+            }},
+        {"STEYX", 2, 2, "R",
+            [](Call& c) -> Value {
+                const Bivariate s = bivariate(c, 1, 0);
+                if (s.n < 3) return ErrorCode::Div0;
+                return std::sqrt((s.syy - divide(s.sxy * s.sxy, s.sxx)) / (static_cast<double>(s.n) - 2));
+            }},
         {"FORECAST", 3, 3, "VRR", kForecast},
         {"FORECAST.LINEAR", 3, 3, "VRR", kForecast},
         {"LINEST", 1, 4, "RRVV", [](Call& c) -> Value { return fit(c, false); }},

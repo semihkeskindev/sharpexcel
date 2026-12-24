@@ -67,7 +67,8 @@ std::string Reader::miniChain(std::uint32_t start, std::uint64_t size) const {
     std::string out;
     std::size_t steps = 0;
     for (std::uint32_t s = start; s != kEndOfChain && s != kFree && out.size() < size;) {
-        if (++steps > miniStream_.size() / 64 + 1 || s >= miniFat_.size()) throw ReaderException("Corrupt OLE file: broken mini chain");
+        if (++steps > miniStream_.size() / 64 + 1 || s >= miniFat_.size())
+            throw ReaderException("Corrupt OLE file: broken mini chain");
         const std::size_t at = static_cast<std::size_t>(s) * 64;
         if (at >= miniStream_.size()) break;
         out += miniStream_.substr(at, 64);
@@ -175,8 +176,8 @@ std::string write(std::vector<std::pair<std::string, std::string>> streams) {
     };
 
     std::string directory;
-    const auto entry = [&](const std::string& name, char type, std::uint32_t left, std::uint32_t right, std::uint32_t child,
-                           std::uint32_t start, std::uint32_t size) {
+    const auto entry = [&](const std::string& name, char type, std::uint32_t left, std::uint32_t right,
+                           std::uint32_t child, std::uint32_t start, std::uint32_t size) {
         std::string wide = text::encode(name, 1200);
         const auto length = static_cast<std::uint16_t>(name.empty() ? 0 : wide.size() + 2);
         wide.resize(64, '\0');
@@ -260,7 +261,8 @@ std::string write(std::vector<std::pair<std::string, std::string>> streams) {
     put32(header, 0);
     put32(header, difatCount > 0 ? difatStart : kEndOfChain);
     put32(header, static_cast<std::uint32_t>(difatCount));
-    for (std::size_t i = 0; i < 109; ++i) put32(header, i < fatCount ? fatStart + static_cast<std::uint32_t>(i) : kFree);
+    for (std::size_t i = 0; i < 109; ++i)
+        put32(header, i < fatCount ? fatStart + static_cast<std::uint32_t>(i) : kFree);
     return header + body;
 }
 

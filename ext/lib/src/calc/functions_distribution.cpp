@@ -30,7 +30,8 @@ double binomialPmf(double k, double n, double p) {
     if (k < 0 || k > n) return 0;
     if (p == 0) return k == 0 ? 1 : 0;
     if (p == 1) return k == n ? 1 : 0;
-    return std::exp(logFactorial(n) - logFactorial(k) - logFactorial(n - k) + k * std::log(p) + (n - k) * std::log1p(-p));
+    return std::exp(
+        logFactorial(n) - logFactorial(k) - logFactorial(n - k) + k * std::log(p) + (n - k) * std::log1p(-p));
 }
 
 double binomialCdf(double k, double n, double p) {
@@ -57,7 +58,9 @@ Value binomialInverse(Call& c) {
     return low;
 }
 
-double poissonPmf(double k, double m) { return m == 0 ? (k == 0 ? 1 : 0) : std::exp(k * std::log(m) - m - logFactorial(k)); }
+double poissonPmf(double k, double m) {
+    return m == 0 ? (k == 0 ? 1 : 0) : std::exp(k * std::log(m) - m - logFactorial(k));
+}
 
 Value poisson(Call& c) {
     const double k = std::floor(c.number(0)), m = c.number(1);
@@ -72,7 +75,8 @@ double hypergeometricPmf(double k, double n, double successes, double size) {
 }
 
 Value hypergeometric(Call& c) {
-    const double k = std::floor(c.number(0)), n = std::floor(c.number(1)), s = std::floor(c.number(2)), size = std::floor(c.number(3));
+    const double k = std::floor(c.number(0)), n = std::floor(c.number(1)), s = std::floor(c.number(2)),
+                 size = std::floor(c.number(3));
     require(k >= 0 && n > 0 && n <= size && s > 0 && s <= size && size > 0 && k <= n && k <= s);
     if (!c.boolean(4, false)) return hypergeometricPmf(k, n, s, size);
     require(k <= 1e6);
@@ -87,7 +91,7 @@ Value hypergeometric(Call& c) {
 
 double negativeBinomialPmf(double failures, double successes, double p) {
     return std::exp(std::lgamma(failures + successes) - logFactorial(failures) - std::lgamma(successes) +
-                    successes * std::log(p) + failures * std::log1p(-p));
+        successes * std::log(p) + failures * std::log1p(-p));
 }
 
 // --- Continuous distributions -------------------------------------------------------
@@ -206,7 +210,8 @@ Value betaDistribution(Call& c, bool cumulative, std::size_t bounds) {
     const double t = (x - low) / (high - low);
     if (cumulative) return betaRegularized(t, a, b);
     if ((t == 0 && a < 1) || (t == 1 && b < 1)) return ErrorCode::Num;
-    return std::exp(std::lgamma(a + b) - std::lgamma(a) - std::lgamma(b)) * std::pow(t, a - 1) * std::pow(1 - t, b - 1) / (high - low);
+    return std::exp(std::lgamma(a + b) - std::lgamma(a) - std::lgamma(b)) * std::pow(t, a - 1) *
+        std::pow(1 - t, b - 1) / (high - low);
 }
 
 Value betaInv(Call& c) {
@@ -240,57 +245,63 @@ std::vector<FunctionInfo> distributionFunctions() {
         {"NORMINV", 3, 3, "V", normalInv},
         {"NORM.INV", 3, 3, "V", normalInv},
         {"NORMSDIST", 1, 1, "V", kNormalS},
-        {"NORM.S.DIST", 2, 2, "V", [](Call& c) -> Value {
-             return c.boolean(1) ? normalCdf(c.number(0)) : normalPdf(c.number(0));
-         }},
+        {"NORM.S.DIST", 2, 2, "V",
+            [](Call& c) -> Value { return c.boolean(1) ? normalCdf(c.number(0)) : normalPdf(c.number(0)); }},
         {"NORMSINV", 1, 1, "V", kNormalSInv},
         {"NORM.S.INV", 1, 1, "V", kNormalSInv},
         {"PHI", 1, 1, "V", [](Call& c) -> Value { return normalPdf(c.number(0)); }},
         {"GAUSS", 1, 1, "V", [](Call& c) -> Value { return std::erf(c.number(0) / std::sqrt(2.0)) / 2; }},
-        {"LOGNORMDIST", 3, 3, "V", [](Call& c) -> Value {
-             const double x = c.number(0), s = c.number(2);
-             require(x > 0 && s > 0);
-             return normalCdf((std::log(x) - c.number(1)) / s);
-         }},
-        {"LOGNORM.DIST", 4, 4, "V", [](Call& c) -> Value {
-             const double x = c.number(0), s = c.number(2);
-             require(x > 0 && s > 0);
-             const double z = (std::log(x) - c.number(1)) / s;
-             return c.boolean(3) ? normalCdf(z) : normalPdf(z) / (s * x);
-         }},
+        {"LOGNORMDIST", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), s = c.number(2);
+                require(x > 0 && s > 0);
+                return normalCdf((std::log(x) - c.number(1)) / s);
+            }},
+        {"LOGNORM.DIST", 4, 4, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), s = c.number(2);
+                require(x > 0 && s > 0);
+                const double z = (std::log(x) - c.number(1)) / s;
+                return c.boolean(3) ? normalCdf(z) : normalPdf(z) / (s * x);
+            }},
         {"LOGINV", 3, 3, "V", lognormalInv},
         {"LOGNORM.INV", 3, 3, "V", lognormalInv},
         {"CONFIDENCE", 3, 3, "V", confidenceNormal},
         {"CONFIDENCE.NORM", 3, 3, "V", confidenceNormal},
-        {"CONFIDENCE.T", 3, 3, "V", [](Call& c) -> Value {
-             const double alpha = probability(c.number(0)), s = c.number(1), n = std::floor(c.number(2));
-             require(s > 0 && n >= 1);
-             if (n == 1) return ErrorCode::Div0;
-             return studentUpperInverse(alpha / 2, n - 1) * s / std::sqrt(n);
-         }},
+        {"CONFIDENCE.T", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double alpha = probability(c.number(0)), s = c.number(1), n = std::floor(c.number(2));
+                require(s > 0 && n >= 1);
+                if (n == 1) return ErrorCode::Div0;
+                return studentUpperInverse(alpha / 2, n - 1) * s / std::sqrt(n);
+            }},
 
         {"BINOMDIST", 4, 4, "V", binomial},
         {"BINOM.DIST", 4, 4, "V", binomial},
-        {"BINOM.DIST.RANGE", 3, 4, "V", [](Call& c) -> Value {
-             const double n = std::floor(c.number(0)), p = c.number(1), low = std::floor(c.number(2)), high = std::floor(c.number(3, low));
-             require(n >= 0 && n < kMaxCount && p >= 0 && p <= 1 && low >= 0 && low <= high && high <= n);
-             if (high - low > 1000) return binomialCdf(high, n, p) - (low > 0 ? binomialCdf(low - 1, n, p) : 0);
-             double total = 0;
-             for (double k = low; k <= high; ++k) total += binomialPmf(k, n, p);
-             return total;
-         }},
+        {"BINOM.DIST.RANGE", 3, 4, "V",
+            [](Call& c) -> Value {
+                const double n = std::floor(c.number(0)), p = c.number(1), low = std::floor(c.number(2)),
+                             high = std::floor(c.number(3, low));
+                require(n >= 0 && n < kMaxCount && p >= 0 && p <= 1 && low >= 0 && low <= high && high <= n);
+                if (high - low > 1000) return binomialCdf(high, n, p) - (low > 0 ? binomialCdf(low - 1, n, p) : 0);
+                double total = 0;
+                for (double k = low; k <= high; ++k) total += binomialPmf(k, n, p);
+                return total;
+            }},
         {"CRITBINOM", 3, 3, "V", binomialInverse},
         {"BINOM.INV", 3, 3, "V", binomialInverse},
-        {"NEGBINOMDIST", 3, 3, "V", [](Call& c) -> Value {
-             const double f = std::floor(c.number(0)), s = std::floor(c.number(1)), p = c.number(2);
-             require(f >= 0 && s >= 1 && p > 0 && p < 1);
-             return negativeBinomialPmf(f, s, p);
-         }},
-        {"NEGBINOM.DIST", 4, 4, "V", [](Call& c) -> Value {
-             const double f = std::floor(c.number(0)), s = std::floor(c.number(1)), p = c.number(2);
-             require(f >= 0 && s >= 1 && p > 0 && p < 1);
-             return c.boolean(3) ? betaRegularized(p, s, f + 1) : negativeBinomialPmf(f, s, p);
-         }},
+        {"NEGBINOMDIST", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double f = std::floor(c.number(0)), s = std::floor(c.number(1)), p = c.number(2);
+                require(f >= 0 && s >= 1 && p > 0 && p < 1);
+                return negativeBinomialPmf(f, s, p);
+            }},
+        {"NEGBINOM.DIST", 4, 4, "V",
+            [](Call& c) -> Value {
+                const double f = std::floor(c.number(0)), s = std::floor(c.number(1)), p = c.number(2);
+                require(f >= 0 && s >= 1 && p > 0 && p < 1);
+                return c.boolean(3) ? betaRegularized(p, s, f + 1) : negativeBinomialPmf(f, s, p);
+            }},
         {"HYPGEOMDIST", 4, 4, "V", hypergeometric},
         {"HYPGEOM.DIST", 5, 5, "V", hypergeometric},
         {"POISSON", 3, 3, "V", poisson},
@@ -300,11 +311,12 @@ std::vector<FunctionInfo> distributionFunctions() {
         {"EXPON.DIST", 3, 3, "V", exponential},
         {"WEIBULL", 4, 4, "V", weibull},
         {"WEIBULL.DIST", 4, 4, "V", weibull},
-        {"GAMMA", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             if (x <= 0 && x == std::floor(x)) return ErrorCode::Num;
-             return std::tgamma(x);
-         }},
+        {"GAMMA", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                if (x <= 0 && x == std::floor(x)) return ErrorCode::Num;
+                return std::tgamma(x);
+            }},
         {"GAMMALN", 1, 1, "V", kLogGamma},
         {"GAMMALN.PRECISE", 1, 1, "V", kLogGamma},
         {"GAMMADIST", 4, 4, "V", gammaDistribution},
@@ -318,81 +330,91 @@ std::vector<FunctionInfo> distributionFunctions() {
 
         {"CHIDIST", 2, 2, "V", chiUpper},
         {"CHISQ.DIST.RT", 2, 2, "V", chiUpper},
-        {"CHISQ.DIST", 3, 3, "V", [](Call& c) -> Value {
-             const double x = c.number(0), df = degrees(c.number(1));
-             require(x >= 0);
-             return c.boolean(2) ? gammaP(df / 2, x / 2) : gammaDensity(x, df / 2, 2);
-         }},
+        {"CHISQ.DIST", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), df = degrees(c.number(1));
+                require(x >= 0);
+                return c.boolean(2) ? gammaP(df / 2, x / 2) : gammaDensity(x, df / 2, 2);
+            }},
         {"CHIINV", 2, 2, "V", chiUpperInv},
         {"CHISQ.INV.RT", 2, 2, "V", chiUpperInv},
-        {"CHISQ.INV", 2, 2, "V", [](Call& c) -> Value {
-             const double p = c.number(0), df = degrees(c.number(1));
-             require(p >= 0 && p < 1);
-             return p == 0 ? 0 : gammaInverse(p, df / 2, 2);
-         }},
+        {"CHISQ.INV", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double p = c.number(0), df = degrees(c.number(1));
+                require(p >= 0 && p < 1);
+                return p == 0 ? 0 : gammaInverse(p, df / 2, 2);
+            }},
 
         {"FDIST", 3, 3, "V", fUpperTail},
         {"F.DIST.RT", 3, 3, "V", fUpperTail},
-        {"F.DIST", 4, 4, "V", [](Call& c) -> Value {
-             const double x = c.number(0), d1 = degrees(c.number(1)), d2 = degrees(c.number(2));
-             require(x >= 0);
-             if (c.boolean(3)) return x == 0 ? 0 : betaRegularized(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2);
-             if (x == 0) return d1 < 2 ? Value(ErrorCode::Num) : Value(d1 == 2 ? 1 : 0);
-             return std::exp(std::lgamma((d1 + d2) / 2) - std::lgamma(d1 / 2) - std::lgamma(d2 / 2) + d1 / 2 * std::log(d1 / d2) +
-                             (d1 / 2 - 1) * std::log(x) - (d1 + d2) / 2 * std::log1p(d1 * x / d2));
-         }},
+        {"F.DIST", 4, 4, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), d1 = degrees(c.number(1)), d2 = degrees(c.number(2));
+                require(x >= 0);
+                if (c.boolean(3)) return x == 0 ? 0 : betaRegularized(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2);
+                if (x == 0) return d1 < 2 ? Value(ErrorCode::Num) : Value(d1 == 2 ? 1 : 0);
+                return std::exp(std::lgamma((d1 + d2) / 2) - std::lgamma(d1 / 2) - std::lgamma(d2 / 2) +
+                    d1 / 2 * std::log(d1 / d2) + (d1 / 2 - 1) * std::log(x) - (d1 + d2) / 2 * std::log1p(d1 * x / d2));
+            }},
         {"FINV", 3, 3, "V", fUpperInv},
         {"F.INV.RT", 3, 3, "V", fUpperInv},
-        {"F.INV", 3, 3, "V", [](Call& c) -> Value {
-             const double p = c.number(0), d1 = degrees(c.number(1)), d2 = degrees(c.number(2));
-             require(p >= 0 && p < 1);
-             // The lower tail of the F distribution is the inverse of the upper tail with the degrees of
-             // freedom swapped.
-             return p == 0 ? 0 : 1 / fUpperInverse(p, d2, d1);
-         }},
+        {"F.INV", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double p = c.number(0), d1 = degrees(c.number(1)), d2 = degrees(c.number(2));
+                require(p >= 0 && p < 1);
+                // The lower tail of the F distribution is the inverse of the upper tail with the degrees of
+                // freedom swapped.
+                return p == 0 ? 0 : 1 / fUpperInverse(p, d2, d1);
+            }},
 
-        {"TDIST", 3, 3, "V", [](Call& c) -> Value {
-             const double x = c.number(0), df = degrees(c.number(1));
-             const int tails = c.integer(2);
-             require(x >= 0 && (tails == 1 || tails == 2));
-             return tails * studentUpper(x, df);
-         }},
-        {"T.DIST", 3, 3, "V", [](Call& c) -> Value {
-             const double x = c.number(0), df = degrees(c.number(1));
-             if (c.boolean(2)) return studentCdf(x, df);
-             return std::exp(std::lgamma((df + 1) / 2) - std::lgamma(df / 2) - (df + 1) / 2 * std::log1p(x * x / df)) /
+        {"TDIST", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), df = degrees(c.number(1));
+                const int tails = c.integer(2);
+                require(x >= 0 && (tails == 1 || tails == 2));
+                return tails * studentUpper(x, df);
+            }},
+        {"T.DIST", 3, 3, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0), df = degrees(c.number(1));
+                if (c.boolean(2)) return studentCdf(x, df);
+                return std::exp(
+                           std::lgamma((df + 1) / 2) - std::lgamma(df / 2) - (df + 1) / 2 * std::log1p(x * x / df)) /
                     std::sqrt(df * kPi);
-         }},
+            }},
         {"T.DIST.RT", 2, 2, "V", [](Call& c) -> Value { return studentUpper(c.number(0), degrees(c.number(1))); }},
-        {"T.DIST.2T", 2, 2, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             require(x >= 0);
-             return 2 * studentUpper(x, degrees(c.number(1)));
-         }},
+        {"T.DIST.2T", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                require(x >= 0);
+                return 2 * studentUpper(x, degrees(c.number(1)));
+            }},
         {"TINV", 2, 2, "V", studentTwoTailInv},
         {"T.INV.2T", 2, 2, "V", studentTwoTailInv},
-        {"T.INV", 2, 2, "V", [](Call& c) -> Value {
-             return -studentUpperInverse(probability(c.number(0)), degrees(c.number(1)));
-         }},
+        {"T.INV", 2, 2, "V",
+            [](Call& c) -> Value { return -studentUpperInverse(probability(c.number(0)), degrees(c.number(1))); }},
 
-        {"FISHER", 1, 1, "V", [](Call& c) -> Value {
-             const double x = c.number(0);
-             require(x > -1 && x < 1);
-             return std::atanh(x);
-         }},
+        {"FISHER", 1, 1, "V",
+            [](Call& c) -> Value {
+                const double x = c.number(0);
+                require(x > -1 && x < 1);
+                return std::atanh(x);
+            }},
         {"FISHERINV", 1, 1, "V", [](Call& c) -> Value { return std::tanh(c.number(0)); }},
-        {"PERMUT", 2, 2, "V", [](Call& c) -> Value {
-             const double n = std::floor(c.number(0)), k = std::floor(c.number(1));
-             require(n > 0 && k >= 0 && k <= n && k < 1e6);
-             double r = 1;
-             for (double i = 0; i < k && std::isfinite(r); ++i) r *= n - i;
-             return r;
-         }},
-        {"PERMUTATIONA", 2, 2, "V", [](Call& c) -> Value {
-             const double n = std::floor(c.number(0)), k = std::floor(c.number(1));
-             require(n >= 0 && k >= 0);
-             return std::pow(n, k);
-         }},
+        {"PERMUT", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double n = std::floor(c.number(0)), k = std::floor(c.number(1));
+                require(n > 0 && k >= 0 && k <= n && k < 1e6);
+                double r = 1;
+                for (double i = 0; i < k && std::isfinite(r); ++i) r *= n - i;
+                return r;
+            }},
+        {"PERMUTATIONA", 2, 2, "V",
+            [](Call& c) -> Value {
+                const double n = std::floor(c.number(0)), k = std::floor(c.number(1));
+                require(n >= 0 && k >= 0);
+                return std::pow(n, k);
+            }},
     };
 }
 

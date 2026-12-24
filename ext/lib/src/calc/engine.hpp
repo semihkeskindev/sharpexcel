@@ -148,7 +148,7 @@ private:
     std::unordered_map<const Cell*, Value> results_;
     std::unordered_map<const Cell*, std::shared_ptr<Array>> arrayResults_;
     std::unordered_map<const Cell*, Failure> failures_;
-    std::vector<const Cell*> pending_;  ///< cells whose error is not final yet
+    std::vector<const Cell*> pending_;                 ///< cells whose error is not final yet
     std::unordered_map<const Cell*, int> evaluating_;  ///< cells being calculated, with their positions starting at 1
     const Cell* current_ = nullptr;
     int nesting_ = 0;

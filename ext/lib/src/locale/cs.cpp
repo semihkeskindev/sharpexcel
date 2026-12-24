@@ -4,13 +4,11 @@
 namespace sharpexcel::detail {
 
 extern const Locale kCs;
-constexpr Locale kCs = {
-    "cs", 0x0405, ",", "\u00A0", "\\;", "Kč",
+constexpr Locale kCs = {"cs", 0x0405, ",", "\u00A0", "\\;", "Kč",
     {"leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad",
-     "prosinec"},
+        "prosinec"},
     {"led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"},
-    {"neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"},
-    {"ne", "po", "út", "st", "čt", "pá", "so"},
+    {"neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"}, {"ne", "po", "út", "st", "čt", "pá", "so"},
     {"NEPRAVDA", "PRAVDA"},
     {"#NULL!", "#DĚLENÍ_NULOU!", "#HODNOTA!", "#ODKAZ!", "#NÁZEV?", "#ČÍSLO!", "#NENÍ_K_DISPOZICI"},
     R"(

@@ -54,9 +54,7 @@ struct CellRange {
 
     std::uint32_t columnCount() const noexcept { return last.column - first.column + 1; }
     std::uint32_t rowCount() const noexcept { return last.row - first.row + 1; }
-    std::uint64_t cellCount() const noexcept {
-        return static_cast<std::uint64_t>(columnCount()) * rowCount();
-    }
+    std::uint64_t cellCount() const noexcept { return static_cast<std::uint64_t>(columnCount()) * rowCount(); }
     bool isSingleCell() const noexcept { return first == last; }
     bool isWholeColumns() const noexcept { return first.row == 1 && last.row == kMaxRow; }
     bool isWholeRows() const noexcept { return first.column == 1 && last.column == kMaxColumn; }

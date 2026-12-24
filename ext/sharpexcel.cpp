@@ -42,9 +42,9 @@ bool releaseAll(std::vector<zval> values) {
     volatile bool failed = false;
     zend_try {
         for (zval& value : values) zval_ptr_dtor(&value);
-    } zend_catch {
-        failed = true;
-    } zend_end_try();
+    }
+    zend_catch { failed = true; }
+    zend_end_try();
     return failed;
 }
 
@@ -109,7 +109,8 @@ int compareObjects(zval* a, zval* b) {
 }
 
 template <class Object>
-void prepare(zend_class_entry* type, zend_object_handlers& handlers, zend_object* (*create)(zend_class_entry*), void (*release)(zend_object*)) {
+void prepare(zend_class_entry* type, zend_object_handlers& handlers, zend_object* (*create)(zend_class_entry*),
+    void (*release)(zend_object*)) {
     type->create_object = create;
 #if PHP_VERSION_ID < 80100
     type->serialize = zend_class_serialize_deny;
@@ -143,7 +144,7 @@ static PHP_INI_MH(updateMemoryLimit) {
 }
 
 PHP_INI_BEGIN()
-    PHP_INI_ENTRY("sharpexcel.memory_limit", "0", PHP_INI_SYSTEM, updateMemoryLimit)
+PHP_INI_ENTRY("sharpexcel.memory_limit", "0", PHP_INI_SYSTEM, updateMemoryLimit)
 PHP_INI_END()
 
 static PHP_MINIT_FUNCTION(sharpexcel) {
@@ -195,20 +196,9 @@ static PHP_MINFO_FUNCTION(sharpexcel) {
 
 static const zend_module_dep dependencies[] = {ZEND_MOD_REQUIRED("spl") ZEND_MOD_END};
 
-zend_module_entry sharpexcel_module_entry = {
-    STANDARD_MODULE_HEADER_EX,
-    nullptr,
-    dependencies,
-    "sharpexcel",
-    ext_functions,
-    PHP_MINIT(sharpexcel),
-    PHP_MSHUTDOWN(sharpexcel),
-    PHP_RINIT(sharpexcel),
-    nullptr,
-    PHP_MINFO(sharpexcel),
-    SHARPEXCEL_EXT_VERSION,
-    STANDARD_MODULE_PROPERTIES
-};
+zend_module_entry sharpexcel_module_entry = {STANDARD_MODULE_HEADER_EX, nullptr, dependencies, "sharpexcel",
+    ext_functions, PHP_MINIT(sharpexcel), PHP_MSHUTDOWN(sharpexcel), PHP_RINIT(sharpexcel), nullptr,
+    PHP_MINFO(sharpexcel), SHARPEXCEL_EXT_VERSION, STANDARD_MODULE_PROPERTIES};
 
 #ifdef COMPILE_DL_SHARPEXCEL
 #ifdef ZTS

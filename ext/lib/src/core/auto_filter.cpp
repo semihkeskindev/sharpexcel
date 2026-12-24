@@ -17,7 +17,8 @@ namespace {
 
 using Op = DataValidation::Operator;
 
-bool holds(const AutoFilter::Condition& condition, const detail::Wildcard& pattern, const CellValue& value, const std::string& shown) {
+bool holds(const AutoFilter::Condition& condition, const detail::Wildcard& pattern, const CellValue& value,
+    const std::string& shown) {
     const auto number = text::parseNumber(condition.value);
     if (number && value.isNumber()) {
         const double v = value.number();
@@ -108,7 +109,8 @@ NumberTest averageTest(const std::vector<double>& numbers, bool above) {
 NumberTest topTest(std::vector<double> numbers, const AutoFilter::Top& top) {
     NumberTest test;
     if (numbers.empty()) return test;
-    const double share = top.percent ? static_cast<double>(numbers.size()) * std::clamp(top.count, 0.0, 100.0) / 100 : top.count;
+    const double share =
+        top.percent ? static_cast<double>(numbers.size()) * std::clamp(top.count, 0.0, 100.0) / 100 : top.count;
     const auto count = static_cast<std::size_t>(std::clamp(share, 1.0, static_cast<double>(numbers.size())));
     std::sort(numbers.begin(), numbers.end());
     if (top.bottom) test.high = numbers[count - 1];
@@ -117,9 +119,10 @@ NumberTest topTest(std::vector<double> numbers, const AutoFilter::Top& top) {
 }
 
 bool inGroup(const AutoFilter::DateGroup& group, const DateTime& t) {
-    return group.year == t.year && (group.month < 0 || group.month == t.month) && (group.day < 0 || group.day == t.day) &&
-           (group.hour < 0 || group.hour == t.hour) && (group.minute < 0 || group.minute == t.minute) &&
-           (group.second < 0 || group.second == static_cast<int>(t.second));
+    return group.year == t.year && (group.month < 0 || group.month == t.month) &&
+        (group.day < 0 || group.day == t.day) && (group.hour < 0 || group.hour == t.hour) &&
+        (group.minute < 0 || group.minute == t.minute) &&
+        (group.second < 0 || group.second == static_cast<int>(t.second));
 }
 
 }  // namespace
@@ -147,7 +150,8 @@ void Worksheet::applyAutoFilter() {
                 const CellValue value = cell->getCalculatedValue();
                 if (value.isNumber()) numbers.push_back(value.number());
             }
-            tests[column] = rule.top ? topTest(std::move(numbers), *rule.top) : averageTest(numbers, rule.dynamic == "aboveAverage");
+            tests[column] = rule.top ? topTest(std::move(numbers), *rule.top)
+                                     : averageTest(numbers, rule.dynamic == "aboveAverage");
         } else if (!rule.dynamic.empty()) {
             const auto test = dateSpan(rule.dynamic, date1904);
             if (!test) throw Exception("Unknown dynamic filter type: '" + rule.dynamic + "'");
@@ -179,9 +183,11 @@ void Worksheet::applyAutoFilter() {
                     for (const std::string& candidate : rule.values) {
                         if (!shown.empty() && text::compare(candidate, shown) == 0) match = true;
                     }
-                    if (!match && !rule.dateGroups.empty() && value.isNumber() && value.number() >= 0 && value.number() < 2958466) {
+                    if (!match && !rule.dateGroups.empty() && value.isNumber() && value.number() >= 0 &&
+                        value.number() < 2958466) {
                         const DateTime t = Date::fromSerial(value.number(), date1904);
-                        match = std::any_of(rule.dateGroups.begin(), rule.dateGroups.end(), [&](const auto& group) { return inGroup(group, t); });
+                        match = std::any_of(rule.dateGroups.begin(), rule.dateGroups.end(),
+                            [&](const auto& group) { return inGroup(group, t); });
                     }
                 }
             }

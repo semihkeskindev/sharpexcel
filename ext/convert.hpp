@@ -121,7 +121,8 @@ void applyColumnInfo(sharpexcel::ColumnDimension& column, const zval* values, co
 
 void setComment(zval* out, const sharpexcel::Comment& comment, const sharpexcel::Workbook& book);
 sharpexcel::Comment commentOf(const zval* values);
-void setValidation(zval* out, const std::vector<sharpexcel::CellRange>& ranges, const sharpexcel::DataValidation& validation);
+void setValidation(
+    zval* out, const std::vector<sharpexcel::CellRange>& ranges, const sharpexcel::DataValidation& validation);
 sharpexcel::DataValidation validationOf(const zval* values);
 void setConditional(zval* out, const sharpexcel::ConditionalFormat& format, const sharpexcel::Workbook& book);
 sharpexcel::ConditionalFormat conditionalOf(const zval* values);

@@ -13,12 +13,8 @@ bool isLetter(char c) noexcept { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c
 bool isHigh(char c) noexcept { return static_cast<unsigned char>(c) >= 0x80; }
 bool isSpace(char c) noexcept { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
-bool isIdentifierStart(char c) noexcept {
-    return isLetter(c) || isHigh(c) || c == '_' || c == '\\' || c == '$';
-}
-bool isIdentifierPart(char c) noexcept {
-    return isIdentifierStart(c) || text::isDigit(c) || c == '.' || c == '?';
-}
+bool isIdentifierStart(char c) noexcept { return isLetter(c) || isHigh(c) || c == '_' || c == '\\' || c == '$'; }
+bool isIdentifierPart(char c) noexcept { return isIdentifierStart(c) || text::isDigit(c) || c == '.' || c == '?'; }
 
 class Lexer {
 public:
@@ -32,8 +28,8 @@ public:
 
 private:
     [[noreturn]] void fail(const std::string& message) const {
-        throw CalculationException("Formula error at position " + std::to_string(i_ + 1) + ": " + message +
-                                   " in '" + std::string(s_.substr(0, 200)) + "'");
+        throw CalculationException("Formula error at position " + std::to_string(i_ + 1) + ": " + message + " in '" +
+            std::string(s_.substr(0, 200)) + "'");
     }
 
     char at(std::size_t i) const noexcept { return i < s_.size() ? s_[i] : '\0'; }
@@ -75,8 +71,15 @@ private:
                 if (at(i_ + 1) == '=' || at(i_ + 1) == '>') return operatorToken(2);
                 return operatorToken(1);
             case '>': return operatorToken(at(i_ + 1) == '=' ? 2 : 1);
-            case '+': case '-': case '*': case '/': case '^': case '&': case '=': case '%': case ':':
-                return operatorToken(1);
+            case '+':
+            case '-':
+            case '*':
+            case '/':
+            case '^':
+            case '&':
+            case '=':
+            case '%':
+            case ':': return operatorToken(1);
             default: fail(std::string("unexpected character '") + c + "'");
         }
     }
@@ -92,8 +95,8 @@ private:
         while (i_ < s_.size() && isSpace(s_[i_])) ++i_;
         if (tokens_.empty()) return;
         const TokenType previous = tokens_.back().type;
-        const bool afterReference = previous == TokenType::Reference || previous == TokenType::Name ||
-                                    previous == TokenType::CloseParen;
+        const bool afterReference =
+            previous == TokenType::Reference || previous == TokenType::Name || previous == TokenType::CloseParen;
         const char next = at(i_);
         if (afterReference && next != '\0' && (isIdentifierStart(next) || next == '\'' || next == '('))
             push(TokenType::Intersection, begin, i_);
@@ -138,8 +141,8 @@ private:
     }
 
     void error(std::size_t begin) {
-        static constexpr std::string_view kKnown[] = {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?",
-                                                      "#NUM!", "#N/A"};
+        static constexpr std::string_view kKnown[] = {
+            "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"};
         for (std::string_view name : kKnown) {
             if (!text::iequals(s_.substr(i_, name.size()), name)) continue;
             std::size_t end = i_ + name.size();
@@ -255,8 +258,7 @@ private:
                 secondEnd = identifierEnd(end + 1);
                 const std::string_view other = s_.substr(end + 1, secondEnd - end - 1);
                 const bool matches = parseCellRef(other, second) && second.column != 0 &&
-                                     (second.row == 0) == (cell.row == 0) && at(secondEnd) != '(' &&
-                                     at(secondEnd) != '!';
+                    (second.row == 0) == (cell.row == 0) && at(secondEnd) != '(' && at(secondEnd) != '!';
                 if (!matches) secondEnd = end;
             }
             if (secondEnd > end || cell.row != 0) {

@@ -19,18 +19,55 @@ namespace sharpexcel {
 enum class Underline : std::uint8_t { None, Single, Double, SingleAccounting, DoubleAccounting };
 
 enum class BorderStyle : std::uint8_t {
-    None, Thin, Medium, Dashed, Dotted, Thick, Double, Hair, MediumDashed,
-    DashDot, MediumDashDot, DashDotDot, MediumDashDotDot, SlantDashDot
+    None,
+    Thin,
+    Medium,
+    Dashed,
+    Dotted,
+    Thick,
+    Double,
+    Hair,
+    MediumDashed,
+    DashDot,
+    MediumDashDot,
+    DashDotDot,
+    MediumDashDotDot,
+    SlantDashDot
 };
 
 enum class FillType : std::uint8_t {
-    None, Solid, MediumGray, DarkGray, LightGray, DarkHorizontal, DarkVertical, DarkDown, DarkUp,
-    DarkGrid, DarkTrellis, LightHorizontal, LightVertical, LightDown, LightUp, LightGrid,
-    LightTrellis, Gray125, Gray0625, GradientLinear, GradientPath
+    None,
+    Solid,
+    MediumGray,
+    DarkGray,
+    LightGray,
+    DarkHorizontal,
+    DarkVertical,
+    DarkDown,
+    DarkUp,
+    DarkGrid,
+    DarkTrellis,
+    LightHorizontal,
+    LightVertical,
+    LightDown,
+    LightUp,
+    LightGrid,
+    LightTrellis,
+    Gray125,
+    Gray0625,
+    GradientLinear,
+    GradientPath
 };
 
 enum class HorizontalAlignment : std::uint8_t {
-    General, Left, Center, Right, Fill, Justify, CenterContinuous, Distributed
+    General,
+    Left,
+    Center,
+    Right,
+    Fill,
+    Justify,
+    CenterContinuous,
+    Distributed
 };
 
 enum class VerticalAlignment : std::uint8_t { Top, Center, Bottom, Justify, Distributed };
@@ -63,8 +100,8 @@ public:
 
     bool isAuto() const noexcept { return kind == Kind::Auto; }
     /// The ARGB value. themeColors is a palette of 12 entries; the Office colors are used if it is not given.
-    std::uint32_t resolve(const std::uint32_t* themeColors = nullptr,
-                          std::uint32_t automatic = 0xFF000000) const noexcept;
+    std::uint32_t resolve(
+        const std::uint32_t* themeColors = nullptr, std::uint32_t automatic = 0xFF000000) const noexcept;
     std::string toHex(const std::uint32_t* themeColors = nullptr) const;  ///< "FFRRGGBB"
 
     friend bool operator==(const Color& a, const Color& b) noexcept {
@@ -110,8 +147,7 @@ struct Fill {
     }
 
     friend bool operator==(const Fill& a, const Fill& b) noexcept {
-        return a.type == b.type && a.startColor == b.startColor && a.endColor == b.endColor &&
-               a.rotation == b.rotation;
+        return a.type == b.type && a.startColor == b.startColor && a.endColor == b.endColor && a.rotation == b.rotation;
     }
     friend bool operator!=(const Fill& a, const Fill& b) noexcept { return !(a == b); }
 };
@@ -143,8 +179,7 @@ struct Borders {
 
     friend bool operator==(const Borders& a, const Borders& b) noexcept {
         return a.left == b.left && a.right == b.right && a.top == b.top && a.bottom == b.bottom &&
-               a.diagonal == b.diagonal && a.diagonalUp == b.diagonalUp &&
-               a.diagonalDown == b.diagonalDown;
+            a.diagonal == b.diagonal && a.diagonalUp == b.diagonalUp && a.diagonalDown == b.diagonalDown;
     }
     friend bool operator!=(const Borders& a, const Borders& b) noexcept { return !(a == b); }
 };
@@ -159,10 +194,9 @@ struct Alignment {
     bool shrinkToFit = false;
 
     friend bool operator==(const Alignment& a, const Alignment& b) noexcept {
-        return a.horizontal == b.horizontal && a.vertical == b.vertical &&
-               a.textRotation == b.textRotation && a.indent == b.indent &&
-               a.readingOrder == b.readingOrder && a.wrapText == b.wrapText &&
-               a.shrinkToFit == b.shrinkToFit;
+        return a.horizontal == b.horizontal && a.vertical == b.vertical && a.textRotation == b.textRotation &&
+            a.indent == b.indent && a.readingOrder == b.readingOrder && a.wrapText == b.wrapText &&
+            a.shrinkToFit == b.shrinkToFit;
     }
     friend bool operator!=(const Alignment& a, const Alignment& b) noexcept { return !(a == b); }
 };
@@ -204,8 +238,8 @@ struct DifferentialStyle {
 
     friend bool operator==(const DifferentialStyle& a, const DifferentialStyle& b) noexcept {
         return a.bold == b.bold && a.italic == b.italic && a.strikethrough == b.strikethrough &&
-               a.underline == b.underline && a.fontColor == b.fontColor && a.fill == b.fill &&
-               a.borders == b.borders && a.numberFormat == b.numberFormat;
+            a.underline == b.underline && a.fontColor == b.fontColor && a.fill == b.fill && a.borders == b.borders &&
+            a.numberFormat == b.numberFormat;
     }
 };
 
@@ -292,11 +326,11 @@ public:
     BorderEditor getTop();
     BorderEditor getBottom();
     BorderEditor getDiagonal();
-    BorderEditor getAllBorders();   ///< all four edges of every cell
-    BorderEditor getOutline();      ///< only the outline of the range
-    BorderEditor getInside();       ///< only the lines inside the range
-    BorderEditor getHorizontal();   ///< horizontal lines inside
-    BorderEditor getVertical();     ///< vertical lines inside
+    BorderEditor getAllBorders();  ///< all four edges of every cell
+    BorderEditor getOutline();     ///< only the outline of the range
+    BorderEditor getInside();      ///< only the lines inside the range
+    BorderEditor getHorizontal();  ///< horizontal lines inside
+    BorderEditor getVertical();    ///< vertical lines inside
     BordersEditor& setDiagonalDirection(bool up, bool down);
     const Borders& get() const { return style().borders; }
 };

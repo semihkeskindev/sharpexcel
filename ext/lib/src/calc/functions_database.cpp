@@ -45,8 +45,8 @@ std::vector<Value> select(const Call& c) {
             Value v = criteria.at(r, k);
             if (v.isEmpty()) continue;
             // Text without an operator means "starts with".
-            if (v.isString() && !v.string().empty() && std::string_view("=<>").find(v.string()[0]) == std::string_view::npos &&
-                !text::parseNumber(v.string()))
+            if (v.isString() && !v.string().empty() &&
+                std::string_view("=<>").find(v.string()[0]) == std::string_view::npos && !text::parseNumber(v.string()))
                 v = v.string() + "*";
             const std::int64_t column = findColumn(toText(criteria.at(0, k)));
             if (column >= 0) all.push_back({column, Criterion(v)});
@@ -56,12 +56,13 @@ std::vector<Value> select(const Call& c) {
 
     std::vector<Value> out;
     for (std::uint32_t r = 1; r < data.rows; ++r) {
-        const bool match = std::any_of(alternatives.begin(), alternatives.end(), [&](const std::vector<Condition>& all) {
-            return std::all_of(all.begin(), all.end(), [&](const Condition& condition) {
-                engine.poll();
-                return condition.criterion.matches(data.at(r, static_cast<std::uint32_t>(condition.column)));
+        const bool match =
+            std::any_of(alternatives.begin(), alternatives.end(), [&](const std::vector<Condition>& all) {
+                return std::all_of(all.begin(), all.end(), [&](const Condition& condition) {
+                    engine.poll();
+                    return condition.criterion.matches(data.at(r, static_cast<std::uint32_t>(condition.column)));
+                });
             });
-        });
         if (match) out.push_back(field < 0 ? Value(1) : data.at(r, static_cast<std::uint32_t>(field)));
     }
     return out;
@@ -89,29 +90,35 @@ std::vector<FunctionInfo> databaseFunctions() {
         {"DSUM", 3, 3, "RVR", [](Call& c) -> Value { return numeric::sum(selectNumbers(c)); }},
         {"DAVERAGE", 3, 3, "RVR", [](Call& c) -> Value { return numeric::mean(selectNumbers(c)); }},
         {"DCOUNT", 3, 3, "RVR", [](Call& c) -> Value { return selectNumbers(c).size(); }},
-        {"DCOUNTA", 3, 3, "RVR", [](Call& c) -> Value {
-             const std::vector<Value> v = select(c);
-             return static_cast<double>(std::count_if(v.begin(), v.end(), [](const Value& x) { return !x.isEmpty(); }));
-         }},
-        {"DGET", 3, 3, "RVR", [](Call& c) -> Value {
-             const std::vector<Value> v = select(c);
-             if (v.empty()) return ErrorCode::Value;
-             return v.size() > 1 ? Value(ErrorCode::Num) : v.front();
-         }},
-        {"DMAX", 3, 3, "RVR", [](Call& c) -> Value {
-             const std::vector<double> v = selectNumbers(c);
-             return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
-         }},
-        {"DMIN", 3, 3, "RVR", [](Call& c) -> Value {
-             const std::vector<double> v = selectNumbers(c);
-             return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
-         }},
-        {"DPRODUCT", 3, 3, "RVR", [](Call& c) -> Value {
-             const std::vector<double> v = selectNumbers(c);
-             double p = v.empty() ? 0 : 1;
-             for (double x : v) p *= x;
-             return p;
-         }},
+        {"DCOUNTA", 3, 3, "RVR",
+            [](Call& c) -> Value {
+                const std::vector<Value> v = select(c);
+                return static_cast<double>(
+                    std::count_if(v.begin(), v.end(), [](const Value& x) { return !x.isEmpty(); }));
+            }},
+        {"DGET", 3, 3, "RVR",
+            [](Call& c) -> Value {
+                const std::vector<Value> v = select(c);
+                if (v.empty()) return ErrorCode::Value;
+                return v.size() > 1 ? Value(ErrorCode::Num) : v.front();
+            }},
+        {"DMAX", 3, 3, "RVR",
+            [](Call& c) -> Value {
+                const std::vector<double> v = selectNumbers(c);
+                return v.empty() ? 0 : *std::max_element(v.begin(), v.end());
+            }},
+        {"DMIN", 3, 3, "RVR",
+            [](Call& c) -> Value {
+                const std::vector<double> v = selectNumbers(c);
+                return v.empty() ? 0 : *std::min_element(v.begin(), v.end());
+            }},
+        {"DPRODUCT", 3, 3, "RVR",
+            [](Call& c) -> Value {
+                const std::vector<double> v = selectNumbers(c);
+                double p = v.empty() ? 0 : 1;
+                for (double x : v) p *= x;
+                return p;
+            }},
         {"DSTDEV", 3, 3, "RVR", [](Call& c) -> Value { return std::sqrt(variance(c, true)); }},
         {"DSTDEVP", 3, 3, "RVR", [](Call& c) -> Value { return std::sqrt(variance(c, false)); }},
         {"DVAR", 3, 3, "RVR", [](Call& c) -> Value { return variance(c, true); }},
@@ -129,7 +136,7 @@ struct Registry {
 
     Registry() {
         for (auto* table : {mathFunctions, statisticalFunctions, distributionFunctions, textFunctions, logicalFunctions,
-                            lookupFunctions, dateFunctions, financialFunctions, engineeringFunctions, databaseFunctions}) {
+                 lookupFunctions, dateFunctions, financialFunctions, engineeringFunctions, databaseFunctions}) {
             const std::vector<FunctionInfo> part = table();
             functions.insert(functions.end(), part.begin(), part.end());
         }

@@ -117,7 +117,7 @@ private:
     CellValue(double number, NumberTag);
 
     std::variant<std::monostate, double, bool, SharedText, ErrorCode, std::shared_ptr<const RichText>,
-                 std::shared_ptr<const Formula>>
+        std::shared_ptr<const Formula>>
         data_;
 };
 
@@ -128,8 +128,7 @@ struct CellArray {
     std::vector<CellValue> values;
 
     CellArray() = default;
-    CellArray(std::uint32_t r, std::uint32_t c)
-        : rows(r), columns(c), values(static_cast<std::size_t>(r) * c) {}
+    CellArray(std::uint32_t r, std::uint32_t c) : rows(r), columns(c), values(static_cast<std::size_t>(r) * c) {}
 
     /// Indexes start at 0.
     CellValue& at(std::uint32_t row, std::uint32_t column) {

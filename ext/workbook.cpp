@@ -36,7 +36,9 @@ char singleByte(const std::string& s, const char* what) {
 FileFormat formatOf(const zend_string* data, const zend_string* format) {
     const bool named = format && ZSTR_LEN(format) != 0;
     const FileFormat type = named ? IOFactory::formatFromName(viewOf(format)) : IOFactory::identifyData(viewOf(data));
-    if (type == FileFormat::Unknown) throw ReaderException(named ? "Unknown file format: '" + std::string(viewOf(format)) + "'" : "Unrecognised file format");
+    if (type == FileFormat::Unknown)
+        throw ReaderException(
+            named ? "Unknown file format: '" + std::string(viewOf(format)) + "'" : "Unrecognised file format");
     return type;
 }
 
@@ -52,9 +54,8 @@ void applyReaderOptions(Reader& reader, const ArrayIn& options, zval* filter) {
     if (const zval* sheets = options.find("sheets"); sheets && Z_TYPE_P(sheets) == IS_ARRAY) {
         std::vector<std::string> names;
         zval* item;
-        ZEND_HASH_FOREACH_VAL(Z_ARRVAL_P(sheets), item) {
-            names.push_back(textOf(item));
-        } ZEND_HASH_FOREACH_END();
+        ZEND_HASH_FOREACH_VAL(Z_ARRVAL_P(sheets), item) { names.push_back(textOf(item)); }
+        ZEND_HASH_FOREACH_END();
         reader.setLoadSheetsOnly(std::move(names));
     }
     if (const zval* limit = options.find("maxExpandedSize"); limit && Z_TYPE_P(limit) != IS_NULL) {
@@ -100,7 +101,8 @@ void finishReading(Workbook& book, FileFormat format, const ArrayIn& options) {
             for (Cell& cell : row) {
                 poll();
                 if (convert && cell.getValue().isString()) {
-                    if (const auto number = numericText(cell.getValue().string())) cell.setValueExplicit(*number, DataType::Number);
+                    if (const auto number = numericText(cell.getValue().string()))
+                        cell.setValueExplicit(*number, DataType::Number);
                 }
                 if (!emptyCells && cell.getValue().isNull()) empty.push_back(cell.getAddress());
             }
@@ -123,7 +125,8 @@ void applyWriterOptions(Writer& writer, const ArrayIn& options) {
         if (options.read("lineEnding", s)) csv->setLineEnding(s);
         if (options.read("bom", on)) csv->setUseBom(on);
         if (options.read("encoding", s) && !s.empty()) csv->setOutputEncoding(s);
-        if (options.read("decimalSeparator", s) && !s.empty()) csv->setDecimalSeparator(singleByte(s, "Decimal separator"));
+        if (options.read("decimalSeparator", s) && !s.empty())
+            csv->setDecimalSeparator(singleByte(s, "Decimal separator"));
         if (options.read("formatted", on)) csv->setFormatValues(on);
         if (options.read("escapeFormulas", on)) csv->setEscapeFormulas(on);
         if (options.read("sheet", sheet)) csv->setSheetIndex(sheet);
@@ -217,10 +220,13 @@ ZEND_METHOD(SharpExcel_Workbook, setExceptionClasses) {
     for (std::size_t i = 0; i < kFailures; ++i) {
         zval* const name = zend_hash_str_find_deref(classes, kNames[i], std::strlen(kNames[i]));
         if (!name || Z_TYPE_P(name) == IS_NULL) continue;
-        zend_class_entry* const type = Z_TYPE_P(name) == IS_STRING ? zend_lookup_class(Z_STR_P(name)) : nullptr;  // autoloading may run PHP code
+        zend_class_entry* const type =
+            Z_TYPE_P(name) == IS_STRING ? zend_lookup_class(Z_STR_P(name)) : nullptr;  // autoloading may run PHP code
         if (EG(exception)) return;
-        if (!type || !instanceof_function(type, exceptionClass) || (type->ce_flags & (ZEND_ACC_EXPLICIT_ABSTRACT_CLASS | ZEND_ACC_IMPLICIT_ABSTRACT_CLASS))) {
-            zend_throw_exception(exceptionClass, "Exception classes must be concrete subclasses of SharpExcel\\Exception", 0);
+        if (!type || !instanceof_function(type, exceptionClass) ||
+            (type->ce_flags & (ZEND_ACC_EXPLICIT_ABSTRACT_CLASS | ZEND_ACC_IMPLICIT_ABSTRACT_CLASS))) {
+            zend_throw_exception(
+                exceptionClass, "Exception classes must be concrete subclasses of SharpExcel\\Exception", 0);
             return;
         }
         found[i] = type;
@@ -260,7 +266,8 @@ ZEND_METHOD(SharpExcel_Workbook, toString) {
     run(return_value, object, Use::Change, [&] {
         const Busy busy(object);
         const FileFormat type = IOFactory::formatFromName(viewOf(format));
-        if (type == FileFormat::Unknown) throw WriterException("Unknown file format: '" + std::string(viewOf(format)) + "'");
+        if (type == FileFormat::Unknown)
+            throw WriterException("Unknown file format: '" + std::string(viewOf(format)) + "'");
         const std::unique_ptr<Writer> writer = IOFactory::createWriter(*require(object).workbook, type);
         applyWriterOptions(*writer, ArrayIn(orEmpty(options)));
         setText(return_value, writer->saveToMemory());
@@ -280,7 +287,8 @@ ZEND_METHOD(SharpExcel_Workbook, sheetNames) {
     zend_string *data, *format = nullptr;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|S", &data, &format) == FAILURE) return;
     run(return_value, nullptr, Use::Read, [&] {
-        const std::vector<std::string> names = IOFactory::createReader(formatOf(data, format))->listWorksheetNamesFromMemory(viewOf(data));
+        const std::vector<std::string> names =
+            IOFactory::createReader(formatOf(data, format))->listWorksheetNamesFromMemory(viewOf(data));
         ListOut list(return_value, names.size());
         for (const std::string& name : names) list.text(name);
     });
@@ -291,14 +299,16 @@ ZEND_METHOD(SharpExcel_Workbook, sheetNames) {
 ZEND_METHOD(SharpExcel_Workbook, getSheetCount) {
     SHARPEXCEL_BOOK;
     if (zend_parse_parameters_none() == FAILURE) return;
-    run(return_value, object, Use::Read, [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getSheetCount())); });
+    run(return_value, object, Use::Read,
+        [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getSheetCount())); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, getSheet) {
     SHARPEXCEL_BOOK;
     zend_long index;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l", &index) == FAILURE) return;
-    run(return_value, object, Use::Read, [&] { makeSheet(return_value, object, require(object).workbook->getSheet(indexOf(index))); });
+    run(return_value, object, Use::Read,
+        [&] { makeSheet(return_value, object, require(object).workbook->getSheet(indexOf(index))); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, findSheet) {
@@ -306,7 +316,8 @@ ZEND_METHOD(SharpExcel_Workbook, findSheet) {
     zend_string* title;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &title) == FAILURE) return;
     run(return_value, object, Use::Read, [&] {
-        if (Worksheet* sheet = require(object).workbook->getSheetByName(viewOf(title))) makeSheet(return_value, object, *sheet);
+        if (Worksheet* sheet = require(object).workbook->getSheetByName(viewOf(title)))
+            makeSheet(return_value, object, *sheet);
     });
 }
 
@@ -317,7 +328,8 @@ ZEND_METHOD(SharpExcel_Workbook, createSheet) {
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "|Sl", &title, &index) == FAILURE) return;
     run(return_value, object, Use::Change, [&] {
         Workbook& book = *require(object).workbook;
-        makeSheet(return_value, object, book.createSheet(title ? std::string(viewOf(title)) : std::string(), positionOf(index)));
+        makeSheet(return_value, object,
+            book.createSheet(title ? std::string(viewOf(title)) : std::string(), positionOf(index)));
     });
 }
 
@@ -330,7 +342,8 @@ ZEND_METHOD(SharpExcel_Workbook, copySheet) {
     run(return_value, object, Use::Change, [&] {
         const Worksheet& from = resolve(sheetOf(Z_OBJ_P(source)));
         Workbook& book = *require(object).workbook;
-        makeSheet(return_value, object, book.copySheet(from, title ? std::string(viewOf(title)) : std::string(), positionOf(index)));
+        makeSheet(return_value, object,
+            book.copySheet(from, title ? std::string(viewOf(title)) : std::string(), positionOf(index)));
     });
 }
 
@@ -341,7 +354,8 @@ ZEND_METHOD(SharpExcel_Workbook, removeSheet) {
     run(return_value, object, Use::Change, [&] {
         Book& book = require(object);
         const Worksheet& sheet = book.workbook->getSheet(indexOf(index));
-        if (book.workbook->getSheetCount() > 1) book.forget(sheet);  // the last one cannot be deleted; the exception is thrown below
+        if (book.workbook->getSheetCount() > 1)
+            book.forget(sheet);  // the last one cannot be deleted; the exception is thrown below
         book.workbook->removeSheetByIndex(indexOf(index));
     });
 }
@@ -356,7 +370,8 @@ ZEND_METHOD(SharpExcel_Workbook, moveSheet) {
 ZEND_METHOD(SharpExcel_Workbook, getActiveSheetIndex) {
     SHARPEXCEL_BOOK;
     if (zend_parse_parameters_none() == FAILURE) return;
-    run(return_value, object, Use::Read, [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getActiveSheetIndex())); });
+    run(return_value, object, Use::Read,
+        [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getActiveSheetIndex())); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, setActiveSheetIndex) {
@@ -391,7 +406,9 @@ ZEND_METHOD(SharpExcel_Workbook, setName) {
     zend_string *name, *formula, *comment = nullptr;
     zval* scope = nullptr;
     sharpexcel_bool hidden = 0;
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "SS|O!bS", &name, &formula, &scope, worksheetClass, &hidden, &comment) == FAILURE) return;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "SS|O!bS", &name, &formula, &scope, worksheetClass, &hidden, &comment) ==
+        FAILURE)
+        return;
     run(return_value, object, Use::Change, [&] {
         DefinedName added{std::string(viewOf(name)), std::string(viewOf(formula)), sheetIn(object, scope), hidden != 0};
         if (comment) added.comment = viewOf(comment);
@@ -404,14 +421,16 @@ ZEND_METHOD(SharpExcel_Workbook, removeName) {
     zend_string* name;
     zval* scope = nullptr;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|O!", &name, &scope, worksheetClass) == FAILURE) return;
-    run(return_value, object, Use::Change, [&] { require(object).workbook->removeDefinedName(viewOf(name), sheetIn(object, scope)); });
+    run(return_value, object, Use::Change,
+        [&] { require(object).workbook->removeDefinedName(viewOf(name), sheetIn(object, scope)); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, get) {
     SHARPEXCEL_BOOK;
     zend_string* group;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &group) == FAILURE) return;
-    run(return_value, object, Use::Read, [&] { getBookSettings(return_value, *require(object).workbook, viewOf(group)); });
+    run(return_value, object, Use::Read,
+        [&] { getBookSettings(return_value, *require(object).workbook, viewOf(group)); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, set) {
@@ -450,7 +469,8 @@ ZEND_METHOD(SharpExcel_Workbook, applyDefaultStyle) {
 ZEND_METHOD(SharpExcel_Workbook, getStyleCount) {
     SHARPEXCEL_BOOK;
     if (zend_parse_parameters_none() == FAILURE) return;
-    run(return_value, object, Use::Read, [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getStyleCount())); });
+    run(return_value, object, Use::Read,
+        [&] { ZVAL_LONG(return_value, static_cast<zend_long>(require(object).workbook->getStyleCount())); });
 }
 
 ZEND_METHOD(SharpExcel_Workbook, getStyleByIndex) {
@@ -471,7 +491,8 @@ ZEND_METHOD(SharpExcel_Workbook, calculate) {
     zend_string *formula, *cell = nullptr;
     zval* sheet = nullptr;
     sharpexcel_bool asArray = 0;
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|O!Sb", &formula, &sheet, worksheetClass, &cell, &asArray) == FAILURE) return;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|O!Sb", &formula, &sheet, worksheetClass, &cell, &asArray) == FAILURE)
+        return;
     run(return_value, object, Use::Change, [&] {
         const Busy busy(object);
         Workbook& book = *require(object).workbook;
@@ -510,17 +531,22 @@ ZEND_METHOD(SharpExcel_Workbook, registerFunction) {
     run(return_value, object, Use::Change, [&] {
         Book& book = require(object);
         const std::string_view given = viewOf(name);
-        const auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || static_cast<unsigned char>(c) >= 0x80; };
+        const auto letter = [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' ||
+                static_cast<unsigned char>(c) >= 0x80;
+        };
         const auto part = [&](char c) { return letter(c) || (c >= '0' && c <= '9') || c == '.'; };
         if (given.empty() || given.size() > 255 || !letter(given[0]) || !std::all_of(given.begin(), given.end(), part))
             throw Exception("Invalid function name: '" + std::string(given) + "'");
-        if (least < 0 || least > 255 || most < -1 || most > 255 || (most != -1 && most < least)) throw Exception("Invalid number of arguments");
+        if (least < 0 || least > 255 || most < -1 || most > 255 || (most != -1 && most < least))
+            throw Exception("Invalid number of arguments");
         const std::string key = text::upper(given);
         const auto known = book.functions.find(key);
         const std::size_t slot = known != book.functions.end() ? known->second : book.callables.size();
         book.callables.reserve(slot + 1);
-        book.workbook->getCalculation().registerFunction(std::string(given), static_cast<int>(least), static_cast<int>(most),
-                                                         [object, slot](const std::vector<CellArray>& arguments) { return callFunction(object, slot, arguments); });
+        book.workbook->getCalculation().registerFunction(std::string(given), static_cast<int>(least),
+            static_cast<int>(most),
+            [object, slot](const std::vector<CellArray>& arguments) { return callFunction(object, slot, arguments); });
         if (known != book.functions.end()) {
             ZVAL_COPY_VALUE(&replaced, &book.callables[slot]);
             ZVAL_COPY(&book.callables[slot], callable);

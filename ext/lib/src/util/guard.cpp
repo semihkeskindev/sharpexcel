@@ -10,9 +10,7 @@
 
 namespace sharpexcel {
 
-namespace {
-thread_local InterruptHandler interruptHandler = nullptr;
-}  // namespace
+namespace { thread_local InterruptHandler interruptHandler = nullptr; }  // namespace
 
 void setInterruptHandler(InterruptHandler handler) noexcept { interruptHandler = handler; }
 
@@ -24,7 +22,7 @@ void checkInterrupt() {
 
 void Budget::exceeded() const {
     throw LimitException("The file expands to more than " + std::to_string(limit_ >> 20) +
-                         " MB; refusing to read it (see Reader::setMaxExpandedSize)");
+        " MB; refusing to read it (see Reader::setMaxExpandedSize)");
 }
 
 namespace {
@@ -60,7 +58,8 @@ struct SipState {
 
 std::uint64_t hashBytes(std::string_view bytes) noexcept {
     static const HashKey key;
-    SipState s{key.k0 ^ 0x736F6D6570736575u, key.k1 ^ 0x646F72616E646F6Du, key.k0 ^ 0x6C7967656E657261u, key.k1 ^ 0x7465646279746573u};
+    SipState s{key.k0 ^ 0x736F6D6570736575u, key.k1 ^ 0x646F72616E646F6Du, key.k0 ^ 0x6C7967656E657261u,
+        key.k1 ^ 0x7465646279746573u};
     const auto* p = reinterpret_cast<const unsigned char*>(bytes.data());
     std::size_t left = bytes.size();
     const auto word = [](const unsigned char* q, std::size_t n) noexcept {

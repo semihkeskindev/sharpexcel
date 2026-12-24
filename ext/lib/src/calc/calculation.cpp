@@ -43,7 +43,8 @@ std::vector<std::string> Calculation::getFunctionNames() {
 
 static const calc::FunctionInfo* lookUp(std::string_view name) {
     std::string upper(name);
-    std::transform(upper.begin(), upper.end(), upper.begin(), [](char c) { return static_cast<char>(c >= 'a' && c <= 'z' ? c - 32 : c); });
+    std::transform(upper.begin(), upper.end(), upper.begin(),
+        [](char c) { return static_cast<char>(c >= 'a' && c <= 'z' ? c - 32 : c); });
     return calc::findFunction(upper);
 }
 

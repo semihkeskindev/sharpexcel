@@ -15,10 +15,10 @@ namespace sharpexcel::formula {
 /// Inserting or deleting rows or columns on a sheet.
 struct StructuralEdit {
     std::string sheet;
-    bool rows = true;        ///< false: columns
-    std::uint32_t at = 1;    ///< the row/column where the operation starts
+    bool rows = true;      ///< false: columns
+    std::uint32_t at = 1;  ///< the row/column where the operation starts
     std::uint32_t count = 1;
-    bool insert = true;      ///< false: deletion
+    bool insert = true;  ///< false: deletion
 
     /// Moves a single position; nullopt if it was deleted or pushed off the sheet.
     std::optional<std::uint32_t> moved(std::uint32_t position) const noexcept;
@@ -64,6 +64,7 @@ private:
 };
 
 /// Table1[Amount] → Data!$D$2:$D$20, Table1[[#This Row],[Quantity]] → $C5. cell: the cell of the formula.
-std::string resolveTables(std::string_view formula, const TableSet& tables, std::string_view ownSheet, const std::optional<CellAddress>& cell);
+std::string resolveTables(std::string_view formula, const TableSet& tables, std::string_view ownSheet,
+    const std::optional<CellAddress>& cell);
 
 }  // namespace sharpexcel::formula

@@ -143,7 +143,8 @@ std::string cellText(std::string s) {
         }
         s.resize(at);
     }
-    if (s.find('\r') != std::string::npos) s = text::replaceAll(text::replaceAll(std::move(s), "\r\n", "\n"), "\r", "\n");
+    if (s.find('\r') != std::string::npos)
+        s = text::replaceAll(text::replaceAll(std::move(s), "\r\n", "\n"), "\r", "\n");
     return s;
 }
 
@@ -232,7 +233,8 @@ zval* ListOut::slot() {
 
 ArrayIn::ArrayIn(const zval* array, const char* what) {
     array = plain(array);
-    if (Z_TYPE_P(array) != IS_ARRAY) throw Exception(std::string("Expected an array for ") + what + ", got " + zend_zval_type_name(array));
+    if (Z_TYPE_P(array) != IS_ARRAY)
+        throw Exception(std::string("Expected an array for ") + what + ", got " + zend_zval_type_name(array));
     table_ = Z_ARRVAL_P(array);
 }
 zval* ArrayIn::find(const char* key) const {
@@ -269,9 +271,8 @@ namespace {
 template <class F>
 void each(HashTable* table, F&& f) {
     zval* item;
-    ZEND_HASH_FOREACH_VAL(table, item) {
-        f(static_cast<const zval*>(plain(item)));
-    } ZEND_HASH_FOREACH_END();
+    ZEND_HASH_FOREACH_VAL(table, item) { f(static_cast<const zval*>(plain(item))); }
+    ZEND_HASH_FOREACH_END();
 }
 
 /// Converts the name of an option to its enumerator; an unknown name is an error.
@@ -397,7 +398,8 @@ void setStyle(zval* out, const Style& s, const Workbook& book) {
         fill.text("type", fillName(s.fill.type));
         fill.number("rotation", s.fill.rotation);
         const bool empty = s.fill.type == FillType::None;
-        setColor(fill, "startcolor", empty && s.fill.startColor.isAuto() ? Color::argb(0xFFFFFFFF) : s.fill.startColor, book);
+        setColor(fill, "startcolor", empty && s.fill.startColor.isAuto() ? Color::argb(0xFFFFFFFF) : s.fill.startColor,
+            book);
         setColor(fill, "endcolor", s.fill.endColor, book);
     }
     {
@@ -433,7 +435,8 @@ void setStyle(zval* out, const Style& s, const Workbook& book) {
 static const zval* subarray(const ArrayIn& in, const char* key) {
     const zval* v = in.find(key);
     if (!v || Z_TYPE_P(v) == IS_NULL) return nullptr;
-    if (Z_TYPE_P(v) != IS_ARRAY) throw Exception(std::string("Expected an array for ") + key + ", got " + zend_zval_type_name(v));
+    if (Z_TYPE_P(v) != IS_ARRAY)
+        throw Exception(std::string("Expected an array for ") + key + ", got " + zend_zval_type_name(v));
     return v;
 }
 
@@ -509,9 +512,12 @@ void applyStyle(Style& s, const zval* values, unsigned edges) {
         if (a.read("indent", s.alignment.indent)) {
             s.alignment.indent = std::clamp(s.alignment.indent, 0, 250);
             const auto h = s.alignment.horizontal;
-            if (s.alignment.indent > 0 && h != HorizontalAlignment::General && h != HorizontalAlignment::Left && h != HorizontalAlignment::Right) s.alignment.indent = 0;
+            if (s.alignment.indent > 0 && h != HorizontalAlignment::General && h != HorizontalAlignment::Left &&
+                h != HorizontalAlignment::Right)
+                s.alignment.indent = 0;
         }
-        if (a.read("readorder", s.alignment.readingOrder)) s.alignment.readingOrder = std::clamp(s.alignment.readingOrder, 0, 2);
+        if (a.read("readorder", s.alignment.readingOrder))
+            s.alignment.readingOrder = std::clamp(s.alignment.readingOrder, 0, 2);
     }
     if (const zval* format = subarray(in, "numberformat")) {
         std::string code;
@@ -554,12 +560,14 @@ DifferentialStyle differentialOf(const zval* values) {
         Fill result;
         std::string type;
         if (f.read("type", type) && !type.empty()) result.type = fillOf(type);
-        const bool start = readColor(f, "startcolor", result.startColor), end = readColor(f, "endcolor", result.endColor), both = readColor(f, "color", result.startColor);
+        const bool start = readColor(f, "startcolor", result.startColor),
+                   end = readColor(f, "endcolor", result.endColor), both = readColor(f, "color", result.startColor);
         if (start || end || both || result.type != FillType::None) {
             // Excel reads the solid fill of a conditional format from the "end" color, and PHPExcel code mostly
             // sets only that one too.
             if (result.type == FillType::None) result.type = FillType::Solid;
-            if (result.type == FillType::Solid && end && (!start || result.startColor.isAuto())) result.startColor = result.endColor;
+            if (result.type == FillType::Solid && end && (!start || result.startColor.isAuto()))
+                result.startColor = result.endColor;
             d.fill = result;
         }
     }
@@ -655,7 +663,8 @@ void setPair(ArrayOut& a, const char* key, const std::optional<std::pair<std::ui
     ZVAL_LONG(item.slot(), pair->second);
 }
 
-void readPair(const ArrayIn& in, const char* key, std::optional<std::pair<std::uint32_t, std::uint32_t>>& target, std::uint32_t most) {
+void readPair(const ArrayIn& in, const char* key, std::optional<std::pair<std::uint32_t, std::uint32_t>>& target,
+    std::uint32_t most) {
     const zval* v = in.find(key);
     if (!v) return;
     target.reset();
@@ -664,7 +673,8 @@ void readPair(const ArrayIn& in, const char* key, std::optional<std::pair<std::u
     each(Z_ARRVAL_P(v), [&](const zval* item) { numbers.push_back(integerOf(item)); });
     if (numbers.size() < 2 || numbers[0] <= 0 || numbers[1] <= 0) return;
     if (numbers[0] > most || numbers[1] > most) throw Exception(std::string("Out of range: ") + key);
-    target.emplace(static_cast<std::uint32_t>(std::min(numbers[0], numbers[1])), static_cast<std::uint32_t>(std::max(numbers[0], numbers[1])));
+    target.emplace(static_cast<std::uint32_t>(std::min(numbers[0], numbers[1])),
+        static_cast<std::uint32_t>(std::max(numbers[0], numbers[1])));
 }
 
 void getPage(zval* out, const PageSetup& p) {
@@ -712,13 +722,14 @@ void setPage(PageSetup& p, const ArrayIn& in) {
     readPair(in, "repeatColumns", p.repeatColumns, kMaxColumn);
 }
 
-constexpr std::pair<const char*, double PageMargins::*> kMargins[] = {
-    {"left", &PageMargins::left}, {"right", &PageMargins::right}, {"top", &PageMargins::top},
-    {"bottom", &PageMargins::bottom}, {"header", &PageMargins::header}, {"footer", &PageMargins::footer}};
+constexpr std::pair<const char*, double PageMargins::*> kMargins[] = {{"left", &PageMargins::left},
+    {"right", &PageMargins::right}, {"top", &PageMargins::top}, {"bottom", &PageMargins::bottom},
+    {"header", &PageMargins::header}, {"footer", &PageMargins::footer}};
 
-constexpr std::pair<const char*, std::string HeaderFooter::*> kHeaders[] = {
-    {"oddHeader", &HeaderFooter::oddHeader}, {"oddFooter", &HeaderFooter::oddFooter}, {"evenHeader", &HeaderFooter::evenHeader},
-    {"evenFooter", &HeaderFooter::evenFooter}, {"firstHeader", &HeaderFooter::firstHeader}, {"firstFooter", &HeaderFooter::firstFooter}};
+constexpr std::pair<const char*, std::string HeaderFooter::*> kHeaders[] = {{"oddHeader", &HeaderFooter::oddHeader},
+    {"oddFooter", &HeaderFooter::oddFooter}, {"evenHeader", &HeaderFooter::evenHeader},
+    {"evenFooter", &HeaderFooter::evenFooter}, {"firstHeader", &HeaderFooter::firstHeader},
+    {"firstFooter", &HeaderFooter::firstFooter}};
 
 void getProtection(zval* out, const SheetProtection& p) {
     ArrayOut a(out, 20);
@@ -727,7 +738,8 @@ void getProtection(zval* out, const SheetProtection& p) {
     a.boolean("scenarios", p.protectScenarios);
     a.text("password", p.passwordHash);
     // Flags have the same meaning as in the file: true = forbidden (PHPExcel stores them this way too).
-    for (const ooxml::ProtectionFlag& flag : ooxml::kProtectionFlags) a.boolean(std::string(flag.name).c_str(), !(p.*flag.allow));
+    for (const ooxml::ProtectionFlag& flag : ooxml::kProtectionFlags)
+        a.boolean(std::string(flag.name).c_str(), !(p.*flag.allow));
 }
 
 void setProtection(SheetProtection& p, const ArrayIn& in) {
@@ -767,7 +779,9 @@ void readPositions(const ArrayIn& in, const char* key, std::vector<std::uint32_t
     target = std::move(positions);
 }
 
-[[noreturn]] void unknownGroup(std::string_view group) { throw Exception("Unknown settings group: '" + std::string(group) + "'"); }
+[[noreturn]] void unknownGroup(std::string_view group) {
+    throw Exception("Unknown settings group: '" + std::string(group) + "'");
+}
 
 }  // namespace
 
@@ -851,11 +865,15 @@ void setSheetSettings(Worksheet& s, std::string_view group, const zval* values) 
 namespace {
 
 constexpr std::pair<const char*, std::string DocumentProperties::*> kProperties[] = {
-    {"creator", &DocumentProperties::creator}, {"lastModifiedBy", &DocumentProperties::lastModifiedBy}, {"title", &DocumentProperties::title},
-    {"subject", &DocumentProperties::subject}, {"description", &DocumentProperties::description}, {"keywords", &DocumentProperties::keywords},
-    {"category", &DocumentProperties::category}, {"company", &DocumentProperties::company}, {"manager", &DocumentProperties::manager}};
+    {"creator", &DocumentProperties::creator}, {"lastModifiedBy", &DocumentProperties::lastModifiedBy},
+    {"title", &DocumentProperties::title}, {"subject", &DocumentProperties::subject},
+    {"description", &DocumentProperties::description}, {"keywords", &DocumentProperties::keywords},
+    {"category", &DocumentProperties::category}, {"company", &DocumentProperties::company},
+    {"manager", &DocumentProperties::manager}};
 
-std::time_t timeOf(const zval* v) { return static_cast<std::time_t>(std::clamp<zend_long>(integerOf(v), -62135596800, 253402300799)); }
+std::time_t timeOf(const zval* v) {
+    return static_cast<std::time_t>(std::clamp<zend_long>(integerOf(v), -62135596800, 253402300799));
+}
 
 }  // namespace
 
@@ -988,7 +1006,8 @@ void readCommon(D& d, const ArrayIn& in, const Workbook& book) {
     if (int level = 0; in.read("outlineLevel", level)) d.setOutlineLevel(level);
     in.read("collapsed", d.collapsed);
     if (int style = 0; in.read("style", style)) {
-        if (style < 0 || static_cast<std::size_t>(style) >= book.getStyleCount()) throw Exception("Style index out of range");
+        if (style < 0 || static_cast<std::size_t>(style) >= book.getStyleCount())
+            throw Exception("Style index out of range");
         d.styleIndex = static_cast<std::uint32_t>(style);
     }
 }
@@ -1037,7 +1056,8 @@ Comment commentOf(const zval* values) {
     const ArrayIn in(values, "comment");
     Comment c;
     in.read("author", c.author);
-    if (const zval* runs = in.find("text"); runs && Z_TYPE_P(runs) != IS_NULL) c.text = Z_TYPE_P(runs) == IS_ARRAY ? richTextOf(runs) : RichText(textOf(runs));
+    if (const zval* runs = in.find("text"); runs && Z_TYPE_P(runs) != IS_NULL)
+        c.text = Z_TYPE_P(runs) == IS_ARRAY ? richTextOf(runs) : RichText(textOf(runs));
     if (in.read("width", c.width)) c.width = std::clamp(c.width, 10, 5000);
     if (in.read("height", c.height)) c.height = std::clamp(c.height, 10, 5000);
     in.read("visible", c.visible);
@@ -1047,8 +1067,9 @@ Comment commentOf(const zval* values) {
 
 namespace {
 constexpr std::pair<const char*, std::string DataValidation::*> kValidationTexts[] = {
-    {"formula1", &DataValidation::formula1}, {"formula2", &DataValidation::formula2}, {"errorTitle", &DataValidation::errorTitle},
-    {"error", &DataValidation::error}, {"promptTitle", &DataValidation::promptTitle}, {"prompt", &DataValidation::prompt}};
+    {"formula1", &DataValidation::formula1}, {"formula2", &DataValidation::formula2},
+    {"errorTitle", &DataValidation::errorTitle}, {"error", &DataValidation::error},
+    {"promptTitle", &DataValidation::promptTitle}, {"prompt", &DataValidation::prompt}};
 }  // namespace
 
 void setValidation(zval* out, const std::vector<CellRange>& ranges, const DataValidation& v) {
@@ -1186,7 +1207,8 @@ ConditionalFormat conditionalOf(const zval* values) {
         if (const zval* colors = r.find("colors"); colors && Z_TYPE_P(colors) == IS_ARRAY) {
             each(Z_ARRVAL_P(colors), [&](const zval* c) { rule.colors.push_back(Color(textOf(c))); });
         }
-        if (const zval* style = r.find("style"); style && Z_TYPE_P(style) == IS_ARRAY) rule.style = differentialOf(style);
+        if (const zval* style = r.find("style"); style && Z_TYPE_P(style) == IS_ARRAY)
+            rule.style = differentialOf(style);
         format.rules.push_back(std::move(rule));
     });
     return format;
@@ -1196,9 +1218,10 @@ ConditionalFormat conditionalOf(const zval* values) {
 // ---------------------------------------------------------------------------------------------------------------
 
 namespace {
-constexpr std::pair<const char*, int AutoFilter::DateGroup::*> kDateFields[] = {
-    {"year", &AutoFilter::DateGroup::year}, {"month", &AutoFilter::DateGroup::month}, {"day", &AutoFilter::DateGroup::day},
-    {"hour", &AutoFilter::DateGroup::hour}, {"minute", &AutoFilter::DateGroup::minute}, {"second", &AutoFilter::DateGroup::second}};
+constexpr std::pair<const char*, int AutoFilter::DateGroup::*> kDateFields[] = {{"year", &AutoFilter::DateGroup::year},
+    {"month", &AutoFilter::DateGroup::month}, {"day", &AutoFilter::DateGroup::day},
+    {"hour", &AutoFilter::DateGroup::hour}, {"minute", &AutoFilter::DateGroup::minute},
+    {"second", &AutoFilter::DateGroup::second}};
 }  // namespace
 
 void setFilter(zval* out, const AutoFilter& filter) {
@@ -1259,7 +1282,8 @@ void applyFilter(Worksheet& sheet, const zval* values) {
             if (index < 1 || index > kMaxColumn) throw Exception("Filter column out of range");
             const ArrayIn c(plain(item), "filter column");
             AutoFilter::Column column;
-            if (const zval* list = c.find("values"); list && Z_TYPE_P(list) == IS_ARRAY) each(Z_ARRVAL_P(list), [&](const zval* v) { column.values.push_back(textOf(v)); });
+            if (const zval* list = c.find("values"); list && Z_TYPE_P(list) == IS_ARRAY)
+                each(Z_ARRVAL_P(list), [&](const zval* v) { column.values.push_back(textOf(v)); });
             if (const zval* list = c.find("dateGroups"); list && Z_TYPE_P(list) == IS_ARRAY) {
                 each(Z_ARRVAL_P(list), [&](const zval* g) {
                     const ArrayIn fields(g, "date group");
@@ -1290,7 +1314,8 @@ void applyFilter(Worksheet& sheet, const zval* values) {
                 column.top = limit;
             }
             filter.columns[static_cast<std::uint32_t>(index)] = std::move(column);
-        } ZEND_HASH_FOREACH_END();
+        }
+        ZEND_HASH_FOREACH_END();
     }
     sheet.getAutoFilter() = std::move(filter);
 }
@@ -1338,9 +1363,9 @@ Drawing drawingOf(const zval* values) {
 
 namespace {
 
-constexpr std::string_view kChartTypes[] = {
-    "column", "columnStacked", "columnPercent", "bar", "barStacked", "barPercent", "line", "lineMarkers", "lineStacked",
-    "area", "areaStacked", "areaPercent", "pie", "doughnut", "scatter", "scatterLines", "scatterSmooth", "radar", "radarFilled", "stock"};
+constexpr std::string_view kChartTypes[] = {"column", "columnStacked", "columnPercent", "bar", "barStacked",
+    "barPercent", "line", "lineMarkers", "lineStacked", "area", "areaStacked", "areaPercent", "pie", "doughnut",
+    "scatter", "scatterLines", "scatterSmooth", "radar", "radarFilled", "stock"};
 constexpr std::string_view kLegendPositions[] = {"none", "r", "l", "t", "b", "tr"};
 
 }  // namespace

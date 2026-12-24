@@ -47,7 +47,7 @@ double solve(const std::function<double(double)>& f, double guess, double lowest
 
 /// Least squares: y ≈ X·b (row-major, n×k). The constant term, if requested, is appended at the end.
 struct Regression {
-    std::vector<double> coefficients;   ///< x1..xk, constant
+    std::vector<double> coefficients;  ///< x1..xk, constant
     std::vector<double> standardErrors;
     double rSquared = 0;
     double standardError = 0;

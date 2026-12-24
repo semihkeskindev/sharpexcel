@@ -62,7 +62,8 @@ Worksheet& Workbook::createSheet(std::string title, int index) {
     const std::size_t at = index < 0 ? sheets_.size() : std::min(static_cast<std::size_t>(index), sheets_.size());
     sheets_.reserve(sheets_.size() + 1);
     titles_.emplace(titleKey(title), &result);
-    sheets_.insert(sheets_.begin() + static_cast<std::ptrdiff_t>(at), std::move(sheet));  // space is reserved, does not throw
+    sheets_.insert(
+        sheets_.begin() + static_cast<std::ptrdiff_t>(at), std::move(sheet));  // space is reserved, does not throw
     if (sheets_.size() > 1 && at <= active_) ++active_;
     touch();
     return result;
@@ -80,7 +81,8 @@ Worksheet& Workbook::copySheet(const Worksheet& source, std::string title, int i
             titles_.erase(it);
             break;
         }
-        sheets_.erase(sheets_.begin() + static_cast<std::ptrdiff_t>(getIndex(copy)));  // do not leave a partial copy behind
+        sheets_.erase(
+            sheets_.begin() + static_cast<std::ptrdiff_t>(getIndex(copy)));  // do not leave a partial copy behind
         active_ = active;
         throw;
     }
@@ -113,7 +115,7 @@ void Workbook::moveSheet(std::size_t from, std::size_t to) {
 const Worksheet& Workbook::getSheet(std::size_t index) const {
     if (index >= sheets_.size())
         throw Exception("Sheet index out of range: " + std::to_string(index) + " (workbook has " +
-                        std::to_string(sheets_.size()) + " sheets)");
+            std::to_string(sheets_.size()) + " sheets)");
     return *sheets_[index];
 }
 
@@ -127,7 +129,9 @@ const Worksheet* Workbook::getSheetByName(std::string_view title) const {
 }
 
 /// The length is part of the key too: "İ" becomes "i" in lower case, yet the two are different names.
-std::string Workbook::titleKey(std::string_view title) { return text::lower(title) + '/' + std::to_string(title.size()); }
+std::string Workbook::titleKey(std::string_view title) {
+    return text::lower(title) + '/' + std::to_string(title.size());
+}
 
 Worksheet* Workbook::getSheetByName(std::string_view title) {
     return const_cast<Worksheet*>(static_cast<const Workbook*>(this)->getSheetByName(title));
@@ -155,7 +159,7 @@ void checkName(const std::string& name) {
     for (std::size_t i = 0; i < name.size() && valid; ++i) {
         const char c = name[i];
         const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '\\' ||
-                            static_cast<unsigned char>(c) >= 0x80;
+            static_cast<unsigned char>(c) >= 0x80;
         valid = letter || (i > 0 && (text::isDigit(c) || c == '.' || c == '?'));
     }
     formula::CellRef ref;

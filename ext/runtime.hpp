@@ -57,8 +57,8 @@ enum class Failure { General, Reader, Writer, Calculation, Memory };
 constexpr std::size_t kFailures = 5;
 
 struct BookObject {
-    Book* book;  ///< nullptr if the constructor did not run
-    int busy;    ///< a calculation that calls back into PHP code is in progress
+    Book* book;                               ///< nullptr if the constructor did not run
+    int busy;                                 ///< a calculation that calls back into PHP code is in progress
     zend_class_entry* exceptions[kFailures];  ///< setExceptionClasses; nullptr: SharpExcel\\...Exception
     zend_object std;
 };
@@ -71,11 +71,17 @@ struct SheetObject {
     zend_object std;
 };
 
-inline BookObject* bookOf(zend_object* object) { return reinterpret_cast<BookObject*>(reinterpret_cast<char*>(object) - offsetof(BookObject, std)); }
-inline SheetObject* sheetOf(zend_object* object) { return reinterpret_cast<SheetObject*>(reinterpret_cast<char*>(object) - offsetof(SheetObject, std)); }
+inline BookObject* bookOf(zend_object* object) {
+    return reinterpret_cast<BookObject*>(reinterpret_cast<char*>(object) - offsetof(BookObject, std));
+}
+inline SheetObject* sheetOf(zend_object* object) {
+    return reinterpret_cast<SheetObject*>(reinterpret_cast<char*>(object) - offsetof(SheetObject, std));
+}
 
 /// The workbook the handle belongs to; nullptr for a handle that was not constructed.
-inline BookObject* ownerOf(SheetObject* object) { return Z_TYPE(object->owner) == IS_OBJECT ? bookOf(Z_OBJ(object->owner)) : nullptr; }
+inline BookObject* ownerOf(SheetObject* object) {
+    return Z_TYPE(object->owner) == IS_OBJECT ? bookOf(Z_OBJ(object->owner)) : nullptr;
+}
 /// The workbook of the object; sharpexcel::Exception if it was not constructed.
 Book& require(BookObject* object);
 /// The sheet the handle points to; sharpexcel::Exception if it was deleted.
@@ -112,18 +118,18 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
 /// contain objects with destructors.
 template <class Body>
 void run(zval* returnValue, BookObject* book, Use use, Body&& body) {
-    runImplementation(returnValue, book, use, [](void* context) { (*static_cast<std::remove_reference_t<Body>*>(context))(); }, &body);
+    runImplementation(
+        returnValue, book, use, [](void* context) { (*static_cast<std::remove_reference_t<Body>*>(context))(); },
+        &body);
 }
 
 /// A step that needs Zend memory. No object with a destructor may be alive inside f.
 template <class F>
 void protect(F&& f) {
     volatile bool failed = false;
-    zend_try {
-        f();
-    } zend_catch {
-        failed = true;
-    } zend_end_try();
+    zend_try { f(); }
+    zend_catch { failed = true; }
+    zend_end_try();
     if (failed) throw Bailout();
 }
 

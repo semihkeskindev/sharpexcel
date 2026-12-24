@@ -20,7 +20,10 @@ namespace {
 std::string sample(FileFormat format) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t r = 1; r <= 30; ++r) s.setCellValue(1, r, "text " + std::to_string(r)).setCellValue(2, r, r * 1.5).setCellValue(3, r, "=B" + std::to_string(r) + "*2");
+    for (std::uint32_t r = 1; r <= 30; ++r)
+        s.setCellValue(1, r, "text " + std::to_string(r))
+            .setCellValue(2, r, r * 1.5)
+            .setCellValue(3, r, "=B" + std::to_string(r) + "*2");
     s.getStyle("A1:C1").getFont().setBold();
     s.mergeCells("E1:F2");
     s.getComment("A1") = Comment("not");
@@ -114,7 +117,8 @@ TEST(damaged_xls) {
 TEST(truncated_files) {
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods}) {
         const std::string original = sample(format);
-        for (std::size_t n = 0; n < original.size(); n += 1 + original.size() / 60) survives(format, original.substr(0, n));
+        for (std::size_t n = 0; n < original.size(); n += 1 + original.size() / 60)
+            survives(format, original.substr(0, n));
         THROWS(IOFactory::createReader(format)->loadFromMemory(""), Exception);
         THROWS(IOFactory::createReader(format)->loadFromMemory("this is not a spreadsheet"), Exception);
     }
@@ -126,7 +130,8 @@ TEST(wrong_format) {
     THROWS(OdsReader().loadFromMemory(sample(FileFormat::Xlsx)), ReaderException);
     // An encrypted xlsx is inside an OLE container; the error has to say so.
     try {
-        XlsxReader().loadFromMemory(ole::write({{"EncryptedPackage", std::string(5000, 'x')}, {"EncryptionInfo", "x"}}));
+        XlsxReader().loadFromMemory(
+            ole::write({{"EncryptedPackage", std::string(5000, 'x')}, {"EncryptionInfo", "x"}}));
         CHECK(false);
     } catch (const ReaderException& e) {
         CHECK(std::string(e.what()).find("password") != std::string::npos);
@@ -138,15 +143,16 @@ TEST(malicious_content) {
     zip::ZipWriter ods;
     ods.add("mimetype", "application/vnd.oasis.opendocument.spreadsheet", false);
     ods.add("content.xml",
-            "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" "
-            "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:body><office:spreadsheet><table:table table:name=\"a\">"
-            "<table:table-row table:number-rows-repeated=\"1048576\"><table:table-cell table:number-columns-repeated=\"16384\" office:value-type=\"float\" office:value=\"1\">"
-            "<text:p>1</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>");
+        "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" "
+        "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:body><office:spreadsheet><table:table table:name=\"a\">"
+        "<table:table-row table:number-rows-repeated=\"1048576\"><table:table-cell table:number-columns-repeated=\"16384\" office:value-type=\"float\" office:value=\"1\">"
+        "<text:p>1</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>");
     THROWS(OdsReader().loadFromMemory(ods.finish()), ReaderException);
 
     // Nested entity definitions (billion laughs) are not expanded.
     zip::ZipWriter xlsx;
-    xlsx.add("xl/workbook.xml", "<!DOCTYPE a [<!ENTITY b \"xxxxxxxxxx\"><!ENTITY c \"&b;&b;&b;&b;&b;&b;\">]><workbook><sheets><sheet name=\"&c;\" sheetId=\"1\"/></sheets></workbook>");
+    xlsx.add("xl/workbook.xml",
+        "<!DOCTYPE a [<!ENTITY b \"xxxxxxxxxx\"><!ENTITY c \"&b;&b;&b;&b;&b;&b;\">]><workbook><sheets><sheet name=\"&c;\" sheetId=\"1\"/></sheets></workbook>");
     survives(FileFormat::Xlsx, xlsx.finish());
 
     // A deeply nested formula does not overflow the stack.
@@ -174,33 +180,46 @@ constexpr double kSlowdown = __has_feature(address_sanitizer) ? 10 : 1;
 #else
 constexpr double kSlowdown = 1;
 #endif
-const double kPatience = (std::getenv("SHARPEXCEL_PATIENCE") ? std::atof(std::getenv("SHARPEXCEL_PATIENCE")) : 20) * kSlowdown;
+const double kPatience =
+    (std::getenv("SHARPEXCEL_PATIENCE") ? std::atof(std::getenv("SHARPEXCEL_PATIENCE")) : 20) * kSlowdown;
 
 }  // namespace
 
 // Every function with every kind of argument. For a long run: SHARPEXCEL_ROUNDS=3000 ./sharpexcel_tests
 // every_function
 TEST(every_function_with_every_value) {
-    static constexpr const char* kValues[] = {
-        "1", "0", "-1", "2.5", "3", "10", "1E+300", "-1E+300", "1E-300", "9007199254740993", "2147483647", "-2147483648", "4294967296", "1E+9",
-        "32768", "0.5", "1%", "\"\"", "\"a\"", "\"5\"", "\" 1 \"", "\"A1\"", "\"*\"", "\"R1C1\"", "\"dd.mm.yyyy\"", "\"2026-12-24\"", "\"1+2i\"",
-        "\"FF\"", "\"<>\"", "TRUE", "FALSE", "NA()", "1/0", "#REF!", "", "A1", "B3", "E9", "F1", "A1:C4", "A1:A4", "A2:C2", "A:A", "1:1", "A1:XFD1048576",
-        "E5:F9", "{1,2;3,4}", "{1}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)", "S2!A1", "Missing!A1", "Sheet1:S2!A1", "A1:C4 B2:B9", "A1 C9",
-        "AREA", "CONSTANT", "NOSUCHNAME", "NOSUCHFN(1)", "MINE(1,A1:B2)", "INDIRECT(\"A1:B2\")", "OFFSET(A1,1,1,2,2)", "ROW(A1:A3)", "A1:A3*2",
-        "TRANSPOSE(A1:C2)", "IF({1,0},A1:A2,B1:B2)", "MMULT(A1:B2,{1E+300,-1E+300;1E+300,1E+300})", "46015", "2958465", "2958466", "-46015", "-A1:A3"};
+    static constexpr const char* kValues[] = {"1", "0", "-1", "2.5", "3", "10", "1E+300", "-1E+300", "1E-300",
+        "9007199254740993", "2147483647", "-2147483648", "4294967296", "1E+9", "32768", "0.5", "1%", "\"\"", "\"a\"",
+        "\"5\"", "\" 1 \"", "\"A1\"", "\"*\"", "\"R1C1\"", "\"dd.mm.yyyy\"", "\"2026-12-24\"", "\"1+2i\"", "\"FF\"",
+        "\"<>\"", "TRUE", "FALSE", "NA()", "1/0", "#REF!", "", "A1", "B3", "E9", "F1", "A1:C4", "A1:A4", "A2:C2", "A:A",
+        "1:1", "A1:XFD1048576", "E5:F9", "{1,2;3,4}", "{1}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)",
+        "S2!A1", "Missing!A1", "Sheet1:S2!A1", "A1:C4 B2:B9", "A1 C9", "AREA", "CONSTANT", "NOSUCHNAME", "NOSUCHFN(1)",
+        "MINE(1,A1:B2)", "INDIRECT(\"A1:B2\")", "OFFSET(A1,1,1,2,2)", "ROW(A1:A3)", "A1:A3*2", "TRANSPOSE(A1:C2)",
+        "IF({1,0},A1:A2,B1:B2)", "MMULT(A1:B2,{1E+300,-1E+300;1E+300,1E+300})", "46015", "2958465", "2958466", "-46015",
+        "-A1:A3"};
     const char* const request = std::getenv("SHARPEXCEL_ROUNDS");
     const int rounds = request ? std::max(1, std::atoi(request)) : 12;
     std::mt19937 random(static_cast<std::mt19937::result_type>(rounds));
 
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", 1).setCellValue("B1", "bir").setCellValue("C1", true).setCellValue("A2", 2).setCellValue("B2", 5).setCellValue("A3", 3);
-    s.setCellValue("B3", "=1/0").setCellValue("C3", "=A1+1").setCellValue("A4", "=NA()").setCellValue("B4", -4.5).setCellValue("C4", "1E+300");
+    s.setCellValue("A1", 1)
+        .setCellValue("B1", "bir")
+        .setCellValue("C1", true)
+        .setCellValue("A2", 2)
+        .setCellValue("B2", 5)
+        .setCellValue("A3", 3);
+    s.setCellValue("B3", "=1/0")
+        .setCellValue("C3", "=A1+1")
+        .setCellValue("A4", "=NA()")
+        .setCellValue("B4", -4.5)
+        .setCellValue("C4", "1E+300");
     wb.createSheet("S2").setCellValue("A1", 7);
     wb.addDefinedName({"AREA", "Sheet1!$A$1:$B$2"});
     wb.addDefinedName({"CONSTANT", "5"});
     Calculation& calculation = wb.getCalculation();
-    calculation.registerFunction("MINE", 0, -1, [](const std::vector<CellArray>& a) { return CellValue(static_cast<double>(a.size())); });
+    calculation.registerFunction(
+        "MINE", 0, -1, [](const std::vector<CellArray>& a) { return CellValue(static_cast<double>(a.size())); });
 
     int done = 0;
     for (const std::string& name : Calculation::getFunctionNames()) {
@@ -247,7 +266,8 @@ TEST(deep_formulas) {
     for (const std::string& name : Calculation::getFunctionNames()) {
         const int least = std::max(1, Calculation::getFunctionArguments(name)->first);
         for (int place = 0; place < std::min(least, 4); ++place) {
-            const std::string formula = "=" + repeat(name + "(" + repeat("1,", place), 199) + "INDIRECT(\"B1\")+B1" + repeat(repeat(",1", least - place - 1) + ")", 199);
+            const std::string formula = "=" + repeat(name + "(" + repeat("1,", place), 199) + "INDIRECT(\"B1\")+B1" +
+                repeat(repeat(",1", least - place - 1) + ")", 199);
             try {
                 wb.getCalculation().clearCache();
                 wb.getCalculation().calculate(formula, s);
@@ -265,7 +285,10 @@ TEST(deep_formulas) {
     EQUAL(s.setCellValue("C1", deep).getCell("C1").getCalculatedValue(), CellValue(6));
     // Deep formulas that call each other with INDIRECT: the invisible chain is resolved too.
     for (int r = 1; r <= 300; ++r)
-        s.setCellValue(5, static_cast<std::uint32_t>(r), r == 300 ? "=1" : "=" + repeat("IF(TRUE,", 100) + "INDIRECT(\"E" + std::to_string(r + 1) + "\")+1" + repeat(")", 100));
+        s.setCellValue(5, static_cast<std::uint32_t>(r),
+            r == 300
+                ? "=1"
+                : "=" + repeat("IF(TRUE,", 100) + "INDIRECT(\"E" + std::to_string(r + 1) + "\")+1" + repeat(")", 100));
     EQUAL(s.getCell("E1").getCalculatedValue(), CellValue(300));
 }
 
@@ -323,7 +346,11 @@ TEST(loops_and_branches_not_taken) {
         for (const char* cell : order) EQUAL(value(cell), CellValue(std::string(cell) == "E2" ? 2 : 1));
     }
     // A real loop is a loop from wherever you look at it; cells that depend on it are not calculated either.
-    s.setCellValue("G1", "=G2+1").setCellValue("G2", "=INDIRECT(\"G3\")").setCellValue("G3", "=G1").setCellValue("G4", "=G2").setCellValue("G5", "=IF(FALSE,G4,7)");
+    s.setCellValue("G1", "=G2+1")
+        .setCellValue("G2", "=INDIRECT(\"G3\")")
+        .setCellValue("G3", "=G1")
+        .setCellValue("G4", "=G2")
+        .setCellValue("G5", "=IF(FALSE,G4,7)");
     for (const char* cell : {"G4", "G2", "G5", "G1", "G3", "G4"}) {
         if (std::string(cell) == "G5") EQUAL(value(cell), CellValue(7));
         else THROWS(value(cell), CalculationException);
@@ -371,9 +398,11 @@ TEST(missing_or_unsuitable_arguments) {
     EQUAL(result("=LCM(4,6)"), CellValue(12));
     EQUAL(result("=ROUND(5,-2147483647)"), CellValue(0));
     // Days outside Excel's date range
-    for (const char* formula : {"=ACCRINTM(1,1E+300,0.1,1000,1)", "=ACCRINT(1,2,1E+300,0.1,1000,1,1)", "=PRICEMAT(1,1E+300,1,0.1,0.1,1)", "=YIELDMAT(1,1E+300,1,0.1,100,1)",
-                                "=DISC(1,1E+300,97,100,1)", "=COUPNUM(1,1E+300,4)", "=EDATE(1E+300,1)", "=EOMONTH(2958466,0)", "=DAYS(1E+300,1)", "=YEARFRAC(1,1E+300,1)",
-                                "=BINOM.INV(1E+300,0.5,0.5)", "=CUMIPMT(1,1E+300,1,1E+300,1E+300,0)", "=WORKDAY(1,2147483647)", "=WORKDAY(1000,-5000)"})
+    for (const char* formula :
+        {"=ACCRINTM(1,1E+300,0.1,1000,1)", "=ACCRINT(1,2,1E+300,0.1,1000,1,1)", "=PRICEMAT(1,1E+300,1,0.1,0.1,1)",
+            "=YIELDMAT(1,1E+300,1,0.1,100,1)", "=DISC(1,1E+300,97,100,1)", "=COUPNUM(1,1E+300,4)", "=EDATE(1E+300,1)",
+            "=EOMONTH(2958466,0)", "=DAYS(1E+300,1)", "=YEARFRAC(1,1E+300,1)", "=BINOM.INV(1E+300,0.5,0.5)",
+            "=CUMIPMT(1,1E+300,1,1E+300,1E+300,0)", "=WORKDAY(1,2147483647)", "=WORKDAY(1000,-5000)"})
         EQUAL(result(formula), CellValue(ErrorCode::Num));
 }
 
@@ -397,7 +426,8 @@ struct PlainModel {
             case Rule::Add: return "=" + cell(r.a) + "+" + cell(r.b);
             case Rule::Choose: return "=IF(" + cell(r.a) + ">0," + cell(r.b) + "," + cell(r.c) + ")";
             case Rule::Hidden: return "=INDIRECT(\"" + cell(r.a) + "\")+1";
-            case Rule::Sum: return "=SUM(" + cell(r.a) + ":" + cell(std::min(r.a + 2, static_cast<int>(rules.size()) - 1)) + ")";
+            case Rule::Sum:
+                return "=SUM(" + cell(r.a) + ":" + cell(std::min(r.a + 2, static_cast<int>(rules.size()) - 1)) + ")";
             case Rule::Name: return "=AD_" + std::to_string(r.a) + "*2";
             case Rule::Broken: return "=1+";
         }
@@ -456,7 +486,13 @@ TEST(random_dependencies) {
             using Rule = PlainModel::Rule;
             Rule r;
             r.a = pick(), r.b = pick(), r.c = pick();
-            r.kind = kind < 3 ? Rule::Constant : kind < 5 ? Rule::Add : kind < 8 ? Rule::Choose : kind < 10 ? Rule::Hidden : kind < 11 ? Rule::Sum : kind < 12 ? Rule::Name : Rule::Broken;
+            r.kind = kind < 3 ? Rule::Constant
+                : kind < 5    ? Rule::Add
+                : kind < 8    ? Rule::Choose
+                : kind < 10   ? Rule::Hidden
+                : kind < 11   ? Rule::Sum
+                : kind < 12   ? Rule::Name
+                              : Rule::Broken;
             model.rules.push_back(r);
         }
         Workbook wb;
@@ -481,7 +517,9 @@ TEST(random_dependencies) {
                 if (actual == expected) continue;
                 std::string all;
                 for (int k = 0; k < n; ++k) all += " A" + std::to_string(k + 1) + model.formula(k);
-                check::fail(__FILE__, __LINE__, "A" + std::to_string(i + 1) + " → " + (actual ? std::to_string(*actual) : "error") + ", expected " + (expected ? std::to_string(*expected) : "error") + ":" + all);
+                check::fail(__FILE__, __LINE__,
+                    "A" + std::to_string(i + 1) + " → " + (actual ? std::to_string(*actual) : "error") + ", expected " +
+                        (expected ? std::to_string(*expected) : "error") + ":" + all);
                 return;
             }
         }

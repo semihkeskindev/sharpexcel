@@ -105,8 +105,7 @@ std::string fromUtf16(std::u16string_view s) {
     out.reserve(s.size());
     for (std::size_t i = 0; i < s.size(); ++i) {
         char32_t cp = s[i];
-        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < s.size() && s[i + 1] >= 0xDC00 &&
-            s[i + 1] <= 0xDFFF) {
+        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < s.size() && s[i + 1] >= 0xDC00 && s[i + 1] <= 0xDFFF) {
             cp = 0x10000 + ((cp - 0xD800) << 10) + (static_cast<char32_t>(s[i + 1]) - 0xDC00);
             ++i;
         }
@@ -163,8 +162,7 @@ char32_t toUpper(char32_t c) noexcept {
     if (c == 0x3CD || c == 0x3CE) return c - 63;
     if (c >= 0x430 && c <= 0x44F) return c - 32;
     if (c >= 0x450 && c <= 0x45F) return c - 80;
-    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F))
-        return c & ~char32_t{1};
+    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return c & ~char32_t{1};
     if ((c >= 0x1E00 && c <= 0x1E95) || (c >= 0x1EA0 && c <= 0x1EFF)) return c & ~char32_t{1};
     return c;
 }
@@ -185,8 +183,7 @@ char32_t toLower(char32_t c) noexcept {
     if (c >= 0x391 && c <= 0x3AB && c != 0x3A2) return c + 32;
     if (c >= 0x410 && c <= 0x42F) return c + 32;
     if (c >= 0x400 && c <= 0x40F) return c + 80;
-    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F))
-        return c | 1;
+    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return c | 1;
     if ((c >= 0x1E00 && c <= 0x1E95) || (c >= 0x1EA0 && c <= 0x1EFF)) return c | 1;
     return c;
 }
@@ -387,8 +384,7 @@ std::optional<long long> parseInteger(std::string_view s) noexcept {
     if (!s.empty() && s.front() == '+') s.remove_prefix(1);
     long long value = 0;
     const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (result.ec != std::errc() || result.ptr != s.data() + s.size() || s.empty())
-        return std::nullopt;
+    if (result.ec != std::errc() || result.ptr != s.data() + s.size() || s.empty()) return std::nullopt;
     return value;
 }
 
@@ -493,7 +489,7 @@ namespace {
 
 /// Unknown code pages are read as windows-1252, the most common one.
 const char16_t* charactersOf(int codepage) noexcept {
-    if (codepage == 367) codepage = 1252;    // ASCII
+    if (codepage == 367) codepage = 1252;     // ASCII
     if (codepage == 32768) codepage = 10000;  // two numbers of the old xls format
     const char16_t* characters = codepageCharacters(codepage);
     return characters ? characters : codepageCharacters(1252);
@@ -585,8 +581,7 @@ std::string pathText(const std::filesystem::path& path) {
 }
 
 std::string base64(std::string_view bytes) {
-    static constexpr char kAlphabet[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
     out.reserve((bytes.size() + 2) / 3 * 4);
     for (std::size_t i = 0; i < bytes.size(); i += 3) {

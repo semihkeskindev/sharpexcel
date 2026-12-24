@@ -4,15 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kHu;
-constexpr Locale kHu = {
-    "hu", 0x040E, ",", "\u00A0", "\\;", "Ft",
-    {"január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember",
-     "október", "november", "december"},
+constexpr Locale kHu = {"hu", 0x040E, ",", "\u00A0", "\\;", "Ft",
+    {"január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október",
+        "november", "december"},
     {"jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."},
-    {"vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"},
-    {"V", "H", "K", "Sze", "Cs", "P", "Szo"},
-    {"HAMIS", "IGAZ"},
-    {"#NULLA!", "#ZÉRÓOSZTÓ!", "#ÉRTÉK!", "#HIV!", "#NÉV?", "#SZÁM!", "#HIÁNYZIK"},
+    {"vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"}, {"V", "H", "K", "Sze", "Cs", "P", "Szo"},
+    {"HAMIS", "IGAZ"}, {"#NULLA!", "#ZÉRÓOSZTÓ!", "#ÉRTÉK!", "#HIV!", "#NÉV?", "#SZÁM!", "#HIÁNYZIK"},
     R"(
 ACCRINT=IDŐSZAKI.KAMAT
 ACCRINTM=LEJÁRATI.KAMAT

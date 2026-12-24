@@ -31,8 +31,7 @@ void civilFromDays(std::int64_t days, int& year, int& month, int& day) noexcept 
     days += 719468;
     const std::int64_t era = (days >= 0 ? days : days - 146096) / 146097;
     const std::int64_t dayOfEra = days - era * 146097;
-    const std::int64_t yearOfEra =
-        (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+    const std::int64_t yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
     const std::int64_t dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
     const std::int64_t shifted = (5 * dayOfYear + 2) / 153;
     day = static_cast<int>(dayOfYear - (153 * shifted + 2) / 5 + 1);
@@ -66,8 +65,7 @@ double toSerial(int year, int month, int day, int hour, int minute, double secon
     // The day is added to the serial number of the first of the month, so that 29 February 1900 becomes 60, as
     // in Excel.
     const std::int64_t first = serialDay(daysFromCivil(y, static_cast<int>(m) + 1, 1), date1904);
-    return static_cast<double>(first + day - 1) +
-           (hour * 3600.0 + minute * 60.0 + second) / 86400.0;
+    return static_cast<double>(first + day - 1) + (hour * 3600.0 + minute * 60.0 + second) / 86400.0;
 }
 
 double toSerial(const DateTime& t, bool date1904) {
@@ -106,15 +104,14 @@ DateTime fromSerial(double serial, bool date1904) {
 double fromTimestamp(std::time_t timestamp, bool date1904) {
     const auto seconds = static_cast<std::int64_t>(timestamp);
     const std::int64_t days = seconds >= 0 ? seconds / 86400 : -((86399 - seconds) / 86400);
-    return static_cast<double>(serialDay(days, date1904)) +
-           static_cast<double>(seconds - days * 86400) / 86400.0;
+    return static_cast<double>(serialDay(days, date1904)) + static_cast<double>(seconds - days * 86400) / 86400.0;
 }
 
 std::time_t toTimestamp(double serial, bool date1904) {
     const DateTime t = fromSerial(serial, date1904);
     const std::int64_t days = daysFromCivil(t.year, t.month, t.day);
-    return static_cast<std::time_t>(days * 86400 + t.hour * 3600 + t.minute * 60 +
-                                    static_cast<std::int64_t>(std::llround(t.second)));
+    return static_cast<std::time_t>(
+        days * 86400 + t.hour * 3600 + t.minute * 60 + static_cast<std::int64_t>(std::llround(t.second)));
 }
 
 double now(bool date1904) {
@@ -126,8 +123,8 @@ double now(bool date1904) {
 #else
     localtime_r(&seconds, &local);
 #endif
-    return toSerial(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min,
-                    local.tm_sec, date1904);
+    return toSerial(
+        local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec, date1904);
 }
 
 int weekday(double serial, bool date1904) {
@@ -231,7 +228,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
         const std::size_t start = i;
         const bool numeric = text::isDigit(c);
         while (i < s.size() && s[i] != '-' && s[i] != '/' && s[i] != '.' && s[i] != ' ' && s[i] != ',' &&
-               text::isDigit(s[i]) == numeric)
+            text::isDigit(s[i]) == numeric)
             ++i;
         parts.push_back({s.substr(start, i - start), numeric});
     }
@@ -276,7 +273,9 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
         if (s.size() != parts[0].text.size() + parts[1].text.size() + parts[2].text.size() + 2) return std::nullopt;
         const bool yearFirst = parts[0].text.size() == 4;
         const std::size_t yearDigits = parts[yearFirst ? 0 : 2].text.size();
-        if ((yearDigits != 2 && yearDigits != 4) || parts[1].text.size() > 2 || parts[yearFirst ? 2 : 0].text.size() > 2) return std::nullopt;
+        if ((yearDigits != 2 && yearDigits != 4) || parts[1].text.size() > 2 ||
+            parts[yearFirst ? 2 : 0].text.size() > 2)
+            return std::nullopt;
         if (yearFirst) {
             year = number(parts[0]);
             month = number(parts[1]);
@@ -290,8 +289,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
         }
     }
     const int lastDay = month < 1 || month > 12 ? 0 : year == 1900 && month == 2 ? 29 : daysInMonth(year, month);
-    if (year < (date1904 ? 1904 : 1900) || year > 9999 || day < 1 || day > lastDay)
-        return std::nullopt;
+    if (year < (date1904 ? 1904 : 1900) || year > 9999 || day < 1 || day > lastDay) return std::nullopt;
     return toSerial(year, month, day, 0, 0, 0, date1904) + time;
 }
 
@@ -313,8 +311,8 @@ std::optional<std::time_t> fromIso8601(std::string_view input) {
 std::string toIso8601(std::time_t timestamp) {
     const DateTime t = fromSerial(fromTimestamp(timestamp));
     char buffer[80];
-    std::snprintf(buffer, sizeof buffer, "%04d-%02d-%02dT%02d:%02d:%02dZ", t.year, t.month, t.day, t.hour,
-                  t.minute, static_cast<int>(std::lround(t.second)));
+    std::snprintf(buffer, sizeof buffer, "%04d-%02d-%02dT%02d:%02d:%02dZ", t.year, t.month, t.day, t.hour, t.minute,
+        static_cast<int>(std::lround(t.second)));
     return buffer;
 }
 

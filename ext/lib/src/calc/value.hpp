@@ -10,9 +10,7 @@
 #include "sharpexcel/coordinate.hpp"
 #include "sharpexcel/value.hpp"
 
-namespace sharpexcel {
-class Worksheet;
-}
+namespace sharpexcel { class Worksheet; }
 
 namespace sharpexcel::calc {
 
@@ -69,7 +67,7 @@ public:
 
 private:
     std::variant<std::monostate, double, bool, SharedText, ErrorCode, std::shared_ptr<Array>,
-                 std::shared_ptr<const Areas>, Missing>
+        std::shared_ptr<const Areas>, Missing>
         data_;
 };
 

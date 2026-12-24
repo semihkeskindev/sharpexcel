@@ -11,7 +11,9 @@ struct Access {
         sheet.merges_ = std::move(ranges);
         sheet.mergeIndexReady_ = false;
     }
-    static void setArrays(Worksheet& sheet, std::vector<CellRange> ranges) { sheet.arrayRanges_.assign(std::move(ranges)); }
+    static void setArrays(Worksheet& sheet, std::vector<CellRange> ranges) {
+        sheet.arrayRanges_.assign(std::move(ranges));
+    }
     static std::vector<ExternalLink>& externalLinks(Workbook& workbook) { return workbook.externalLinks_; }
     static void setState(Worksheet& sheet, SheetState state) { sheet.state_ = state; }
 };

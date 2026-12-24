@@ -101,7 +101,8 @@ public:
         w.open("styleSheet").attr("xmlns", kMain);
         if (!formats_.empty()) {
             w.open("numFmts").attr("count", formats_.size());
-            for (const auto& [id, code] : orderedFormats()) w.open("numFmt").attr("numFmtId", id).attr("formatCode", code).close();
+            for (const auto& [id, code] : orderedFormats())
+                w.open("numFmt").attr("numFmtId", id).attr("formatCode", code).close();
             w.close();
         }
         fonts_.write(w, "fonts");
@@ -113,7 +114,12 @@ public:
         w.open("cellXfs").attr("count", xfs.size());
         for (const Xf& xf : xfs) {
             const Style& s = *xf.style;
-            w.open("xf").attr("numFmtId", xf.format).attr("fontId", xf.font).attr("fillId", xf.fill).attr("borderId", xf.border).attr("xfId", 0);
+            w.open("xf")
+                .attr("numFmtId", xf.format)
+                .attr("fontId", xf.font)
+                .attr("fillId", xf.fill)
+                .attr("borderId", xf.border)
+                .attr("xfId", 0);
             if (s.quotePrefix) w.attr("quotePrefix", true);
             if (xf.format != 0) w.attr("applyNumberFormat", true);
             if (xf.font != 0) w.attr("applyFont", true);
@@ -124,7 +130,8 @@ public:
             if (aligned) w.attr("applyAlignment", true);
             if (protection) w.attr("applyProtection", true);
             if (aligned) alignment(w, s.alignment);
-            if (protection) w.open("protection").attr("locked", s.protection.locked).attr("hidden", s.protection.hidden).close();
+            if (protection)
+                w.open("protection").attr("locked", s.protection.locked).attr("hidden", s.protection.hidden).close();
             w.close();
         }
         w.close();
@@ -132,7 +139,11 @@ public:
         w.open("cellStyle").attr("name", "Normal").attr("xfId", 0).attr("builtinId", 0).close();
         w.close();
         differentials_.write(w, "dxfs");
-        w.open("tableStyles").attr("count", 0).attr("defaultTableStyle", "TableStyleMedium9").attr("defaultPivotStyle", "PivotStyleLight16").close();
+        w.open("tableStyles")
+            .attr("count", 0)
+            .attr("defaultTableStyle", "TableStyleMedium9")
+            .attr("defaultPivotStyle", "PivotStyleLight16")
+            .close();
         w.close();
         return w.take();
     }
@@ -145,7 +156,8 @@ public:
         if (f.strikethrough) w.open("strike").close();
         if (f.underline == Underline::Single) w.open("u").close();
         else if (f.underline != Underline::None) w.open("u").attr("val", toName(kUnderlines, f.underline)).close();
-        if (f.superscript || f.subscript) w.open("vertAlign").attr("val", f.superscript ? "superscript" : "subscript").close();
+        if (f.superscript || f.subscript)
+            w.open("vertAlign").attr("val", f.superscript ? "superscript" : "subscript").close();
         w.open("sz").attr("val", f.size).close();
         if (!f.color.isAuto()) writeColor(w, "color", f.color);
         w.open(nameElement).attr("val", f.name).close();
@@ -185,7 +197,8 @@ private:
         w.open("fill");
         if (f.type == FillType::GradientLinear || f.type == FillType::GradientPath) {
             w.open("gradientFill");
-            if (f.type == FillType::GradientPath) w.attr("type", "path").attr("left", 0.5).attr("right", 0.5).attr("top", 0.5).attr("bottom", 0.5);
+            if (f.type == FillType::GradientPath)
+                w.attr("type", "path").attr("left", 0.5).attr("right", 0.5).attr("top", 0.5).attr("bottom", 0.5);
             else w.attr("degree", f.rotation);
             w.open("stop").attr("position", 0);
             writeColor(w, "color", f.startColor);
@@ -249,7 +262,8 @@ private:
             if (d.fontColor) writeColor(w, "color", *d.fontColor);
             w.close();
         }
-        if (d.numberFormat) w.open("numFmt").attr("numFmtId", format(*d.numberFormat)).attr("formatCode", *d.numberFormat).close();
+        if (d.numberFormat)
+            w.open("numFmt").attr("numFmtId", format(*d.numberFormat)).attr("formatCode", *d.numberFormat).close();
         if (d.fill) fill(w, *d.fill, true);
         if (d.borders) borders(w, *d.borders);
         w.close();
@@ -310,7 +324,8 @@ private:
     static bool needsSpace(const std::string& s) {
         if (s.empty()) return false;
         const auto space = [](char c) { return c == ' ' || c == '\n' || c == '\t'; };
-        return space(s.front()) || space(s.back()) || s.find('\n') != std::string::npos || s.find("  ") != std::string::npos;
+        return space(s.front()) || space(s.back()) || s.find('\n') != std::string::npos ||
+            s.find("  ") != std::string::npos;
     }
 
     std::unordered_map<std::string, std::uint32_t, detail::TextHash> index_;
@@ -362,32 +377,38 @@ public:
         for (std::size_t i = 0; i < count; ++i) sheet(workbook_.getSheet(i), i);
 
         Relations book;
-        for (std::size_t i = 0; i < count; ++i) book.add("worksheet", "worksheets/sheet" + std::to_string(i + 1) + ".xml");
+        for (std::size_t i = 0; i < count; ++i)
+            book.add("worksheet", "worksheets/sheet" + std::to_string(i + 1) + ".xml");
         book.add("styles", "styles.xml");
         book.add("theme", "theme/theme1.xml");
         if (!strings_.empty()) book.add("sharedStrings", "sharedStrings.xml");
         for (const detail::ExternalLink& link : detail::Access::externalLinks(workbook_)) {
             const std::string file = "externalLink" + std::to_string(linkIds_.size() + 1) + ".xml";
             linkIds_.push_back(book.add("externalLink", "externalLinks/" + file));
-            part("xl/externalLinks/" + file, link.xml, "application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml");
+            part("xl/externalLinks/" + file, link.xml,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml");
             if (!link.relations.empty()) zip_.add("xl/externalLinks/_rels/" + file + ".rels", link.relations);
         }
-        part("xl/workbook.xml", workbookXml(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml");
+        part("xl/workbook.xml", workbookXml(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml");
         zip_.add("xl/_rels/workbook.xml.rels", book.xml());
         part("xl/styles.xml", styles_.xml(), "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml");
         part("xl/theme/theme1.xml", themeXml(), "application/vnd.openxmlformats-officedocument.theme+xml");
         if (!strings_.empty())
-            part("xl/sharedStrings.xml", strings_.xml(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml");
+            part("xl/sharedStrings.xml", strings_.xml(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml");
 
         Relations root;
         root.add("officeDocument", "xl/workbook.xml");
-        root.addRaw("http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties", "docProps/core.xml");
+        root.addRaw("http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+            "docProps/core.xml");
         root.add("extended-properties", "docProps/app.xml");
         part("docProps/core.xml", coreXml(), "application/vnd.openxmlformats-package.core-properties+xml");
         part("docProps/app.xml", appXml(), "application/vnd.openxmlformats-officedocument.extended-properties+xml");
         if (!workbook_.getProperties().custom.empty()) {
             root.add("custom-properties", "docProps/custom.xml");
-            part("docProps/custom.xml", customXml(), "application/vnd.openxmlformats-officedocument.custom-properties+xml");
+            part("docProps/custom.xml", customXml(),
+                "application/vnd.openxmlformats-officedocument.custom-properties+xml");
         }
         zip_.add("_rels/.rels", root.xml());
         zip_.add("[Content_Types].xml", contentTypes());
@@ -411,7 +432,8 @@ private:
         byExtension("xml", "application/xml");
         if (hasVml_) byExtension("vml", "application/vnd.openxmlformats-officedocument.vmlDrawing");
         for (const std::string& extension : mediaExtensions_) byExtension(extension, "image/" + extension);
-        for (const auto& [name, type] : types_) w.open("Override").attr("PartName", name).attr("ContentType", type).close();
+        for (const auto& [name, type] : types_)
+            w.open("Override").attr("PartName", name).attr("ContentType", type).close();
         w.close();
         return w.take();
     }
@@ -438,7 +460,8 @@ private:
         autoFilter(w, sheet);
         if (!sheet.getMergedCells().empty()) {
             w.open("mergeCells").attr("count", sheet.getMergedCells().size());
-            for (const CellRange& range : sheet.getMergedCells()) w.open("mergeCell").attr("ref", refText(range)).close();
+            for (const CellRange& range : sheet.getMergedCells())
+                w.open("mergeCell").attr("ref", refText(range)).close();
             w.close();
         }
         conditionalFormats(w, sheet);
@@ -448,10 +471,13 @@ private:
         breaks(w, "rowBreaks", sheet.rowBreaks, kMaxColumn - 1);
         breaks(w, "colBreaks", sheet.columnBreaks, kMaxRow - 1);
         const bool hasDrawing = !sheet.getDrawings().empty() || !sheet.getCharts().empty();
-        if (hasDrawing) w.open("drawing").attr("r:id", relations.add("drawing", "../drawings/drawing" + number + ".xml")).close();
+        if (hasDrawing)
+            w.open("drawing").attr("r:id", relations.add("drawing", "../drawings/drawing" + number + ".xml")).close();
         const bool hasComments = !sheet.getComments().empty();
         if (hasComments) {
-            w.open("legacyDrawing").attr("r:id", relations.add("vmlDrawing", "../drawings/vmlDrawing" + number + ".vml")).close();
+            w.open("legacyDrawing")
+                .attr("r:id", relations.add("vmlDrawing", "../drawings/vmlDrawing" + number + ".vml"))
+                .close();
             relations.add("comments", "../comments" + number + ".xml");
         }
         w.close();
@@ -460,7 +486,8 @@ private:
         if (!relations.empty()) zip_.add("xl/worksheets/_rels/sheet" + number + ".xml.rels", relations.xml());
         if (hasDrawing) drawing(sheet, number);
         if (hasComments) {
-            part("xl/comments" + number + ".xml", commentsXml(sheet), "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml");
+            part("xl/comments" + number + ".xml", commentsXml(sheet),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml");
             zip_.add("xl/drawings/vmlDrawing" + number + ".vml", commentShapes(sheet, index));
             hasVml_ = true;
         }
@@ -477,7 +504,11 @@ private:
         w.open("sheetPr");
         if (filtering) w.attr("filterMode", true);
         if (sheet.tabColor) writeColor(w, "tabColor", *sheet.tabColor);
-        if (outline) w.open("outlinePr").attr("summaryBelow", sheet.summaryBelow).attr("summaryRight", sheet.summaryRight).close();
+        if (outline)
+            w.open("outlinePr")
+                .attr("summaryBelow", sheet.summaryBelow)
+                .attr("summaryRight", sheet.summaryRight)
+                .close();
         if (sheet.getPageSetup().fitToPage) w.open("pageSetUpPr").attr("fitToPage", true).close();
         w.close();
     }
@@ -527,7 +558,7 @@ private:
         };
         const auto same = [](const ColumnDimension& a, const ColumnDimension& b) {
             return a.width == b.width && a.visible == b.visible && a.outlineLevel == b.outlineLevel &&
-                   a.collapsed == b.collapsed && a.styleIndex == b.styleIndex && a.autoSize == b.autoSize;
+                a.collapsed == b.collapsed && a.styleIndex == b.styleIndex && a.autoSize == b.autoSize;
         };
         bool opened = false;
         for (auto it = dimensions.begin(); it != dimensions.end();) {
@@ -562,11 +593,15 @@ private:
         while (row != rowEnd || dimension != dimensionEnd) {
             const std::uint32_t cellRow = row != rowEnd ? (*row).getRowIndex() : kMaxRow + 1;
             const std::uint32_t index = std::min(cellRow, dimension != dimensionEnd ? dimension->first : kMaxRow + 1);
-            const RowDimension* d = dimension != dimensionEnd && dimension->first == index ? &dimension->second : nullptr;
+            const RowDimension* d =
+                dimension != dimensionEnd && dimension->first == index ? &dimension->second : nullptr;
             buffer = "<row r=\"" + std::to_string(index) + "\"";
             if (d) {
-                if (d->styleIndex != 0) buffer += " s=\"" + std::to_string(styles_.index(d->styleIndex)) + "\" customFormat=\"1\"";
-                if (d->height >= 0) buffer += " ht=\"" + text::numberToString(std::min(d->height, io::kMaxRowPoints)) + "\" customHeight=\"1\"";
+                if (d->styleIndex != 0)
+                    buffer += " s=\"" + std::to_string(styles_.index(d->styleIndex)) + "\" customFormat=\"1\"";
+                if (d->height >= 0)
+                    buffer += " ht=\"" + text::numberToString(std::min(d->height, io::kMaxRowPoints)) +
+                        "\" customHeight=\"1\"";
                 if (!d->visible) buffer += " hidden=\"1\"";
                 if (d->outlineLevel > 0) buffer += " outlineLevel=\"" + std::to_string(d->outlineLevel) + "\"";
                 if (d->collapsed) buffer += " collapsed=\"1\"";
@@ -590,7 +625,8 @@ private:
     }
 
     const std::string& letters(std::uint32_t column) {
-        while (letters_.size() < column) letters_.push_back(columnLetter(static_cast<std::uint32_t>(letters_.size()) + 1));
+        while (letters_.size() < column)
+            letters_.push_back(columnLetter(static_cast<std::uint32_t>(letters_.size()) + 1));
         return letters_[column - 1];
     }
 
@@ -647,8 +683,12 @@ private:
                 out += text::numberToString(value.number());
                 out += "</v>";
                 break;
-            case DataType::Boolean: out += " t=\"b\">" + formula + "<v>" + (value.boolean() ? "1" : "0") + "</v>"; break;
-            case DataType::Error: out += " t=\"e\">" + formula + "<v>" + std::string(errorText(value.error())) + "</v>"; break;
+            case DataType::Boolean:
+                out += " t=\"b\">" + formula + "<v>" + (value.boolean() ? "1" : "0") + "</v>";
+                break;
+            case DataType::Error:
+                out += " t=\"e\">" + formula + "<v>" + std::string(errorText(value.error())) + "</v>";
+                break;
             case DataType::String:
             case DataType::RichText: {
                 const std::string plain = value.isString() ? std::string() : value.toString();
@@ -685,7 +725,10 @@ private:
             w.open("sheetProtection");
             if (!p.passwordHash.empty()) w.attr("password", p.passwordHash);
             if (!p.hashValue.empty())
-                w.attr("algorithmName", p.algorithmName).attr("hashValue", p.hashValue).attr("saltValue", p.saltValue).attr("spinCount", p.spinCount);
+                w.attr("algorithmName", p.algorithmName)
+                    .attr("hashValue", p.hashValue)
+                    .attr("saltValue", p.saltValue)
+                    .attr("spinCount", p.spinCount);
             w.attr("sheet", true).attr("objects", p.protectObjects).attr("scenarios", p.protectScenarios);
             for (const ProtectionFlag& flag : kProtectionFlags) {
                 const bool locked = !(p.*flag.allow);
@@ -723,7 +766,8 @@ private:
                 if (rule.matchAll) w.attr("and", true);
                 for (std::size_t i = 0; i < rule.conditions.size() && i < 2; ++i) {
                     w.open("customFilter");
-                    if (rule.conditions[i].op != DataValidation::Operator::Equal) w.attr("operator", toName(kOperators, rule.conditions[i].op));
+                    if (rule.conditions[i].op != DataValidation::Operator::Equal)
+                        w.attr("operator", toName(kOperators, rule.conditions[i].op));
                     w.attr("val", rule.conditions[i].value).close();
                 }
                 w.close();
@@ -770,14 +814,16 @@ private:
             w.open("conditionalFormatting").attr("sqref", refText(format.ranges));
             for (const ConditionalRule& rule : format.rules) {
                 w.open("cfRule").attr("type", toName(kRuleTypes, rule.type));
-                const bool visual = rule.type == Type::ColorScale || rule.type == Type::DataBar || rule.type == Type::IconSet;
+                const bool visual =
+                    rule.type == Type::ColorScale || rule.type == Type::DataBar || rule.type == Type::IconSet;
                 if (!visual) w.attr("dxfId", styles_.differential(rule.style));
                 w.attr("priority", rule.priority > 0 ? rule.priority : next++);
                 if (rule.stopIfTrue) w.attr("stopIfTrue", true);
                 if (rule.type == Type::CellIs) w.attr("operator", toName(kOperators, rule.op));
                 if (rule.type == Type::ContainsText) w.attr("operator", "containsText").attr("text", rule.text);
                 if (rule.type == Type::NotContainsText) w.attr("operator", "notContains").attr("text", rule.text);
-                if (rule.type == Type::BeginsWith || rule.type == Type::EndsWith) w.attr("operator", toName(kRuleTypes, rule.type)).attr("text", rule.text);
+                if (rule.type == Type::BeginsWith || rule.type == Type::EndsWith)
+                    w.attr("operator", toName(kRuleTypes, rule.type)).attr("text", rule.text);
                 if (rule.type == Type::Top10) {
                     if (rule.percent) w.attr("percent", true);
                     if (rule.bottom) w.attr("bottom", true);
@@ -800,7 +846,8 @@ private:
                 } else {
                     const std::string generated = ruleFormula(rule, format.ranges.front().first);
                     if (!rule.formulas.empty()) {
-                        for (const std::string& formula : rule.formulas) w.element("formula", formula::addFunctionPrefixes(formula));
+                        for (const std::string& formula : rule.formulas)
+                            w.element("formula", formula::addFunctionPrefixes(formula));
                     } else if (!generated.empty()) {
                         w.element("formula", generated);
                     }
@@ -818,8 +865,10 @@ private:
         for (const auto& [ranges, v] : all) {
             w.open("dataValidation");
             if (v.type != DataValidation::Type::None) w.attr("type", toName(kValidationTypes, v.type));
-            if (v.errorStyle != DataValidation::ErrorStyle::Stop) w.attr("errorStyle", toName(kErrorStyles, v.errorStyle));
-            const bool compares = v.type != DataValidation::Type::List && v.type != DataValidation::Type::Custom && v.type != DataValidation::Type::None;
+            if (v.errorStyle != DataValidation::ErrorStyle::Stop)
+                w.attr("errorStyle", toName(kErrorStyles, v.errorStyle));
+            const bool compares = v.type != DataValidation::Type::List && v.type != DataValidation::Type::Custom &&
+                v.type != DataValidation::Type::None;
             if (compares && v.op != DataValidation::Operator::Between) w.attr("operator", toName(kOperators, v.op));
             if (v.allowBlank) w.attr("allowBlank", true);
             if (!v.showDropDown) w.attr("showDropDown", true);  // reversed in the XML: "1" hides the arrow
@@ -861,8 +910,16 @@ private:
             w.close();
         }
         const PageMargins& m = sheet.getPageMargins();
-        w.open("pageMargins").attr("left", m.left).attr("right", m.right).attr("top", m.top).attr("bottom", m.bottom).attr("header", m.header).attr("footer", m.footer).close();
-        if (p.paperSize > 0 || p.orientation != Orientation::Default || p.scale != 100 || p.fitToPage || p.firstPageNumber >= 0) {
+        w.open("pageMargins")
+            .attr("left", m.left)
+            .attr("right", m.right)
+            .attr("top", m.top)
+            .attr("bottom", m.bottom)
+            .attr("header", m.header)
+            .attr("footer", m.footer)
+            .close();
+        if (p.paperSize > 0 || p.orientation != Orientation::Default || p.scale != 100 || p.fitToPage ||
+            p.firstPageNumber >= 0) {
             w.open("pageSetup");
             if (p.paperSize > 0) w.attr("paperSize", p.paperSize);
             if (!p.fitToPage && p.scale != 100) w.attr("scale", p.scale);
@@ -890,7 +947,8 @@ private:
         }
     }
 
-    static void breaks(xml::Writer& w, std::string_view element, std::vector<std::uint32_t> positions, std::uint32_t extent) {
+    static void breaks(
+        xml::Writer& w, std::string_view element, std::vector<std::uint32_t> positions, std::uint32_t extent) {
         if (positions.empty()) return;
         std::sort(positions.begin(), positions.end());
         positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
@@ -926,7 +984,9 @@ private:
             const std::string cx = std::to_string(d.width * kEmuPerPixel), cy = std::to_string(d.height * kEmuPerPixel);
             w.open("xdr:ext").attr("cx", cx).attr("cy", cy).close();
             w.open("xdr:pic").open("xdr:nvPicPr");
-            w.open("xdr:cNvPr").attr("id", id).attr("name", d.name.empty() ? "Resim " + std::to_string(id - 1) : d.name);
+            w.open("xdr:cNvPr")
+                .attr("id", id)
+                .attr("name", d.name.empty() ? "Resim " + std::to_string(id - 1) : d.name);
             if (!d.description.empty()) w.attr("descr", d.description);
             w.close();
             w.open("xdr:cNvPicPr").open("a:picLocks").attr("noChangeAspect", true).close().close().close();
@@ -934,7 +994,15 @@ private:
             w.open("a:stretch").open("a:fillRect").close().close().close();
             w.open("xdr:spPr").open("a:xfrm");
             if (d.rotation != 0) w.attr("rot", ((d.rotation % 360 + 360) % 360) * 60000);
-            w.open("a:off").attr("x", 0).attr("y", 0).close().open("a:ext").attr("cx", cx).attr("cy", cy).close().close();
+            w.open("a:off")
+                .attr("x", 0)
+                .attr("y", 0)
+                .close()
+                .open("a:ext")
+                .attr("cx", cx)
+                .attr("cy", cy)
+                .close()
+                .close();
             w.open("a:prstGeom").attr("prst", "rect").open("a:avLst").close().close().close();
             w.close();
             w.open("xdr:clientData").close();
@@ -942,16 +1010,29 @@ private:
         }
         for (const Chart& chart : sheet.getCharts()) {
             const std::string file = "chart" + std::to_string(++chartCount_) + ".xml";
-            part("xl/charts/" + file, io::writeChart(chart, workbook_), "application/vnd.openxmlformats-officedocument.drawingml.chart+xml");
+            part("xl/charts/" + file, io::writeChart(chart, workbook_),
+                "application/vnd.openxmlformats-officedocument.drawingml.chart+xml");
             const std::string relation = relations.add("chart", "../charts/" + file);
             ++id;
             w.open("xdr:twoCellAnchor");
             anchorPoint(w, "xdr:from", {chart.topLeft.column, chart.topLeft.row, 0, 0});
             anchorPoint(w, "xdr:to", {chart.bottomRight.column, chart.bottomRight.row, 0, 0});
             w.open("xdr:graphicFrame").attr("macro", "").open("xdr:nvGraphicFramePr");
-            w.open("xdr:cNvPr").attr("id", id).attr("name", chart.name.empty() ? "Grafik " + std::to_string(id - 1) : chart.name).close();
+            w.open("xdr:cNvPr")
+                .attr("id", id)
+                .attr("name", chart.name.empty() ? "Grafik " + std::to_string(id - 1) : chart.name)
+                .close();
             w.open("xdr:cNvGraphicFramePr").close().close();
-            w.open("xdr:xfrm").open("a:off").attr("x", 0).attr("y", 0).close().open("a:ext").attr("cx", 0).attr("cy", 0).close().close();
+            w.open("xdr:xfrm")
+                .open("a:off")
+                .attr("x", 0)
+                .attr("y", 0)
+                .close()
+                .open("a:ext")
+                .attr("cx", 0)
+                .attr("cy", 0)
+                .close()
+                .close();
             w.open("a:graphic").open("a:graphicData").attr("uri", kChart);
             w.open("c:chart").attr("xmlns:c", kChart).attr("r:id", relation).close();
             w.close().close().close();
@@ -959,7 +1040,8 @@ private:
             w.close();
         }
         w.close();
-        part("xl/drawings/drawing" + number + ".xml", w.take(), "application/vnd.openxmlformats-officedocument.drawing+xml");
+        part("xl/drawings/drawing" + number + ".xml", w.take(),
+            "application/vnd.openxmlformats-officedocument.drawing+xml");
         zip_.add("xl/drawings/_rels/drawing" + number + ".xml.rels", relations.xml());
     }
 
@@ -975,7 +1057,10 @@ private:
         };
         xml::Writer list;
         for (const auto& [cell, comment] : sheet.getComments()) {
-            list.open("comment").attr("ref", cell.toString()).attr("authorId", authorIndex(comment.author)).open("text");
+            list.open("comment")
+                .attr("ref", cell.toString())
+                .attr("authorId", authorIndex(comment.author))
+                .open("text");
             Font small;
             small.name = "Tahoma";
             small.size = 9;
@@ -995,29 +1080,58 @@ private:
     /// Comment boxes are still defined with the old VML format; Excel does not show them otherwise.
     static std::string commentShapes(const Worksheet& sheet, std::size_t index) {
         xml::Writer w;
-        w.open("xml").attr("xmlns:v", "urn:schemas-microsoft-com:vml").attr("xmlns:o", "urn:schemas-microsoft-com:office:office").attr("xmlns:x", "urn:schemas-microsoft-com:office:excel");
-        w.open("o:shapelayout").attr("v:ext", "edit").open("o:idmap").attr("v:ext", "edit").attr("data", index + 1).close().close();
-        w.open("v:shapetype").attr("id", "_x0000_t202").attr("coordsize", "21600,21600").attr("o:spt", "202").attr("path", "m,l,21600r21600,l21600,xe");
-        w.open("v:stroke").attr("joinstyle", "miter").close().open("v:path").attr("gradientshapeok", "t").attr("o:connecttype", "rect").close().close();
+        w.open("xml")
+            .attr("xmlns:v", "urn:schemas-microsoft-com:vml")
+            .attr("xmlns:o", "urn:schemas-microsoft-com:office:office")
+            .attr("xmlns:x", "urn:schemas-microsoft-com:office:excel");
+        w.open("o:shapelayout")
+            .attr("v:ext", "edit")
+            .open("o:idmap")
+            .attr("v:ext", "edit")
+            .attr("data", index + 1)
+            .close()
+            .close();
+        w.open("v:shapetype")
+            .attr("id", "_x0000_t202")
+            .attr("coordsize", "21600,21600")
+            .attr("o:spt", "202")
+            .attr("path", "m,l,21600r21600,l21600,xe");
+        w.open("v:stroke")
+            .attr("joinstyle", "miter")
+            .close()
+            .open("v:path")
+            .attr("gradientshapeok", "t")
+            .attr("o:connecttype", "rect")
+            .close()
+            .close();
         std::size_t shape = (index + 1) * 1024;
         const io::Grid grid(sheet);
         for (const auto& [cell, comment] : sheet.getComments()) {
-            const io::GridPoint from{std::min(cell.column + 1, kMaxColumn), cell.row > 1 ? cell.row - 1 : 1, 15, cell.row > 1 ? 10 : 2};
+            const io::GridPoint from{
+                std::min(cell.column + 1, kMaxColumn), cell.row > 1 ? cell.row - 1 : 1, 15, cell.row > 1 ? 10 : 2};
             const io::GridPoint to = grid.advance(from, comment.width, comment.height);
             const std::string fill = "#" + text::lower(comment.fillColor.toHex().substr(2));
             w.open("v:shape").attr("id", "_x0000_s" + std::to_string(++shape)).attr("type", "#_x0000_t202");
-            w.attr("style", "position:absolute;width:" + text::numberToString(comment.width * 0.75) + "pt;height:" +
-                                text::numberToString(comment.height * 0.75) + "pt;z-index:1;visibility:" + (comment.visible ? "visible" : "hidden"));
+            w.attr("style",
+                "position:absolute;width:" + text::numberToString(comment.width * 0.75) +
+                    "pt;height:" + text::numberToString(comment.height * 0.75) +
+                    "pt;z-index:1;visibility:" + (comment.visible ? "visible" : "hidden"));
             w.attr("fillcolor", fill).attr("o:insetmode", "auto");
             w.open("v:fill").attr("color2", fill).close();
             w.open("v:shadow").attr("on", "t").attr("color", "black").attr("obscured", "t").close();
             w.open("v:path").attr("o:connecttype", "none").close();
-            w.open("v:textbox").attr("style", "mso-direction-alt:auto").open("div").attr("style", "text-align:left").close().close();
+            w.open("v:textbox")
+                .attr("style", "mso-direction-alt:auto")
+                .open("div")
+                .attr("style", "text-align:left")
+                .close()
+                .close();
             w.open("x:ClientData").attr("ObjectType", "Note");
             w.open("x:MoveWithCells").close().open("x:SizeWithCells").close();
             std::string anchor;
-            for (std::uint32_t v : {from.column - 1, static_cast<std::uint32_t>(from.x), from.row - 1, static_cast<std::uint32_t>(from.y),
-                                    to.column - 1, static_cast<std::uint32_t>(to.x), to.row - 1, static_cast<std::uint32_t>(to.y)})
+            for (std::uint32_t v :
+                {from.column - 1, static_cast<std::uint32_t>(from.x), from.row - 1, static_cast<std::uint32_t>(from.y),
+                    to.column - 1, static_cast<std::uint32_t>(to.x), to.row - 1, static_cast<std::uint32_t>(to.y)})
                 anchor += (anchor.empty() ? "" : ", ") + std::to_string(v);
             w.element("x:Anchor", anchor).element("x:AutoFill", "False");
             w.element("x:Row", std::to_string(cell.row - 1)).element("x:Column", std::to_string(cell.column - 1));
@@ -1045,7 +1159,12 @@ private:
             if (security.lockWindows) w.attr("lockWindows", true);
             w.close();
         }
-        w.open("bookViews").open("workbookView").attr("xWindow", 0).attr("yWindow", 0).attr("windowWidth", 24000).attr("windowHeight", 12000);
+        w.open("bookViews")
+            .open("workbookView")
+            .attr("xWindow", 0)
+            .attr("yWindow", 0)
+            .attr("windowWidth", 24000)
+            .attr("windowHeight", 12000);
         w.attr("activeTab", workbook_.getActiveSheetIndex()).close().close();
         w.open("sheets");
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) {
@@ -1074,22 +1193,30 @@ private:
         };
         std::vector<Entry> entries;
         for (const DefinedName& n : workbook_.getDefinedNames())
-            entries.push_back({n.name, isLinked(n.formula) ? formula::addFunctionPrefixes(n.formula) : "#REF!", n.comment, n.scope ? static_cast<int>(workbook_.getIndex(*n.scope)) : -1, n.hidden});
+            entries.push_back({n.name, isLinked(n.formula) ? formula::addFunctionPrefixes(n.formula) : "#REF!",
+                n.comment, n.scope ? static_cast<int>(workbook_.getIndex(*n.scope)) : -1, n.hidden});
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) {
             const Worksheet& sheet = workbook_.getSheet(i);
             const std::string prefix = quoteSheetName(sheet.getTitle()) + "!";
             const int scope = static_cast<int>(i);
-            if (sheet.getAutoFilter()) entries.push_back({"_xlnm._FilterDatabase", prefix + sheet.getAutoFilter()->range.toAbsolute(), "", scope, true});
+            if (sheet.getAutoFilter())
+                entries.push_back(
+                    {"_xlnm._FilterDatabase", prefix + sheet.getAutoFilter()->range.toAbsolute(), "", scope, true});
             const PageSetup& p = sheet.getPageSetup();
             if (!p.printArea.empty()) {
                 std::string areas;
-                for (const CellRange& range : p.printArea) areas += (areas.empty() ? "" : ",") + prefix + range.toAbsolute();
+                for (const CellRange& range : p.printArea)
+                    areas += (areas.empty() ? "" : ",") + prefix + range.toAbsolute();
                 entries.push_back({"_xlnm.Print_Area", areas, "", scope, false});
             }
             if (p.repeatRows || p.repeatColumns) {
                 std::string titles;
-                if (p.repeatColumns) titles = prefix + CellRange(p.repeatColumns->first, 1, p.repeatColumns->second, kMaxRow).toAbsolute();
-                if (p.repeatRows) titles += (titles.empty() ? "" : ",") + prefix + CellRange(1, p.repeatRows->first, kMaxColumn, p.repeatRows->second).toAbsolute();
+                if (p.repeatColumns)
+                    titles =
+                        prefix + CellRange(p.repeatColumns->first, 1, p.repeatColumns->second, kMaxRow).toAbsolute();
+                if (p.repeatRows)
+                    titles += (titles.empty() ? "" : ",") + prefix +
+                        CellRange(1, p.repeatRows->first, kMaxColumn, p.repeatRows->second).toAbsolute();
                 entries.push_back({"_xlnm.Print_Titles", titles, "", scope, false});
             }
         }
@@ -1112,7 +1239,7 @@ private:
         w.open("a:theme").attr("xmlns:a", kDrawingMain).attr("name", "SharpExcel").open("a:themeElements");
         w.open("a:clrScheme").attr("name", "SharpExcel");
         static constexpr std::string_view kNames[] = {"a:lt1", "a:dk1", "a:lt2", "a:dk2", "a:accent1", "a:accent2",
-                                                      "a:accent3", "a:accent4", "a:accent5", "a:accent6", "a:hlink", "a:folHlink"};
+            "a:accent3", "a:accent4", "a:accent5", "a:accent6", "a:hlink", "a:folHlink"};
         for (int i : {1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11}) {
             const std::uint32_t argb = workbook_.theme.colors[static_cast<std::size_t>(i)];
             w.open(kNames[i]).open("a:srgbClr").attr("val", text::hex(argb & 0xFFFFFF, 6)).close().close();
@@ -1126,7 +1253,9 @@ private:
         }
         w.close();
         w.open("a:fmtScheme").attr("name", "SharpExcel");
-        const auto placeholder = [&] { w.open("a:solidFill").open("a:schemeClr").attr("val", "phClr").close().close(); };
+        const auto placeholder = [&] {
+            w.open("a:solidFill").open("a:schemeClr").attr("val", "phClr").close().close();
+        };
         w.open("a:fillStyleLst");
         for (int i = 0; i < 3; ++i) placeholder();
         w.close().open("a:lnStyleLst");
@@ -1147,8 +1276,11 @@ private:
         const DocumentProperties& p = workbook_.getProperties();
         xml::Writer w;
         w.declaration();
-        w.open("cp:coreProperties").attr("xmlns:cp", "http://schemas.openxmlformats.org/package/2006/metadata/core-properties");
-        w.attr("xmlns:dc", "http://purl.org/dc/elements/1.1/").attr("xmlns:dcterms", "http://purl.org/dc/terms/").attr("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
+        w.open("cp:coreProperties")
+            .attr("xmlns:cp", "http://schemas.openxmlformats.org/package/2006/metadata/core-properties");
+        w.attr("xmlns:dc", "http://purl.org/dc/elements/1.1/")
+            .attr("xmlns:dcterms", "http://purl.org/dc/terms/")
+            .attr("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
         const auto write = [&](std::string_view name, const std::string& value) {
             if (!value.empty()) w.element(name, value);
         };
@@ -1184,11 +1316,16 @@ private:
         w.attr("xmlns:vt", "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes");
         int id = 2;
         for (const auto& [name, value] : workbook_.getProperties().custom) {
-            w.open("property").attr("fmtid", "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}").attr("pid", id++).attr("name", name);
+            w.open("property")
+                .attr("fmtid", "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}")
+                .attr("pid", id++)
+                .attr("name", name);
             if (const auto* s = std::get_if<std::string>(&value)) w.element("vt:lpwstr", *s);
             else if (const auto* n = std::get_if<double>(&value))
-                w.element(*n == std::floor(*n) && std::fabs(*n) < 2147483648.0 ? "vt:i4" : "vt:r8", text::numberToString(*n));
-            else if (const auto* t = std::get_if<DateProperty>(&value)) w.element("vt:filetime", Date::toIso8601(t->timestamp));
+                w.element(
+                    *n == std::floor(*n) && std::fabs(*n) < 2147483648.0 ? "vt:i4" : "vt:r8", text::numberToString(*n));
+            else if (const auto* t = std::get_if<DateProperty>(&value))
+                w.element("vt:filetime", Date::toIso8601(t->timestamp));
             else w.element("vt:bool", std::get<bool>(value) ? "true" : "false");
             w.close();
         }

@@ -19,8 +19,8 @@ namespace {
 
 void checkAddress(CellAddress a) {
     if (a.column < 1 || a.column > kMaxColumn || a.row < 1 || a.row > kMaxRow)
-        throw Exception("Cell address out of range: column " + std::to_string(a.column) + ", row " +
-                        std::to_string(a.row));
+        throw Exception(
+            "Cell address out of range: column " + std::to_string(a.column) + ", row " + std::to_string(a.row));
 }
 
 int checkedLevel(int level) {
@@ -199,9 +199,8 @@ Worksheet& Worksheet::setTitle(const std::string& title) {
     if (!other) workbook_->titles_.emplace(Workbook::titleKey(title), this);
     title_ = title;
     if (Workbook::titleKey(old) != Workbook::titleKey(title)) workbook_->titles_.erase(Workbook::titleKey(old));
-    workbook_->rewriteFormulas([&](const std::string& formula, const Worksheet*) {
-        return formula::renameSheet(formula, old, title);
-    });
+    workbook_->rewriteFormulas(
+        [&](const std::string& formula, const Worksheet*) { return formula::renameSheet(formula, old, title); });
     touch();
     return *this;
 }
@@ -233,7 +232,9 @@ Worksheet& Worksheet::setCellValueExplicit(std::string_view coordinate, const Ce
     return *this;
 }
 
-const CellRange* Worksheet::getArrayFormulaRange(CellAddress address) const noexcept { return arrayRanges_.find(address); }
+const CellRange* Worksheet::getArrayFormulaRange(CellAddress address) const noexcept {
+    return arrayRanges_.find(address);
+}
 
 Worksheet& Worksheet::setArrayFormula(std::string_view rangeText, std::string expression) {
     const CellRange range = CellRange::parse(rangeText);
@@ -295,9 +296,7 @@ std::uint32_t Worksheet::getHighestRow() const noexcept {
     return cells_.rows().empty() ? 1 : cells_.rows().rbegin()->first;
 }
 
-std::uint32_t Worksheet::getHighestColumnIndex() const noexcept {
-    return cells_.columnBounds().second;
-}
+std::uint32_t Worksheet::getHighestColumnIndex() const noexcept { return cells_.columnBounds().second; }
 
 CellRange Worksheet::calculateWorksheetDimension() const {
     const auto& rows = cells_.rows();
@@ -347,8 +346,8 @@ std::uint32_t Worksheet::getEffectiveStyleIndex(CellAddress address) const {
     return 0;
 }
 
-void Worksheet::modifyStyles(const std::vector<CellRange>& ranges,
-                             const std::function<void(Style&, unsigned)>& change) {
+void Worksheet::modifyStyles(
+    const std::vector<CellRange>& ranges, const std::function<void(Style&, unsigned)>& change) {
     for (const CellRange& range : ranges) {
         // Whole columns and rows are formatted with a single record; an intermediate range this large is mostly
         // a typo.
@@ -442,7 +441,8 @@ void Worksheet::calculateColumnWidths() {
             try {
                 value = slot.cell->getCalculatedValue();
             } catch (const CalculationException&) {
-                value = slot.cell->getOldCalculatedValue();  // a formula that cannot be calculated must not prevent saving
+                value =
+                    slot.cell->getOldCalculatedValue();  // a formula that cannot be calculated must not prevent saving
             }
             double width = 0;
             if (value.isRichText()) {
@@ -457,7 +457,8 @@ void Worksheet::calculateColumnWidths() {
                 width = angle == 255 ? height
                                      : std::fabs(std::cos(radians)) * width + std::fabs(std::sin(radians)) * height;
             }
-            if (autoFilter_ && index == autoFilter_->range.first.row && autoFilter_->range.contains(slot.cell->getAddress()))
+            if (autoFilter_ && index == autoFilter_->range.first.row &&
+                autoFilter_->range.contains(slot.cell->getAddress()))
                 width += 18;  // filter button
             it->second = std::max(it->second, width);
         }
@@ -637,7 +638,7 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
     moveRanges(merges_, edit);
     mergeIndexReady_ = false;
     merges_.erase(std::remove_if(merges_.begin(), merges_.end(), [](const CellRange& r) { return r.isSingleCell(); }),
-                  merges_.end());
+        merges_.end());
     if (!arrayRanges_.empty()) {
         std::vector<CellRange> arrays = arrayRanges_.items();
         moveRanges(arrays, edit);
@@ -646,12 +647,13 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
     moveCells(hyperlinks_, edit);
     moveCells(comments_, edit);
     for (auto& [ranges, validation] : validations_) moveRanges(ranges, edit);
-    validations_.erase(std::remove_if(validations_.begin(), validations_.end(), [](const auto& v) { return v.first.empty(); }),
-                       validations_.end());
+    validations_.erase(
+        std::remove_if(validations_.begin(), validations_.end(), [](const auto& v) { return v.first.empty(); }),
+        validations_.end());
     for (ConditionalFormat& format : conditionalFormats_) moveRanges(format.ranges, edit);
     conditionalFormats_.erase(std::remove_if(conditionalFormats_.begin(), conditionalFormats_.end(),
-                                             [](const ConditionalFormat& f) { return f.ranges.empty(); }),
-                              conditionalFormats_.end());
+                                  [](const ConditionalFormat& f) { return f.ranges.empty(); }),
+        conditionalFormats_.end());
     if (autoFilter_) {
         if (const auto range = edit.moved(autoFilter_->range)) {
             autoFilter_->range = *range;
@@ -673,11 +675,11 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
     moveRanges(pageSetup_.printArea, edit);
     for (ProtectedRange& range : protectedRanges) moveRanges(range.ranges, edit);
     protectedRanges.erase(std::remove_if(protectedRanges.begin(), protectedRanges.end(),
-                                         [](const ProtectedRange& r) { return r.ranges.empty(); }),
-                          protectedRanges.end());
+                              [](const ProtectedRange& r) { return r.ranges.empty(); }),
+        protectedRanges.end());
     if (auto& repeat = rows ? pageSetup_.repeatRows : pageSetup_.repeatColumns) {
-        const CellRange band = rows ? CellRange(1, repeat->first, 1, repeat->second)
-                                    : CellRange(repeat->first, 1, repeat->second, 1);
+        const CellRange band =
+            rows ? CellRange(1, repeat->first, 1, repeat->second) : CellRange(repeat->first, 1, repeat->second, 1);
         if (const auto to = edit.moved(band)) {
             repeat = rows ? std::pair(to->first.row, to->last.row) : std::pair(to->first.column, to->last.column);
         } else {
@@ -695,7 +697,8 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
         for (const auto& slot : row) {
             if (!slot.cell->value_.isFormula() || !slot.cell->value_.formula().arrayRange) continue;
             Formula formula = slot.cell->value_.formula();
-            formula.arrayRange = edit.moved(*formula.arrayRange).value_or(CellRange(slot.cell->getAddress(), slot.cell->getAddress()));
+            formula.arrayRange =
+                edit.moved(*formula.arrayRange).value_or(CellRange(slot.cell->getAddress(), slot.cell->getAddress()));
             slot.cell->value_ = CellValue(std::move(formula));
         }
     }
@@ -726,7 +729,8 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
             if (!rows) {
                 if (const auto it = columnDimensions_.find(source); it != columnDimensions_.end())
                     columnDimensions_[at + i] = ColumnDimension(it->second);
-            } else if (const auto it = rowDimensions_.find(source); it != rowDimensions_.end() && it->second.styleIndex != 0) {
+            } else if (const auto it = rowDimensions_.find(source);
+                it != rowDimensions_.end() && it->second.styleIndex != 0) {
                 rowDimensions_[at + i].styleIndex = it->second.styleIndex;
             }
         }
@@ -772,7 +776,8 @@ void Worksheet::copyFrom(const Worksheet& source) {
             Cell& cell = cells_.obtain(*this, slot.column, index, mapped(slot.cell->style_));
             cell.value_ = slot.cell->value_;
             // External workbook numbers belong to a workbook; only the result is carried over to another one.
-            if (!sameBook && cell.isFormula() && formula::externalLinkOf(cell.value_.formula().text) > 0) cell.value_ = CellValue(cell.value_.formula().cached);
+            if (!sameBook && cell.isFormula() && formula::externalLinkOf(cell.value_.formula().text) > 0)
+                cell.value_ = CellValue(cell.value_.formula().cached);
         }
     }
     columnDimensions_ = source.columnDimensions_;

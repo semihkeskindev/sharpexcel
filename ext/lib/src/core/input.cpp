@@ -43,7 +43,7 @@ std::optional<PlainNumber> parseGrouped(std::string_view s, const FormatOptions&
             point = true;
             i += options.decimalSeparator.size();
         } else if (!point && !options.thousandsSeparator.empty() &&
-                   text::startsWith(s.substr(i), options.thousandsSeparator)) {
+            text::startsWith(s.substr(i), options.thousandsSeparator)) {
             if (result.grouped ? run != 3 : (run < 1 || run > 3)) return std::nullopt;
             result.grouped = true;
             run = 0;
@@ -169,7 +169,8 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
             const bool hasDate = *serial >= 1 && s.find_first_of("-/. ,") != std::string_view::npos;
             if (hasDate) {
                 bool named = false;
-                for (char c : s) named |= !text::isDigit(c) && std::string_view("-/.: T,Z").find(c) == std::string_view::npos;
+                for (char c : s)
+                    named |= !text::isDigit(c) && std::string_view("-/.: T,Z").find(c) == std::string_view::npos;
                 if (named) format = "d mmm yyyy";
                 else if (s.size() > 4 && !text::isDigit(s[4])) format = "yyyy-mm-dd";
                 else if (s.find('/') != std::string_view::npos) format = dayFirst ? "dd/mm/yyyy" : "m/d/yyyy";
@@ -196,9 +197,7 @@ bool looksLikeCode(std::string_view text) noexcept {
     return text.size() > 15 || (text.size() > 1 && text[0] == '0');
 }
 
-bool hasWildcard(std::string_view pattern) noexcept {
-    return pattern.find_first_of("*?~") != std::string_view::npos;
-}
+bool hasWildcard(std::string_view pattern) noexcept { return pattern.find_first_of("*?~") != std::string_view::npos; }
 
 Wildcard::Wildcard(std::string_view pattern) {
     parts_.emplace_back();
@@ -244,7 +243,9 @@ bool Wildcard::matches(std::string_view value) const {
     if (parts_.size() == 1) return first.size() == text.size() && fits(first, text, 0);
     // The first and last parts are fixed in place; the ones in between take the first position where they are
     // found, in order.
-    if (text.size() < first.size() + last.size() || !fits(first, text, 0) || !fits(last, text, text.size() - last.size())) return false;
+    if (text.size() < first.size() + last.size() || !fits(first, text, 0) ||
+        !fits(last, text, text.size() - last.size()))
+        return false;
     std::size_t at = first.size();
     for (std::size_t i = 1; i + 1 < parts_.size(); ++i) {
         at = locate(parts_[i], text, at);

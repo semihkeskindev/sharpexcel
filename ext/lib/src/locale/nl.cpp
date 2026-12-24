@@ -4,14 +4,12 @@
 namespace sharpexcel::detail {
 
 extern const Locale kNl;
-constexpr Locale kNl = {
-    "nl", 0x0413, ",", ".", "\\;", "",
-    {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober",
-     "november", "december"},
+constexpr Locale kNl = {"nl", 0x0413, ",", ".", "\\;", "",
+    {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november",
+        "december"},
     {"jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"},
     {"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"},
-    {"zo", "ma", "di", "wo", "do", "vr", "za"},
-    {"ONWAAR", "WAAR"},
+    {"zo", "ma", "di", "wo", "do", "vr", "za"}, {"ONWAAR", "WAAR"},
     {"#LEEG!", "#DEEL/0!", "#WAARDE!", "#VERW!", "#NAAM?", "#GETAL!", "#N/B"},
     R"(
 ACCRINT=SAMENG.RENTE

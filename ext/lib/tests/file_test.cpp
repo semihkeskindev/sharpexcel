@@ -11,14 +11,26 @@ using namespace sharpexcel;
 namespace {
 
 /// PNG of 1×1 pixel
-const std::string kPng("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0\x90wS\xde\0\0\0\x0cIDATx\x9c" "c\xf8\xcf\xc0\0\0\x03\x01\x01\0\xc9\xfe\x92\xef\0\0\0\0IEND\xae" "B`\x82", 69);
+const std::string kPng(
+    "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0\x90wS\xde\0\0\0\x0cIDATx\x9c"
+    "c\xf8\xcf\xc0\0\0\x03\x01\x01\0\xc9\xfe\x92\xef\0\0\0\0IEND\xae"
+    "B`\x82",
+    69);
 
 void fill(Workbook& wb) {
     Worksheet& s = wb.getActiveSheet();
     s.setTitle("Köln & Zürich");
-    s.fromArray({{"Product", "Adet", "Price", "Amount"}, {"Thé", 3, 12.5, "=B2*C2"}, {"Sugar", 10, 4.25, "=B3*C3"}, {"Total", nullptr, nullptr, "=SUM(D2:D3)"}});
-    s.setCellValue("A6", true).setCellValue("A7", ErrorCode::NA).setCellValue("A8", 1e-10).setCellValue("A9", "  spaces  ").setCellValue("A10", "two\nlines");
-    s.setCellValue("A11", "=\"a\"&\"b\"").setCellValue("A12", "=1/0").setCellValue("A13", Date::toSerial(2026, 12, 23, 14, 30)).setCellValue("A14", 0.75);
+    s.fromArray({{"Product", "Adet", "Price", "Amount"}, {"Thé", 3, 12.5, "=B2*C2"}, {"Sugar", 10, 4.25, "=B3*C3"},
+        {"Total", nullptr, nullptr, "=SUM(D2:D3)"}});
+    s.setCellValue("A6", true)
+        .setCellValue("A7", ErrorCode::NA)
+        .setCellValue("A8", 1e-10)
+        .setCellValue("A9", "  spaces  ")
+        .setCellValue("A10", "two\nlines");
+    s.setCellValue("A11", "=\"a\"&\"b\"")
+        .setCellValue("A12", "=1/0")
+        .setCellValue("A13", Date::toSerial(2026, 12, 23, 14, 30))
+        .setCellValue("A14", 0.75);
     s.setCellValueExplicit("A15", "=text", DataType::String);
     s.getStyle("A15").setQuotePrefix();
     s.getStyle("A13").getNumberFormat().setFormatCode("dd.mm.yyyy hh:mm");
@@ -34,7 +46,10 @@ void fill(Workbook& wb) {
     auto header = s.getStyle("A1:D1");
     header.getFont().setName("Arial").setSize(12).setBold().setItalic().setUnderline().setColor("FFFFFF");
     header.getFill().setSolid("1F4E78");
-    header.getAlignment().setHorizontal(HorizontalAlignment::Center).setVertical(VerticalAlignment::Center).setWrapText();
+    header.getAlignment()
+        .setHorizontal(HorizontalAlignment::Center)
+        .setVertical(VerticalAlignment::Center)
+        .setWrapText();
     s.getStyle("A2:D4").getBorders().getAllBorders().set(BorderStyle::Thin, "808080");
     s.getStyle("C2:D4").getNumberFormat().setFormatCode("#,##0.00\\ \"₺\"");
     s.getStyle("B2").getProtection().setLocked(false);
@@ -68,7 +83,9 @@ void verifyCommon(const Workbook& wb, bool styles = true) {
     EQUAL(wb.getSheetCount(), 3);
     EQUAL(wb.getSheet(0).getTitle(), "Köln & Zürich");
     const Worksheet& s = wb.getSheet(0);
-    const auto value = [&](const char* c) { return s.findCell(c) ? s.findCell(c)->getOldCalculatedValue() : CellValue(); };
+    const auto value = [&](const char* c) {
+        return s.findCell(c) ? s.findCell(c)->getOldCalculatedValue() : CellValue();
+    };
     EQUAL(value("A2"), "Thé");
     EQUAL(value("C3"), 4.25);
     EQUAL(s.findCell("D4")->getValue().toString(), "=SUM(D2:D3)");
@@ -154,7 +171,8 @@ void roundTrip(FileFormat format) {
     EQUAL(IOFactory::identifyData(file), format);
     const auto once = IOFactory::createReader(format)->loadFromMemory(file);
     verifyCommon(*once);
-    const auto twice = IOFactory::createReader(format)->loadFromMemory(IOFactory::createWriter(*once, format)->saveToMemory());
+    const auto twice =
+        IOFactory::createReader(format)->loadFromMemory(IOFactory::createWriter(*once, format)->saveToMemory());
     verifyCommon(*twice);
 
     auto dataOnly = IOFactory::createReader(format);
@@ -164,7 +182,8 @@ void roundTrip(FileFormat format) {
     CHECK(!values->getSheet(0).findCell("A1")->getStyle().font.bold);
 
     auto partial = IOFactory::createReader(format);
-    partial->setLoadSheetsOnly({"Köln & Zürich"}).setReadFilter([](std::uint32_t, std::uint32_t row, const std::string&) { return row <= 2; });
+    partial->setLoadSheetsOnly({"Köln & Zürich"})
+        .setReadFilter([](std::uint32_t, std::uint32_t row, const std::string&) { return row <= 2; });
     const auto part = partial->loadFromMemory(file);
     EQUAL(part->getSheetCount(), 1);
     CHECK(part->getSheet(0).findCell("A2") && !part->getSheet(0).findCell("A3"));
@@ -228,14 +247,27 @@ TEST(xlsx_special_fields) {
     s.addConditionalRule("B2:B3", ConditionalRule::colorScale("F8696B", "FFEB84", "63BE7B"));
     s.addConditionalRule("B2:B3", ConditionalRule::dataBar("638EC6"));
     s.addConditionalRule("B2:B3", ConditionalRule::icons("3Arrows"));
-    s.getStyle("A1").getFill().setFillType(FillType::GradientLinear).setStartColor("FFFFFF").setEndColor("0070C0").setRotation(90);
+    s.getStyle("A1")
+        .getFill()
+        .setFillType(FillType::GradientLinear)
+        .setStartColor("FFFFFF")
+        .setEndColor("0070C0")
+        .setRotation(90);
     s.getProtection().setSheet().setPassword("hidden");
     s.tabColor = Color("00B050");
     s.addRowBreak(10);
     s.getHeaderFooter().setOddHeader("&C&A").setOddFooter("&RPage &P / &N");
-    s.getPageSetup().setOrientation(Orientation::Landscape).setPaperSize(PaperSize::A4).setFitToWidth(1).setFitToHeight(0).setRowsToRepeatAtTop(1, 2);
+    s.getPageSetup()
+        .setOrientation(Orientation::Landscape)
+        .setPaperSize(PaperSize::A4)
+        .setFitToWidth(1)
+        .setFitToHeight(0)
+        .setRowsToRepeatAtTop(1, 2);
     s.getRowDimension(2).setOutlineLevel(1);
-    wb.getProperties().setCustomProperty("Project", std::string("SharpExcel")).setCustomProperty("Version", 3.0).setCustomProperty("Approved", true);
+    wb.getProperties()
+        .setCustomProperty("Project", std::string("SharpExcel"))
+        .setCustomProperty("Version", 3.0)
+        .setCustomProperty("Approved", true);
     const auto back = reload(wb, FileFormat::Xlsx);
     const Worksheet& r = back->getSheet(0);
     EQUAL(r.getCharts().size(), 1);
@@ -297,7 +329,8 @@ TEST(xlsx_3d_and_combination_charts) {
     };
     const auto flat = edited("c:barChart", "c:bar3DChart");
     EQUAL(flat->getSheet(0).getCharts().at(0).type, ChartType::Bar);
-    const auto combined = edited("</c:barChart>", "</c:barChart><c:lineChart><c:grouping val=\"stacked\"/><c:ser><c:val><c:numRef><c:f>Sheet1!$B$1:$B$2</c:f></c:numRef></c:val></c:ser></c:lineChart>");
+    const auto combined = edited("</c:barChart>",
+        "</c:barChart><c:lineChart><c:grouping val=\"stacked\"/><c:ser><c:val><c:numRef><c:f>Sheet1!$B$1:$B$2</c:f></c:numRef></c:val></c:ser></c:lineChart>");
     EQUAL(combined->getSheet(0).getCharts().at(0).type, ChartType::Bar);
     EQUAL(combined->getSheet(0).getCharts().at(0).series.size(), 2);
 }
@@ -322,14 +355,19 @@ TEST(external_link) {
     zip::ZipWriter linked;
     for (const std::string& name : source.names()) {
         std::string part = source.read(name);
-        if (name == "xl/workbook.xml") part = text::replaceAll(part, "<calcPr", "<externalReferences><externalReference r:id=\"rId99\"/></externalReferences><calcPr");
+        if (name == "xl/workbook.xml")
+            part = text::replaceAll(
+                part, "<calcPr", "<externalReferences><externalReference r:id=\"rId99\"/></externalReferences><calcPr");
         if (name == "xl/_rels/workbook.xml.rels")
-            part = text::replaceAll(part, "</Relationships>", "<Relationship Id=\"rId99\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink\" Target=\"externalLinks/externalLink1.xml\"/></Relationships>");
-        if (name == "xl/worksheets/sheet1.xml") part = text::replaceAll(part, "<f>1</f><v>1</v>", "<f>[1]Sheet1!A1</f><v>7</v>");
+            part = text::replaceAll(part, "</Relationships>",
+                "<Relationship Id=\"rId99\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink\" Target=\"externalLinks/externalLink1.xml\"/></Relationships>");
+        if (name == "xl/worksheets/sheet1.xml")
+            part = text::replaceAll(part, "<f>1</f><v>1</v>", "<f>[1]Sheet1!A1</f><v>7</v>");
         linked.add(name, part);
     }
     linked.add("xl/externalLinks/externalLink1.xml", "<externalLink><externalBook r:id=\"rId1\"/></externalLink>");
-    linked.add("xl/externalLinks/_rels/externalLink1.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/externalLinkPath\" Target=\"other.xlsx\" TargetMode=\"External\"/></Relationships>");
+    linked.add("xl/externalLinks/_rels/externalLink1.xml.rels",
+        "<Relationships><Relationship Id=\"rId1\" Type=\"x/externalLinkPath\" Target=\"other.xlsx\" TargetMode=\"External\"/></Relationships>");
     const auto opened = XlsxReader().loadFromMemory(linked.finish());
     EQUAL(opened->getSheet(0).getCell("A1").getValue().toString(), "=[1]Sheet1!A1");
     EQUAL(opened->getSheet(0).getCell("A1").getCalculatedValue(), 7);
@@ -482,8 +520,13 @@ TEST(xls_document_properties) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("A1", 1);
     wb.getProperties().setCategory("Sales").setCompany("Müller & Söhne").setManager("José").setTitle("Report");
-    wb.getProperties().setCustomProperty("Customer", std::string("Ñ-1")).setCustomProperty("Adet", 42.0).setCustomProperty("Oran", 0.25)
-        .setCustomProperty("Approved", false).setCustomProperty("Date", DateProperty{1766534400}).setCustomProperty("Empty", std::string());
+    wb.getProperties()
+        .setCustomProperty("Customer", std::string("Ñ-1"))
+        .setCustomProperty("Adet", 42.0)
+        .setCustomProperty("Oran", 0.25)
+        .setCustomProperty("Approved", false)
+        .setCustomProperty("Date", DateProperty{1766534400})
+        .setCustomProperty("Empty", std::string());
     const auto back = reload(wb, FileFormat::Xls);
     const DocumentProperties& p = back->getProperties();
     EQUAL(p.title, "Report");
@@ -501,8 +544,11 @@ TEST(xls_document_properties) {
 
 TEST(binary_data_is_not_taken_for_csv) {
     // A half-downloaded xlsx, or a PDF uploaded by mistake, must not be read as a CSV full of garbage cells.
-    for (const std::string& data : {std::string("PK\x03\x04half"), std::string("%PDF-1.7\n%text"), std::string("\x89PNG\r\n\x1a\ndata"), std::string("a,b\x01")})
+    for (const std::string& data : {std::string("PK\x03\x04half"), std::string("%PDF-1.7\n%text"),
+             std::string("\x89PNG\r\n\x1a\ndata"), std::string("a,b\x01")})
         EQUAL(IOFactory::identifyData(data), FileFormat::Unknown);
-    for (const std::string& data : {std::string("a,b\n1,2"), std::string("Ğ;ü\r\n"), std::string("a\tb\f\n1\t2\x1a"), std::string("\xEF\xBB\xBF" "a,b")})
+    for (const std::string& data : {std::string("a,b\n1,2"), std::string("Ğ;ü\r\n"), std::string("a\tb\f\n1\t2\x1a"),
+             std::string("\xEF\xBB\xBF"
+                         "a,b")})
         EQUAL(IOFactory::identifyData(data), FileFormat::Csv);
 }

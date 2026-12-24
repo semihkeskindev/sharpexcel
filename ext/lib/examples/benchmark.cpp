@@ -23,8 +23,12 @@ int main(int argc, char** argv) {
             Worksheet& sheet = workbook.getActiveSheet();
             for (std::uint32_t r = 1; r <= rows; ++r) {
                 const std::string n = std::to_string(r);
-                sheet.setCellValue(1, r, r).setCellValue(2, r, "Customer " + std::to_string(r % 5000)).setCellValue(3, r, r * 1.37);
-                sheet.setCellValue(4, r, 46000 + r % 365).setCellValue(5, r, "Description line number " + n).setCellValue(6, r, r % 7 == 0);
+                sheet.setCellValue(1, r, r)
+                    .setCellValue(2, r, "Customer " + std::to_string(r % 5000))
+                    .setCellValue(3, r, r * 1.37);
+                sheet.setCellValue(4, r, 46000 + r % 365)
+                    .setCellValue(5, r, "Description line number " + n)
+                    .setCellValue(6, r, r % 7 == 0);
                 sheet.setCellValue(7, r, r % 100).setCellValue(8, r, 0.18);
                 sheet.setCellValue(9, r, "=C" + n + "*G" + n).setCellValue(10, r, "=I" + n + "*(1+H" + n + ")");
             }

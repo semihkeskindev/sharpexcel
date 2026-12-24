@@ -119,7 +119,8 @@ BookInfo readBook(const zip::ZipReader& archive) {
             entry.name = r.attr("name", "");
             entry.state = fromName(kStates, r.attr("state", "visible"), SheetState::Visible);
             const auto relation = book.relations.find(r.attr("r:id", r.attr("id", "")));
-            if (relation != book.relations.end() && relation->second.type == "worksheet" && archive.contains(relation->second.target)) {
+            if (relation != book.relations.end() && relation->second.type == "worksheet" &&
+                archive.contains(relation->second.target)) {
                 entry.path = relation->second.target;
                 book.sheetOfIndex.push_back(static_cast<int>(book.sheets.size()));
                 book.sheets.push_back(std::move(entry));
@@ -143,7 +144,8 @@ BookInfo readBook(const zip::ZipReader& archive) {
 }
 
 /// Position and column names of the Excel tables on the sheet.
-void readTables(const zip::ZipReader& archive, const std::string& sheetPath, const std::string& sheetName, formula::TableSet& out) {
+void readTables(
+    const zip::ZipReader& archive, const std::string& sheetPath, const std::string& sheetName, formula::TableSet& out) {
     for (const auto& [id, relation] : readRelations(archive, sheetPath)) {
         if (relation.type != "table" || !archive.contains(relation.target)) continue;
         const std::string xml = archive.read(relation.target);
@@ -197,7 +199,8 @@ public:
             out = Color::theme(r.intAttr("theme", 0));
         } else if (r.hasAttr("indexed")) {
             const int index = r.intAttr("indexed", 64);
-            if (index >= 0 && static_cast<std::size_t>(index) < palette_.size()) out = Color::argb(palette_[static_cast<std::size_t>(index)]);
+            if (index >= 0 && static_cast<std::size_t>(index) < palette_.size())
+                out = Color::argb(palette_[static_cast<std::size_t>(index)]);
             else if (index >= 0 && index < 64) out = Color::indexed(index);
         }
         out.tint = r.numberAttr("tint", 0);
@@ -262,8 +265,12 @@ public:
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             const std::string_view name = r.name();
-            Border* side = name == "left" || name == "start" ? &b.left : name == "right" || name == "end" ? &b.right
-                         : name == "top" ? &b.top : name == "bottom" ? &b.bottom : name == "diagonal" ? &b.diagonal : nullptr;
+            Border* side = name == "left" || name == "start" ? &b.left
+                : name == "right" || name == "end"           ? &b.right
+                : name == "top"                              ? &b.top
+                : name == "bottom"                           ? &b.bottom
+                : name == "diagonal"                         ? &b.diagonal
+                                                             : nullptr;
             const int inner = r.depth();
             Border border;
             border.style = fromName(kBorderStyles, r.attr("style", "none"), BorderStyle::None);
@@ -320,7 +327,8 @@ Styles readStyles(const std::string& xml, Workbook& workbook, detail::Budget& bu
         const std::string_view name = r.name();
         const int depth = r.depth();
         if (name == "numFmts") {
-            while (r.nextChild(depth)) formats[r.intAttr("numFmtId", 0)] = io::usableFormat(r.attr("formatCode", "General"));
+            while (r.nextChild(depth))
+                formats[r.intAttr("numFmtId", 0)] = io::usableFormat(r.attr("formatCode", "General"));
         } else if (name == "fonts") {
             while (r.nextChild(depth)) fonts.push_back(parser.font(r));
         } else if (name == "fills") {
@@ -334,7 +342,8 @@ Styles readStyles(const std::string& xml, Workbook& workbook, detail::Budget& bu
                 budget.spend(sizeof(Style));  // millions of different styles can be derived from a few fonts and fills
                 Style s;
                 const auto pick = [](const auto& list, int index, auto& target) {
-                    if (index >= 0 && static_cast<std::size_t>(index) < list.size()) target = list[static_cast<std::size_t>(index)];
+                    if (index >= 0 && static_cast<std::size_t>(index) < list.size())
+                        target = list[static_cast<std::size_t>(index)];
                 };
                 pick(fonts, r.intAttr("fontId", 0), s.font);
                 pick(fills, r.intAttr("fillId", 0), s.fill);
@@ -345,10 +354,13 @@ Styles readStyles(const std::string& xml, Workbook& workbook, detail::Budget& bu
                 while (r.nextChild(inner)) {
                     if (r.name() == "alignment") {
                         Alignment& a = s.alignment;
-                        a.horizontal = fromName(kHorizontal, r.attr("horizontal", "general"), HorizontalAlignment::General);
+                        a.horizontal =
+                            fromName(kHorizontal, r.attr("horizontal", "general"), HorizontalAlignment::General);
                         a.vertical = fromName(kVertical, r.attr("vertical", "bottom"), VerticalAlignment::Bottom);
                         const int rotation = r.intAttr("textRotation", 0);
-                        a.textRotation = rotation == 255 ? 255 : rotation > 90 && rotation <= 180 ? 90 - rotation : std::clamp(rotation, 0, 90);
+                        a.textRotation = rotation == 255       ? 255
+                            : rotation > 90 && rotation <= 180 ? 90 - rotation
+                                                               : std::clamp(rotation, 0, 90);
                         a.wrapText = r.boolAttr("wrapText", false);
                         a.shrinkToFit = r.boolAttr("shrinkToFit", false);
                         a.indent = std::clamp(r.intAttr("indent", 0), 0, 250);
@@ -373,7 +385,8 @@ Styles readStyles(const std::string& xml, Workbook& workbook, detail::Budget& bu
                             if (r.name() == "b") d.bold = r.boolAttr("val", true);
                             else if (r.name() == "i") d.italic = r.boolAttr("val", true);
                             else if (r.name() == "strike") d.strikethrough = r.boolAttr("val", true);
-                            else if (r.name() == "u") d.underline = fromName(kUnderlines, r.attr("val", "single"), Underline::Single);
+                            else if (r.name() == "u")
+                                d.underline = fromName(kUnderlines, r.attr("val", "single"), Underline::Single);
                             else if (r.name() == "color") d.fontColor = parser.color(r);
                         }
                     } else if (r.name() == "numFmt") {
@@ -425,10 +438,13 @@ RichText readRichText(xml::Reader& r, const StylesParser& parser, std::string& p
 /// to another program that reads the file after us.
 bool isPlainXml(std::string_view xml) {
     if (text::startsWith(xml, "\xEF\xBB\xBF")) xml.remove_prefix(3);
-    if (xml.empty() || xml.front() != '<' || xml.find("<!D") != std::string_view::npos || xml.find("<!E") != std::string_view::npos) return false;
+    if (xml.empty() || xml.front() != '<' || xml.find("<!D") != std::string_view::npos ||
+        xml.find("<!E") != std::string_view::npos)
+        return false;
     const std::string_view head = xml.substr(0, xml.find("?>"));
     const std::size_t encoding = head.find("encoding");
-    return !text::startsWith(xml, "<?xml") || encoding == std::string_view::npos || text::lower(head.substr(encoding, 20)).find("utf-8") != std::string::npos;
+    return !text::startsWith(xml, "<?xml") || encoding == std::string_view::npos ||
+        text::lower(head.substr(encoding, 20)).find("utf-8") != std::string::npos;
 }
 
 void readTheme(const std::string& xml, Theme& theme) {
@@ -439,7 +455,7 @@ void readTheme(const std::string& xml, Theme& theme) {
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             static constexpr std::string_view kNames[] = {"lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3",
-                                                          "accent4", "accent5", "accent6", "hlink", "folHlink"};
+                "accent4", "accent5", "accent6", "hlink", "folHlink"};
             const auto it = std::find(std::begin(kNames), std::end(kNames), r.name());
             const int inner = r.depth();
             while (r.nextChild(inner)) {
@@ -458,7 +474,9 @@ void readTheme(const std::string& xml, Theme& theme) {
 void readProperties(const zip::ZipReader& archive, DocumentProperties& p) {
     for (const auto& [id, relation] : readRelations(archive, "")) {
         if (!archive.contains(relation.target)) continue;
-        if (relation.type != "core-properties" && relation.type != "extended-properties" && relation.type != "custom-properties") continue;
+        if (relation.type != "core-properties" && relation.type != "extended-properties" &&
+            relation.type != "custom-properties")
+            continue;
         const std::string xml = archive.read(relation.target);
         xml::Reader r(xml);
         for (Event event = r.next(); event != Event::Eof; event = r.next()) {
@@ -472,7 +490,8 @@ void readProperties(const zip::ZipReader& archive, DocumentProperties& p) {
                     const std::string type(r.name());
                     const std::string value = r.readText();
                     if (type == "bool") p.custom[key] = value == "true" || value == "1";
-                    else if (type == "filetime" || type == "date") p.custom[key] = DateProperty{Date::fromIso8601(value).value_or(0)};
+                    else if (type == "filetime" || type == "date")
+                        p.custom[key] = DateProperty{Date::fromIso8601(value).value_or(0)};
                     else if (const auto n = text::parseNumber(value); n && type != "lpwstr") p.custom[key] = *n;
                     else p.custom[key] = value;
                 }
@@ -500,8 +519,15 @@ public:
     using WantsCell = std::function<bool(std::uint32_t, std::uint32_t)>;
 
     SheetParser(const zip::ZipReader& archive, detail::Budget& budget, Worksheet& sheet, const Styles& styles,
-                const std::vector<CellValue>& strings, const formula::TableSet& tables, bool dataOnly, WantsCell wantsCell)
-        : archive_(archive), budget_(budget), sheet_(sheet), styles_(styles), parser_(styles.palette), strings_(strings), tables_(tables), dataOnly_(dataOnly),
+        const std::vector<CellValue>& strings, const formula::TableSet& tables, bool dataOnly, WantsCell wantsCell)
+        : archive_(archive),
+          budget_(budget),
+          sheet_(sheet),
+          styles_(styles),
+          parser_(styles.palette),
+          strings_(strings),
+          tables_(tables),
+          dataOnly_(dataOnly),
           wantsCell_(std::move(wantsCell)) {}
 
     void parse(const std::string& path) {
@@ -519,8 +545,10 @@ public:
             else if (name == "sheetPr") properties(r);
             else if (name == "sheetViews") views(r);
             else if (name == "sheetFormatPr") {
-                if (r.hasAttr("defaultColWidth")) sheet_.defaultColumnWidth = std::min(r.numberAttr("defaultColWidth", -1), io::kMaxColumnCharacters);
-                if (r.boolAttr("customHeight", false)) sheet_.defaultRowHeight = std::min(r.numberAttr("defaultRowHeight", -1), io::kMaxRowPoints);
+                if (r.hasAttr("defaultColWidth"))
+                    sheet_.defaultColumnWidth = std::min(r.numberAttr("defaultColWidth", -1), io::kMaxColumnCharacters);
+                if (r.boolAttr("customHeight", false))
+                    sheet_.defaultRowHeight = std::min(r.numberAttr("defaultRowHeight", -1), io::kMaxRowPoints);
             } else if (name == "cols") columns(r);
             else if (name == "sheetProtection") protection(r);
             else if (name == "protectedRanges") protectedRanges(r);
@@ -561,7 +589,8 @@ public:
                     if (id > 0) breaks.push_back(static_cast<std::uint32_t>(id));
                 }
             } else if (name == "drawing") {
-                if (const Relationship* relation = related(r.attr("r:id", r.attr("id", "")))) drawings(relation->target);
+                if (const Relationship* relation = related(r.attr("r:id", r.attr("id", ""))))
+                    drawings(relation->target);
             } else {
                 r.skip();
             }
@@ -580,7 +609,9 @@ private:
     }
 
     std::uint32_t styleOf(int index) const {
-        return !dataOnly_ && index > 0 && static_cast<std::size_t>(index) < styles_.xfs.size() ? styles_.xfs[static_cast<std::size_t>(index)] : 0;
+        return !dataOnly_ && index > 0 && static_cast<std::size_t>(index) < styles_.xfs.size()
+            ? styles_.xfs[static_cast<std::size_t>(index)]
+            : 0;
     }
 
     static std::vector<CellRange> rangesOf(const std::string& text) {
@@ -602,7 +633,8 @@ private:
                 continue;
             }
             const int given = r.intAttr("r", static_cast<int>(row) + 1);
-            if (given < 1 || given > static_cast<int>(kMaxRow)) throw ReaderException("Row number out of range in sheet '" + sheet_.getTitle() + "'");
+            if (given < 1 || given > static_cast<int>(kMaxRow))
+                throw ReaderException("Row number out of range in sheet '" + sheet_.getTitle() + "'");
             row = static_cast<std::uint32_t>(given);
             if (!dataOnly_) rowDimension(r, row);
             std::uint32_t column = 0;
@@ -614,7 +646,8 @@ private:
                 }
                 CellAddress at{column + 1, row};
                 if (const auto parsed = CellAddress::tryParse(r.rawAttr("r"))) at = *parsed;
-                if (at.column > kMaxColumn) throw ReaderException("Column out of range in sheet '" + sheet_.getTitle() + "'");
+                if (at.column > kMaxColumn)
+                    throw ReaderException("Column out of range in sheet '" + sheet_.getTitle() + "'");
                 column = at.column;
                 cell(r, at);
             }
@@ -665,9 +698,10 @@ private:
                         shared_[shared] = {formula, at};
                     } else if (const auto it = shared_.find(shared); it != shared_.end()) {
                         const auto& [text, origin] = it->second;
-                        budget_.spend(text.size() * 4);  // a cell of 35 bytes makes us copy and parse the whole of a long formula
+                        budget_.spend(
+                            text.size() * 4);  // a cell of 35 bytes makes us copy and parse the whole of a long formula
                         formula = formula::shiftReferences(text, static_cast<std::int64_t>(at.column) - origin.column,
-                                                           static_cast<std::int64_t>(at.row) - origin.row);
+                            static_cast<std::int64_t>(at.row) - origin.row);
                     }
                 } else if (kind == "array") {
                     array = true;
@@ -693,7 +727,8 @@ private:
         CellValue result;
         if (type == "s") {
             const auto index = text::parseInteger(text::trim(value));
-            if (index && *index >= 0 && static_cast<std::size_t>(*index) < strings_.size()) result = strings_[static_cast<std::size_t>(*index)];
+            if (index && *index >= 0 && static_cast<std::size_t>(*index) < strings_.size())
+                result = strings_[static_cast<std::size_t>(*index)];
         } else if (type == "inlineStr") {
             result = std::move(inlined);
         } else if (type == "str") {
@@ -760,8 +795,11 @@ private:
                 if (r.name() == "pane") {
                     const std::string state = r.attr("state", "split");
                     const double x = r.numberAttr("xSplit", 0), y = r.numberAttr("ySplit", 0);
-                    if ((state == "frozen" || state == "frozenSplit") && x < kMaxColumn && y < kMaxRow && (x > 0 || y > 0))
-                        sheet_.freezePane(CellAddress{static_cast<std::uint32_t>(x) + 1, static_cast<std::uint32_t>(y) + 1}.toString());
+                    if ((state == "frozen" || state == "frozenSplit") && x < kMaxColumn && y < kMaxRow &&
+                        (x > 0 || y > 0))
+                        sheet_.freezePane(
+                            CellAddress{static_cast<std::uint32_t>(x) + 1, static_cast<std::uint32_t>(y) + 1}
+                                .toString());
                 } else if (r.name() == "selection") {
                     const auto ranges = rangesOf(r.attr("sqref", "A1"));
                     if (!ranges.empty()) sheet_.selection = ranges.front();
@@ -780,7 +818,8 @@ private:
             budget_.spend(static_cast<std::uint64_t>(last - first + 1) * kColumnCost);
             detail::checkInterrupt();
             ColumnDimension d;
-            if (r.boolAttr("customWidth", false) || r.boolAttr("bestFit", false)) d.width = std::min(r.numberAttr("width", -1), io::kMaxColumnCharacters);
+            if (r.boolAttr("customWidth", false) || r.boolAttr("bestFit", false))
+                d.width = std::min(r.numberAttr("width", -1), io::kMaxColumnCharacters);
             d.visible = !r.boolAttr("hidden", false);
             d.outlineLevel = std::clamp(r.intAttr("outlineLevel", 0), 0, 7);
             d.collapsed = r.boolAttr("collapsed", false);
@@ -799,13 +838,15 @@ private:
         p.spinCount = r.intAttr("spinCount", 0);
         p.protectObjects = r.boolAttr("objects", false);
         p.protectScenarios = r.boolAttr("scenarios", false);
-        for (const ProtectionFlag& flag : kProtectionFlags) p.*flag.allow = !r.boolAttr(flag.name, flag.lockedByDefault);
+        for (const ProtectionFlag& flag : kProtectionFlags)
+            p.*flag.allow = !r.boolAttr(flag.name, flag.lockedByDefault);
     }
 
     void protectedRanges(xml::Reader& r) {
         const int depth = r.depth();
         while (r.nextChild(depth))
-            sheet_.protectedRanges.push_back({r.attr("name", ""), rangesOf(r.attr("sqref", "")), r.attr("password", "")});
+            sheet_.protectedRanges.push_back(
+                {r.attr("name", ""), rangesOf(r.attr("sqref", "")), r.attr("password", "")});
     }
 
     void autoFilter(xml::Reader& r) {
@@ -818,7 +859,8 @@ private:
                 r.skip();
                 continue;
             }
-            const std::uint32_t column = range->first.column + static_cast<std::uint32_t>(std::max(0, r.intAttr("colId", 0)));
+            const std::uint32_t column =
+                range->first.column + static_cast<std::uint32_t>(std::max(0, r.intAttr("colId", 0)));
             AutoFilter::Column rule;
             const int inner = r.depth();
             while (r.nextChild(inner)) {
@@ -832,8 +874,9 @@ private:
                             const std::string grouping = r.attr("dateTimeGrouping", "day");
                             AutoFilter::DateGroup group;
                             group.year = r.intAttr("year", 1900);
-                            for (const auto& [name, field] : {std::pair("month", &group.month), std::pair("day", &group.day), std::pair("hour", &group.hour),
-                                                              std::pair("minute", &group.minute), std::pair("second", &group.second)}) {
+                            for (const auto& [name, field] : {std::pair("month", &group.month),
+                                     std::pair("day", &group.day), std::pair("hour", &group.hour),
+                                     std::pair("minute", &group.minute), std::pair("second", &group.second)}) {
                                 if (grouping == "year") break;
                                 *field = r.intAttr(name, -1);
                                 if (grouping == name) break;
@@ -845,12 +888,15 @@ private:
                     rule.dynamic = r.attr("type", "");
                     r.skip();
                 } else if (r.name() == "top10") {
-                    rule.top = AutoFilter::Top{r.numberAttr("val", 10), r.boolAttr("percent", false), !r.boolAttr("top", true)};
+                    rule.top = AutoFilter::Top{
+                        r.numberAttr("val", 10), r.boolAttr("percent", false), !r.boolAttr("top", true)};
                     r.skip();
                 } else if (r.name() == "customFilters") {
                     rule.matchAll = r.boolAttr("and", false);
                     while (r.nextChild(items))
-                        rule.conditions.push_back({fromName(kOperators, r.attr("operator", "equal"), DataValidation::Operator::Equal), r.attr("val", "")});
+                        rule.conditions.push_back(
+                            {fromName(kOperators, r.attr("operator", "equal"), DataValidation::Operator::Equal),
+                                r.attr("val", "")});
                 } else {
                     r.skip();
                 }
@@ -874,7 +920,8 @@ private:
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             const std::string typeName = r.attr("type", "");
-            if (r.name() != "cfRule" || std::find(std::begin(kRuleTypes), std::end(kRuleTypes), typeName) == std::end(kRuleTypes)) {
+            if (r.name() != "cfRule" ||
+                std::find(std::begin(kRuleTypes), std::end(kRuleTypes), typeName) == std::end(kRuleTypes)) {
                 r.skip();
                 continue;
             }
@@ -891,7 +938,8 @@ private:
             rule.equalAverage = r.boolAttr("equalAverage", false);
             budget_.spend(sizeof(ConditionalRule));
             const int dxf = r.intAttr("dxfId", -1);
-            if (dxf >= 0 && static_cast<std::size_t>(dxf) < styles_.differentials.size()) rule.style = styles_.differentials[static_cast<std::size_t>(dxf)];
+            if (dxf >= 0 && static_cast<std::size_t>(dxf) < styles_.differentials.size())
+                rule.style = styles_.differentials[static_cast<std::size_t>(dxf)];
             const int inner = r.depth();
             while (r.nextChild(inner)) {
                 if (r.name() == "formula") {
@@ -913,7 +961,8 @@ private:
             }
             format.rules.push_back(std::move(rule));
         }
-        if (!format.ranges.empty() && !format.rules.empty()) sheet_.getConditionalFormats().push_back(std::move(format));
+        if (!format.ranges.empty() && !format.rules.empty())
+            sheet_.getConditionalFormats().push_back(std::move(format));
     }
 
     void validations(xml::Reader& r) {
@@ -1030,7 +1079,8 @@ private:
                 if (!io::readChart(archive_.read(relation->second.target), c)) continue;
                 c.name = name;
                 c.topLeft = {from.column, from.row};
-                c.bottomRight = kind == "twoCellAnchor" ? CellAddress{to.column, to.row} : CellAddress{from.column + 8, from.row + 15};
+                c.bottomRight = kind == "twoCellAnchor" ? CellAddress{to.column, to.row}
+                                                        : CellAddress{from.column + 8, from.row + 15};
                 sheet_.getCharts().push_back(std::move(c));
                 continue;
             }
@@ -1089,7 +1139,8 @@ private:
     detail::Budget& budget_;
     Worksheet& sheet_;
     io::RowHeights automaticHeights_;
-    std::vector<CellRange> arrays_;  ///< recorded after the cells have been filled; writing inside the area is forbidden afterwards
+    std::vector<CellRange>
+        arrays_;  ///< recorded after the cells have been filled; writing inside the area is forbidden afterwards
     const Styles& styles_;
     StylesParser parser_;
     const std::vector<CellValue>& strings_;
@@ -1101,7 +1152,8 @@ private:
 };
 
 /// Applies built-in names such as _xlnm.Print_Area to the sheet settings and the others to the workbook.
-void applyNames(const BookInfo& book, const std::vector<Worksheet*>& loaded, const formula::TableSet& tables, Workbook& workbook) {
+void applyNames(
+    const BookInfo& book, const std::vector<Worksheet*>& loaded, const formula::TableSet& tables, Workbook& workbook) {
     for (const BookInfo::Name& name : book.names) {
         Worksheet* scope = nullptr;
         if (name.scope >= 0) {
@@ -1117,7 +1169,8 @@ void applyNames(const BookInfo& book, const std::vector<Worksheet*>& loaded, con
         }
         if (builtin) continue;
         try {
-            const std::string formula = formula::resolveTables(formula::stripFunctionPrefixes(name.formula), tables, "", std::nullopt);
+            const std::string formula =
+                formula::resolveTables(formula::stripFunctionPrefixes(name.formula), tables, "", std::nullopt);
             workbook.addDefinedName({name.name, formula, scope, name.hidden, name.comment});
         } catch (const Exception&) {
             // Invalid names, such as Excel's own internal ones, are skipped.
@@ -1157,7 +1210,8 @@ std::unique_ptr<Workbook> XlsxReader::loadFromMemory(std::string_view data) {
         readProperties(archive, workbook->getProperties());
     }
     Styles styles;
-    if (const std::string path = partOf("styles"); !path.empty()) styles = readStyles(archive.read(path), *workbook, budget);
+    if (const std::string path = partOf("styles"); !path.empty())
+        styles = readStyles(archive.read(path), *workbook, budget);
 
     std::vector<CellValue> strings;
     if (const std::string path = partOf("sharedStrings"); !path.empty()) {
@@ -1176,10 +1230,12 @@ std::unique_ptr<Workbook> XlsxReader::loadFromMemory(std::string_view data) {
     // Create all sheets first, because formulas can refer to each other's sheets.
     io::SheetSet sheets(*workbook, budget);
     std::vector<Worksheet*> loaded;
-    for (const SheetEntry& entry : book.sheets) loaded.push_back(wantsSheet(entry.name) ? &sheets.add(entry.name) : nullptr);
+    for (const SheetEntry& entry : book.sheets)
+        loaded.push_back(wantsSheet(entry.name) ? &sheets.add(entry.name) : nullptr);
     if (sheets.empty()) throw ReaderException("None of the requested sheets exist in the workbook");
     formula::TableSet tables;
-    for (std::size_t i = 0; i < loaded.size(); ++i) readTables(archive, book.sheets[i].path, loaded[i] ? loaded[i]->getTitle() : book.sheets[i].name, tables);
+    for (std::size_t i = 0; i < loaded.size(); ++i)
+        readTables(archive, book.sheets[i].path, loaded[i] ? loaded[i]->getTitle() : book.sheets[i].name, tables);
     for (const std::string& path : book.externalLinks) {
         if (path.empty() || !archive.contains(path)) break;
         detail::ExternalLink link;
@@ -1194,7 +1250,7 @@ std::unique_ptr<Workbook> XlsxReader::loadFromMemory(std::string_view data) {
         if (!loaded[i]) continue;
         const std::string& name = book.sheets[i].name;
         SheetParser(archive, budget, *loaded[i], styles, strings, tables, readDataOnly_,
-                    [&](std::uint32_t column, std::uint32_t row) { return wantsCell(column, row, name); })
+            [&](std::uint32_t column, std::uint32_t row) { return wantsCell(column, row, name); })
             .parse(book.sheets[i].path);
     }
     applyNames(book, loaded, tables, *workbook);
