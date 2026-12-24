@@ -1636,7 +1636,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         $names = [];
         foreach ($this->getChartCollection() as $chart) {
-            $names[$chart->getName()] = $chart->getName();
+            $names[] = $chart->getName();
         }
 
         return $names;

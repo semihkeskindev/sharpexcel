@@ -15,6 +15,7 @@
 #include "formula/parser.hpp"
 #include "formula/rewrite.hpp"
 #include "sharpexcel/sharpexcel.hpp"
+#include "util/gif.hpp"
 #include "util/ole.hpp"
 #include "util/text.hpp"
 #include "util/xml.hpp"
@@ -304,6 +305,7 @@ void tryEncoding(const std::string& data, std::uint8_t how) {
     if (text::encode(decoded, codepage) != data && which >= 2) std::abort();
     text::codepageFromName(data);
     xml::unescape(data);
+    detail::gifToPng(how & 1 ? "GIF89a" + data : data);
 }
 
 }  // namespace

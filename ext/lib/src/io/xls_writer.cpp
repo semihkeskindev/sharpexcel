@@ -15,6 +15,7 @@
 #include "sharpexcel/error.hpp"
 #include "sharpexcel/io.hpp"
 #include "util/deflate.hpp"
+#include "util/gif.hpp"
 #include "util/guard.hpp"
 #include "util/ole.hpp"
 #include "util/text.hpp"
@@ -1060,7 +1061,11 @@ private:
         }
         unsigned type = 0, instance = 0, record = 0;
         std::string_view data = d.data;
-        const std::string extension = io::imageExtension(d.data, "");
+        std::string extension = io::imageExtension(d.data, ""), converted;
+        if (extension == "gif" && !(converted = detail::gifToPng(d.data)).empty()) {
+            extension = "png";
+            data = converted;
+        }
         if (extension == "png") type = 6, instance = 0x6E0, record = 0xF01E;
         else if (extension == "jpeg") type = 5, instance = 0x46A, record = 0xF01D;
         else if (extension == "bmp" && data.size() > 14) {

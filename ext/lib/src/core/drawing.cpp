@@ -1,5 +1,7 @@
 #include "sharpexcel/drawing.hpp"
 
+#include <algorithm>
+#include <climits>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -68,8 +70,8 @@ Drawing Drawing::fromMemory(std::string bytes) {
         ok = true;
     } else if (bytes.compare(0, 2, "BM") == 0) {
         d.extension = "bmp";
-        d.width = std::abs(littleEndian(bytes, 18, 4));
-        d.height = std::abs(littleEndian(bytes, 22, 4));
+        d.width = std::abs(std::max(littleEndian(bytes, 18, 4), -INT_MAX));
+        d.height = std::abs(std::max(littleEndian(bytes, 22, 4), -INT_MAX));  // negative: the rows start at the top
         ok = true;
     }
     if (!ok || d.width <= 0 || d.height <= 0)
