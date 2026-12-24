@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "core/format_code.hpp"
-#include "core/names.hpp"
 #include "core/palette.hpp"
+#include "locale/locale.hpp"
 #include "sharpexcel/datetime.hpp"
 #include "util/guard.hpp"
 #include "util/text.hpp"
@@ -17,16 +17,11 @@
 namespace sharpexcel {
 
 FormatOptions FormatOptions::forLanguage(std::string_view language) {
+    const detail::Locale& locale = detail::localeOrEnglish(language);
     FormatOptions options;
-    options.language = std::string(detail::calendarNames(language).language);
-    if (options.language == "tr" || options.language == "de" || options.language == "es" ||
-        options.language == "it") {
-        options.decimalSeparator = ",";
-        options.thousandsSeparator = ".";
-    } else if (options.language == "fr") {
-        options.decimalSeparator = ",";
-        options.thousandsSeparator = "\xC2\xA0";
-    }
+    options.language = std::string(locale.code);
+    options.decimalSeparator = std::string(locale.decimalSeparator);
+    options.thousandsSeparator = std::string(locale.thousandsSeparator);
     return options;
 }
 
@@ -72,12 +67,14 @@ void parseBracket(std::string_view body, Section& section, std::vector<Token>& o
             const std::string code(body.substr(dash + 1));
             char* end = nullptr;
             const unsigned long lcid = std::strtoul(code.c_str(), &end, 16);
-            std::string_view language;
-            if (end && *end == '\0' && !code.empty()) language = detail::languageFromLcid(static_cast<unsigned>(lcid & 0xFFFF));
-            if (!language.empty()) section.language = std::string(language);
+            const detail::Locale* locale = nullptr;
+            if (*end == '\0' && !code.empty()) locale = detail::localeOfLcid(static_cast<unsigned>(lcid & 0xFFFF));
+            if (locale) section.language = std::string(locale->code);
         }
-        if (dash == 1 && body.find('-', 2) != std::string_view::npos)  // [$-de-DE]
-            section.language = text::lower(body.substr(2, 2));
+        if (dash == 1 && body.find('-', 2) != std::string_view::npos) {  // [$-de-DE]
+            if (const detail::Locale* locale = detail::findLocale(body.substr(2, body.find(',') - 2)))
+                section.language = std::string(locale->code);
+        }
         return;
     }
     if (body[0] == '<' || body[0] == '>' || body[0] == '=') {
@@ -621,8 +618,8 @@ std::string padded(long long value, int width) {
 
 std::string dateText(const Section& section, double serial, const FormatOptions& options) {
     if (serial < 0 || serial >= 2958466) return "########";  // Excel does not show negative dates either
-    const detail::CalendarNames& names =
-        detail::calendarNames(section.language.empty() ? options.language : section.language);
+    const detail::Locale& names =
+        detail::localeOrEnglish(section.language.empty() ? options.language : section.language);
     int subDigits = 0;
     bool hasSeconds = false;
     for (const Token& t : section.tokens) {
@@ -769,11 +766,9 @@ Result format(const CellValue& value, std::string_view code, const FormatOptions
         }
         case DataType::Boolean:
             if (options.phpStyle) return {value.boolean() ? "1" : "", std::nullopt};
-            if (options.language == "tr") return {value.boolean() ? "DOĞRU" : "YANLIŞ", std::nullopt};
-            break;
+            return {std::string(detail::localeOrEnglish(options.language).booleans[value.boolean()]), std::nullopt};
         case DataType::Error:
-            if (options.language == "tr") return {std::string(detail::kTurkishErrors[static_cast<std::size_t>(value.error())]), std::nullopt};
-            break;
+            return {std::string(detail::localeOrEnglish(options.language).errors[static_cast<std::size_t>(value.error())]), std::nullopt};
         case DataType::Null: break;
     }
     return {value.toString(), std::nullopt};

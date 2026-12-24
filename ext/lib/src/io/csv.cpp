@@ -5,6 +5,7 @@
 #include "core/input.hpp"
 #include "io/common.hpp"
 #include "io/layout.hpp"
+#include "locale/locale.hpp"
 #include "sharpexcel/error.hpp"
 #include "sharpexcel/io.hpp"
 #include "util/guard.hpp"
@@ -203,11 +204,13 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
 
 // --- Writer ------------------------------------------------------------------------------
 
-CsvWriter& CsvWriter::setTurkishExcel() {
-    delimiter_ = ';';
-    decimal_ = ',';
+CsvWriter& CsvWriter::setLocale(std::string_view language) {
+    const detail::Locale* locale = detail::findLocale(language);
+    if (!locale) throw Exception("Unknown locale: '" + std::string(language.substr(0, 40)) + "'");
+    language_ = std::string(locale->code);
+    delimiter_ = locale->argumentSeparator();
+    decimal_ = locale->decimalSeparator[0];
     bom_ = true;
-    turkish_ = true;
     return *this;
 }
 
@@ -218,7 +221,7 @@ std::string CsvWriter::saveToMemory() {
     const Worksheet& sheet = workbook_.getSheet(index);
 
     FormatOptions options = workbook_.getFormatOptions();
-    if (turkish_) options.language = "tr";
+    if (!language_.empty()) options.language = language_;
     options.decimalSeparator = std::string(1, decimal_);
     if (options.thousandsSeparator == options.decimalSeparator) options.thousandsSeparator = decimal_ == ',' ? "." : ",";
 

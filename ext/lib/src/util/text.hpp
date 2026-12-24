@@ -84,8 +84,8 @@ double roundDecimal(double value, int places);
 
 // --- Encodings -----------------------------------------------------------------
 
-/// Converts text in a single-byte code page or UTF-16 to UTF-8.
-/// Supported: 1252, 1254, 28591, 28599, 1200 (UTF-16LE), 1201 (UTF-16BE), 65001
+/// Converts between UTF-8 and a code page: 65001 (UTF-8), 1200 (UTF-16LE), 1201 (UTF-16BE) or one of the
+/// single-byte ones in codepages.cpp. Characters the code page does not have become "?".
 std::string decode(std::string_view bytes, int codepage);
 std::string encode(std::string_view utf8, int codepage);
 /// "UTF-8", "windows-1252", "ISO-8859-9"... → code page number; 0 if unknown

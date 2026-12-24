@@ -164,8 +164,8 @@ void tryFormula(const std::string& text) {
     formula::applyEdit(text, "Sheet1", {"Sheet1", true, 3, 2, false});
     formula::renameSheet(text, "Sheet1", "New'name");
     try {
-        Calculation::toTurkish(text);
-        Calculation::fromTurkish(text);
+        Calculation::translateToLocale(text, "de");
+        Calculation::translateToEnglish(text, "ru");
     } catch (const Exception&) {
     }
 }
@@ -235,10 +235,10 @@ void tryCells(const std::string& bytes) {
 void tryFormat(const std::string& data) {
     const std::size_t cut = data.find('\n');
     const std::string code = data.substr(0, cut), value = cut == std::string::npos ? "1234.5678" : data.substr(cut + 1);
-    static const FormatOptions tr = FormatOptions::forLanguage("tr");
+    static const FormatOptions german = FormatOptions::forLanguage("de");
     const double number = text::parseNumber(text::trim(value)).value_or(-0.5);
-    for (const double v : {number, -number, 0.0, 46000.999988}) NumberFormat::format(v, code, tr);
-    NumberFormat::format(value, code, tr);
+    for (const double v : {number, -number, 0.0, 46000.999988}) NumberFormat::format(v, code, german);
+    NumberFormat::format(value, code, german);
     static const FormatOptions php = [] {
         FormatOptions o;
         o.phpStyle = true;
@@ -247,7 +247,7 @@ void tryFormat(const std::string& data) {
     NumberFormat::format(number, code, php);
     NumberFormat::toText(number, "General", php);
     NumberFormat::isDate(code);
-    detail::parseInput(value, tr);
+    detail::parseInput(value, german);
     detail::parseInput(value, FormatOptions());
     detail::Wildcard(code).matches(value);
     detail::Wildcard(code).search(value, 0);

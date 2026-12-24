@@ -9,6 +9,7 @@
 #include "io/common.hpp"
 #include "io/layout.hpp"
 #include "io/ods_formula.hpp"
+#include "locale/locale.hpp"
 #include "sharpexcel/datetime.hpp"
 #include "sharpexcel/error.hpp"
 #include "sharpexcel/io.hpp"
@@ -167,7 +168,8 @@ private:
         const std::string kind(r.name());
         const std::string name = r.attr("style:name", "");
         const bool overflow = r.attr("number:truncate-on-overflow", "true") == "false";
-        const std::string language = r.attr("number:language", "");
+        const detail::Locale* locale =
+            detail::findLocale(r.attr("number:language", "") + "-" + r.attr("number:country", ""));
         NumberStyle out;
         std::string color;
         bool elapsedUsed = false;
@@ -243,7 +245,8 @@ private:
             r.skip();
         }
         if (kind == "percentage-style" && out.code.find('%') == std::string::npos) out.code += "%";
-        if (text::iequals(language, "tr") && (kind == "date-style")) out.code.insert(0, "[$-41F]");
+        if (locale && !text::startsWith(locale->code, "en") && kind == "date-style")
+            out.code.insert(0, "[$-" + text::hex(locale->lcid, locale->lcid < 0x1000 ? 3 : 4) + "]");
         out.code.insert(0, color);
         numbers_[name] = std::move(out);
     }

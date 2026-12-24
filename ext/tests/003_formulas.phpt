@@ -28,7 +28,13 @@ try {
 } catch (SharpExcel\CalculationException $e) {
     echo $e->getMessage(), "\n";
 }
-echo SharpExcel\Workbook::translateFormula('=IF(A1>0,SUM(B1:B5),0.5)'), ' ', SharpExcel\Workbook::translateFormula('=EĞER(A1>0;TOPLA(B1:B5);0,5)', false), "\n";
+echo SharpExcel\Workbook::translateFormula('=IF(A1>0,SUM(B1:B5),0.5)', 'de'), ' ', SharpExcel\Workbook::translateFormula('=SI(A1>0;SOMME(B1:B5);0,5)', 'fr_FR', true), "\n";
+echo implode(' ', SharpExcel\Workbook::getLocales()), "\n";
+try {
+    SharpExcel\Workbook::translateFormula('=1', 'xx');
+} catch (SharpExcel\Exception $e) {
+    echo $e->getMessage(), "\n";
+}
 echo show(SharpExcel\Workbook::getFunctionArguments('vlookup')), ' ', show(SharpExcel\Workbook::getFunctionArguments('SUM')), ' ', show(SharpExcel\Workbook::getFunctionArguments('NOSUCH')), "\n";
 ?>
 --EXPECT--
@@ -43,5 +49,7 @@ string(6) "#NAME?"
 =SUM() => Wrong number of arguments for SUM(): 0 given, 1 or more expected
 =A1: => Formula error: unexpected end in '=A1:'
 Circular reference at Sheet1!F2
-=EĞER(A1>0;TOPLA(B1:B5);0,5) =IF(A1>0,SUM(B1:B5),0.5)
+=WENN(A1>0;SUMME(B1:B5);0,5) =IF(A1>0,SUM(B1:B5),0.5)
+en en-gb bg cs da de es fi fr hu it nb nl pl pt pt-br ru sv tr
+Unknown locale: 'xx'
 [3, 4] [1, -1] null

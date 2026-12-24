@@ -47,10 +47,13 @@ public:
     /// Minimum and maximum number of arguments; the second is -1 if unlimited. Empty for an unknown name.
     static std::optional<std::pair<int, int>> getFunctionArguments(std::string_view name);
 
-    /// Translates a formula written for Turkish Excel to the English notation stored in files:
-    /// "=EĞER(A1>0;TOPLA(B1:B5);0,5)" → "=IF(A1>0,SUM(B1:B5),0.5)"
-    static std::string fromTurkish(std::string_view formula);
-    static std::string toTurkish(std::string_view formula);
+    /// Translates a formula written for an Excel in another language to the English notation stored in files:
+    /// translateToEnglish("=WENN(A1>0;SUMME(B1:B5);0,5)", "de") → "=IF(A1>0,SUM(B1:B5),0.5)"
+    static std::string translateToEnglish(std::string_view formula, std::string_view locale);
+    /// The other way around. Functions without a known translation keep their English names.
+    static std::string translateToLocale(std::string_view formula, std::string_view locale);
+    /// Locales with translations and formats: "en", "de", "pt-br"...
+    static std::vector<std::string> getLocales();
 
 private:
     class Impl;

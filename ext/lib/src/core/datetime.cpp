@@ -6,77 +6,10 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/names.hpp"
+#include "locale/locale.hpp"
 #include "util/text.hpp"
 
 namespace sharpexcel {
-
-namespace detail {
-
-namespace {
-
-constexpr CalendarNames kCalendars[] = {
-    {"en",
-     {"January", "February", "March", "April", "May", "June", "July", "August", "September",
-      "October", "November", "December"},
-     {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
-     {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"},
-     {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}},
-    {"tr",
-     {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
-      "Kasım", "Aralık"},
-     {"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"},
-     {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"},
-     {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"}},
-    {"de",
-     {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
-      "November", "Dezember"},
-     {"Jan", "Feb", "Mrz", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"},
-     {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"},
-     {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"}},
-    {"fr",
-     {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
-      "octobre", "novembre", "décembre"},
-     {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
-      "déc."},
-     {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"},
-     {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."}},
-    {"es",
-     {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
-      "octubre", "noviembre", "diciembre"},
-     {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"},
-     {"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"},
-     {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}},
-    {"it",
-     {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
-      "ottobre", "novembre", "dicembre"},
-     {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"},
-     {"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"},
-     {"dom", "lun", "mar", "mer", "gio", "ven", "sab"}},
-};
-
-}  // namespace
-
-const CalendarNames& calendarNames(std::string_view language) noexcept {
-    for (const CalendarNames& names : kCalendars) {
-        if (text::iequals(names.language, language.substr(0, 2))) return names;
-    }
-    return kCalendars[0];
-}
-
-std::string_view languageFromLcid(unsigned lcid) noexcept {
-    switch (lcid & 0x3FF) {
-        case 0x09: return "en";
-        case 0x1F: return "tr";
-        case 0x07: return "de";
-        case 0x0C: return "fr";
-        case 0x0A: return "es";
-        case 0x10: return "it";
-        default: return "";
-    }
-}
-
-}  // namespace detail
 
 namespace Date {
 
@@ -205,16 +138,16 @@ int weekday(double serial, bool date1904) {
 
 namespace {
 
-std::optional<int> monthFromName(std::string_view word) {
+/// English names are understood in every language.
+std::optional<int> monthFromName(std::string_view word, std::string_view language) {
     while (!word.empty() && word.back() == '.') word.remove_suffix(1);
     if (text::length(word) < 3) return std::nullopt;
     const std::string key = text::lower(word);
-    for (std::string_view language : {"en", "tr", "de", "fr", "es", "it"}) {
-        const detail::CalendarNames& names = detail::calendarNames(language);
+    for (const detail::Locale* locale : {&detail::localeOrEnglish("en"), &detail::localeOrEnglish(language)}) {
         for (int m = 0; m < 12; ++m) {
-            std::string shortName = text::lower(names.shortMonths[m]);
-            if (!shortName.empty() && shortName.back() == '.') shortName.pop_back();
-            if (key == text::lower(names.months[m]) || key == shortName) return m + 1;
+            std::string shortName = text::lower(locale->shortMonths[m]);
+            if (shortName.back() == '.') shortName.pop_back();
+            if (key == text::lower(locale->months[m]) || key == shortName) return m + 1;
         }
     }
     return std::nullopt;
@@ -261,7 +194,7 @@ int expandYear(int year, std::size_t digits) noexcept {
 
 }  // namespace
 
-std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904) {
+std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904, std::string_view language) {
     std::string_view s = text::trim(input);
     if (s.empty() || s.size() > 64) return std::nullopt;
 
@@ -317,7 +250,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
         }
     }
     if (nameAt >= 0) {
-        const auto named = monthFromName(parts[static_cast<std::size_t>(nameAt)].text);
+        const auto named = monthFromName(parts[static_cast<std::size_t>(nameAt)].text, language);
         if (!named) return std::nullopt;
         month = *named;
         std::vector<Part> numbers;

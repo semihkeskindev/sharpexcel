@@ -6,7 +6,7 @@ Formatting, password hash and CSV write options
 <?php
 require __DIR__ . '/helpers.inc';
 foreach ([[1234.5, '#,##0.00'], [46023, 'dd mmmm yyyy'], [0.125, '0.0%'], [-5, '0;[Red](0)'], [1.75, '# ?/?'], ['text', '"<"@">"'], [true, 'General'], [8690123456789, 'General']] as [$value, $code]) {
-    echo SharpExcel\Workbook::formatValue($value, $code), ' | ', SharpExcel\Workbook::formatValue($value, $code, ['language' => 'tr']), ' | ', SharpExcel\Workbook::formatValue($value, $code, ['phpStyle' => true]), "\n";
+    echo SharpExcel\Workbook::formatValue($value, $code), ' | ', SharpExcel\Workbook::formatValue($value, $code, ['language' => 'de']), ' | ', SharpExcel\Workbook::formatValue($value, $code, ['phpStyle' => true]), "\n";
 }
 var_dump(SharpExcel\Workbook::isDateFormat('dd.mm.yyyy'), SharpExcel\Workbook::isDateFormat('0.00'), SharpExcel\Workbook::hashPassword('secret'));
 $workbook = new SharpExcel\Workbook();
@@ -24,12 +24,12 @@ foreach (['A1', 'B1', 'C1', 'D1'] as $h) {
 ?>
 --EXPECT--
 1,234.50 | 1.234,50 | 1,234.50
-01 January 2026 | 01 Ocak 2026 | 01 January 2026
+01 January 2026 | 01 Januar 2026 | 01 January 2026
 12.5% | 12,5% | 12.5%
 (5) | (5) | (5)
 1 3/4 | 1 3/4 | 1 3/4
 <text> | <text> | <text>
-TRUE | DOĞRU | 1
+TRUE | WAHR | 1
 8.69012E+12 | 8,69012E+12 | 8690123456789
 bool(true)
 bool(false)

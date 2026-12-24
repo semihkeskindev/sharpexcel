@@ -240,33 +240,41 @@ TEST(intersection_and_spill_operators) {
 
 TEST(localized_formulas) {
     const struct {
-        const char* turkish;
+        const char* locale;
+        const char* local;
         const char* english;
     } cases[] = {
-        {"=EĞER(A1>0;TOPLA(B1:B5);0,5)", "=IF(A1>0,SUM(B1:B5),0.5)"},
-        {"=DÜŞEYARA(A2;Fiyatlar!$A$1:$C$50;3;YANLIŞ)", "=VLOOKUP(A2,Fiyatlar!$A$1:$C$50,3,FALSE)"},
-        {"=TOPLA.ÇARPIM((A1:A9=\"x;1,5\")*1,25)", "=SUMPRODUCT((A1:A9=\"x;1,5\")*1.25)"},
-        {"=EĞERHATA(1/0;#YOK)", "=IFERROR(1/0,#N/A)"},
-        {"='Gelir; Gider'!A1&\"ok\"", "='Gelir; Gider'!A1&\"ok\""},
-        {"=TOPLA({1\\2;3\\4})", "=SUM({1,2;3,4})"},
-        {"=YADA(DOĞRU;A1)", "=OR(TRUE,A1)"}};
+        {"de", "=WENN(A1>0;SUMME(B1:B5);0,5)", "=IF(A1>0,SUM(B1:B5),0.5)"},
+        {"de", "=SVERWEIS(A2;Preise!$A$1:$C$50;3;FALSCH)", "=VLOOKUP(A2,Preise!$A$1:$C$50,3,FALSE)"},
+        {"de", "=ANZAHL2({1.2,5;\"a\".WAHR})", "=COUNTA({1,2.5;\"a\",TRUE})"},
+        {"fr_FR", "=SOMMEPROD((A1:A9=\"x;1,5\")*1,25)", "=SUMPRODUCT((A1:A9=\"x;1,5\")*1.25)"},
+        {"es", "=SI.ERROR(SUMA({1\\2;3\\4});#¡VALOR!)", "=IFERROR(SUM({1,2;3,4}),#VALUE!)"},
+        {"pt-BR", "='Receita; Custo'!A1&\"ok\"&SE(VERDADEIRO;1;2)", "='Receita; Custo'!A1&\"ok\"&IF(TRUE,1,2)"},
+        {"ru", "=СУММ({1;2:3;4};Лист1!A1)", "=SUM({1,2;3,4},Лист1!A1)"},
+        {"tr", "=EĞER(DOĞRU;TOPLA.ÇARPIM(A1:A3);#YOK)", "=IF(TRUE,SUMPRODUCT(A1:A3),#N/A)"},
+        {"en-GB", "=IF(A1>0,SUM({1,2;3,4}),0.5)", "=IF(A1>0,SUM({1,2;3,4}),0.5)"}};
     for (const auto& c : cases) {
-        EQUAL(Calculation::fromTurkish(c.turkish), c.english);
-        EQUAL(Calculation::toTurkish(c.english), c.turkish);
+        EQUAL(Calculation::translateToEnglish(c.local, c.locale), c.english);
+        EQUAL(Calculation::translateToLocale(c.english, c.locale), c.local);
     }
-    // Case and the difference between ı and i do not matter; English names are accepted too.
-    EQUAL(Calculation::fromTurkish("=eğer(a1;min(1;2);MİN(3;4))"), "=IF(a1,MIN(1,2),MIN(3,4))");
-    EQUAL(Calculation::fromTurkish("=SUM(A1;,5;1,5E-3)"), "=SUM(A1,.5,1.5E-3)");
-    EQUAL(Calculation::fromTurkish("=Ay+AY(A1)"), "=Ay+MONTH(A1)");
-    EQUAL(evaluate(Calculation::fromTurkish("=YUVARLA(ORTALAMA(1,5;2,25);1)")), 1.9);
+    const auto german = [](const char* formula) { return Calculation::translateToEnglish(formula, "de"); };
+    EQUAL(german("=SUM(A1;,5;1,5E-3)"), "=SUM(A1,.5,1.5E-3)");  // English names are accepted too
+    EQUAL(german("=Monat+monat(A1)"), "=Monat+MONTH(A1)");     // only calls are translated
+    EQUAL(evaluate(german("=RUNDEN(MITTELWERT(1,5;2,25);1)")), 1.9);
+    // In Turkish the difference between ı and i does not matter.
+    EQUAL(Calculation::translateToEnglish("=eğer(a1;min(1;2);MİN(3;4))", "tr"), "=IF(a1,MIN(1,2),MIN(3,4))");
+    THROWS(Calculation::translateToLocale("=1", "xx"), Exception);
 }
 
 TEST(localized_names_do_not_clash) {
     // Every function name that is translated has to come back as the same name.
-    for (const std::string& name : Calculation::getFunctionNames()) {
-        const std::string turkish = Calculation::toTurkish("=" + name + "(1)");
-        const std::string back = Calculation::fromTurkish(turkish);
-        if (back != "=" + name + "(1)") check::fail("locale", 0, name + " → " + turkish + " → " + back);
+    for (const std::string& locale : Calculation::getLocales()) {
+        for (const std::string& name : Calculation::getFunctionNames()) {
+            const std::string english = "=" + name + "(1)";
+            const std::string local = Calculation::translateToLocale(english, locale);
+            const std::string back = Calculation::translateToEnglish(local, locale);
+            if (back != english) check::fail("locale", 0, locale + ": " + name + " → " + local + " → " + back);
+        }
     }
 }
 
@@ -367,9 +375,9 @@ TEST(value_locale) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     EQUAL(Calculation(wb).calculate("=VALUE(\"1,234.5\")", s).toString(), "1234.5");
-    wb.getFormatOptions() = FormatOptions::forLanguage("tr");
+    wb.getFormatOptions() = FormatOptions::forLanguage("de");
     EQUAL(Calculation(wb).calculate("=VALUE(\"1.234,5\")", s).toString(), "1234.5");
-    EQUAL(Calculation(wb).calculate("=VALUE(\"₺1.250,00\")", s).toString(), "1250");
+    EQUAL(Calculation(wb).calculate("=VALUE(\"1.250,00 €\")", s).toString(), "1250");
 }
 
 TEST(error_passed_to_a_custom_function) {

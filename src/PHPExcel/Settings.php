@@ -73,7 +73,7 @@ class PHPExcel_Settings
         return PHPExcel_CachedObjectStorageFactory::initialize($method, $arguments);
     }
 
-    /** The language in which formulas are written: with "tr", TOPLA, EĞER and semicolons. */
+    /** The language of PHPExcel_Calculation::_translateFormulaToLocale(): with "de", SUMME, WENN and semicolons. */
     public static function setLocale($locale = 'en_us')
     {
         return PHPExcel_Calculation::getInstance()->setLocale($locale);

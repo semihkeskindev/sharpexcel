@@ -205,9 +205,9 @@ TEST(filter) {
 TEST(value_binder) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    wb.setValueBinder(std::make_shared<AdvancedValueBinder>("tr"));
-    wb.setLocale("tr");
-    s.setCellValue("A1", "1.250,50").setCellValue("A2", "%18").setCellValue("A3", "23.12.2026").setCellValue("A4", "DOĞRU").setCellValue("A5", "hello").setCellValue("A6", "₺1.250,00").setCellValue("A7", "a\nb").setCellValue("A8", "=1+1");
+    wb.setValueBinder(std::make_shared<AdvancedValueBinder>("de"));
+    wb.setLocale("de");
+    s.setCellValue("A1", "1.250,50").setCellValue("A2", "18 %").setCellValue("A3", "23.12.2026").setCellValue("A4", "WAHR").setCellValue("A5", "hello").setCellValue("A6", "€1.250,00").setCellValue("A7", "a\nb").setCellValue("A8", "=1+1");
     EQUAL(s.getCell("A1").getValue(), 1250.5);
     NEAR(s.getCell("A2").getValue().number(), 0.18);
     EQUAL(s.getCell("A2").getFormattedValue(), "18%");
@@ -215,7 +215,7 @@ TEST(value_binder) {
     EQUAL(s.getCell("A3").getFormattedValue(), "23.12.2026");
     EQUAL(s.getCell("A4").getValue(), true);
     EQUAL(s.getCell("A5").getValue(), "hello");
-    EQUAL(s.getCell("A6").getFormattedValue(), "₺1.250,00");
+    EQUAL(s.getCell("A6").getFormattedValue(), "€1.250,00");
     CHECK(s.getCell("A7").getStyle().alignment.wrapText);
     EQUAL(s.getCell("A8").getCalculatedValue(), 2);
 }
@@ -281,7 +281,7 @@ TEST(used_columns) {
 TEST(input_with_leading_zeros) {
     // Dates and times may start with zero; "00123", made up of digits only, is an identifier.
     Workbook wb;
-    wb.setValueBinder(std::make_shared<AdvancedValueBinder>("tr"));
+    wb.setValueBinder(std::make_shared<AdvancedValueBinder>("de"));
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", "01.02.2026");
     s.setCellValue("A2", "09:30");
@@ -291,7 +291,7 @@ TEST(input_with_leading_zeros) {
     CHECK(std::abs(s.getCell("A2").getValue().number() - 9.5 / 24) < 1e-12);
     EQUAL(s.getCell("A3").getValue().string(), "00123");
     EQUAL(s.getCell("A4").getValue().number(), 0.5);
-    const auto csv = CsvReader().setLocale("tr").setDelimiter(';').loadFromMemory("01.02.2026;0532;09:30\n");
+    const auto csv = CsvReader().setLocale("de").setDelimiter(';').loadFromMemory("01.02.2026;0532;09:30\n");
     EQUAL(csv->getActiveSheet().getCell("A1").getValue().number(), Date::toSerial(2026, 2, 1));
     EQUAL(csv->getActiveSheet().getCell("B1").getValue().string(), "0532");
     CHECK(csv->getActiveSheet().getCell("C1").getValue().isNumber());

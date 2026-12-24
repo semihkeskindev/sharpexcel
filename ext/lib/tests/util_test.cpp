@@ -138,14 +138,24 @@ TEST(xml_writing) {
 }
 
 TEST(encodings) {
-    const std::string turkish = "ğüşıöç ĞÜŞİÖÇ € “quotes”";
-    EQUAL(text::decode(text::encode(turkish, 1254), 1254), turkish);
+    const struct {
+        const char* name;
+        int codepage;
+        const char* text;
+    } cases[] = {{"windows-1252", 1252, "Ärger, façade, 50 € “ok”"}, {"windows-1250", 1250, "Łódź, Žižkov"}, {"windows-1251", 1251, "Привет, мир"},
+        {"windows-1253", 1253, "Καλημέρα"}, {"windows-1254", 1254, "ğüşıöç ĞÜŞİÖÇ €"}, {"windows-1255", 1255, "שלום"}, {"windows-1256", 1256, "سلام"},
+        {"windows-1257", 1257, "ąčęėįšųūž"}, {"TIS-620", 874, "สวัสดี"}, {"KOI8-R", 20866, "Привет"}, {"ISO-8859-2", 28592, "Příliš žluťoučký"},
+        {"ISO-8859-9", 28599, "ığdır"}, {"ISO-8859-15", 28605, "œuvre 5 €"}, {"CP850", 850, "Größe ½"}, {"IBM866", 866, "Привет"},
+        {"macintosh", 10000, "Café"}, {"UTF-16", 1200, "ğ 😀"}, {"utf-16be", 1201, "ğ 😀"}, {"utf8", 65001, "ğ 😀"}};
+    for (const auto& c : cases) {
+        EQUAL(text::codepageFromName(c.name), c.codepage);
+        EQUAL(text::decode(text::encode(c.text, c.codepage), c.codepage), c.text);
+        CHECK(text::isValidUtf8(c.text));
+    }
     EQUAL(text::encode("ğ", 1254), "\xF0");
     EQUAL(text::encode("ş", 1252), "?");
-    EQUAL(text::decode(text::encode(turkish + "😀", 1200), 1200), turkish + "😀");
-    EQUAL(text::codepageFromName("windows-1254"), 1254);
-    EQUAL(text::codepageFromName("iso-8859-9"), 28599);
-    CHECK(text::isValidUtf8(turkish));
+    EQUAL(text::decode("\x81\x8D", 1252), "\xC2\x81\xC2\x8D");  // unassigned bytes survive a round trip
+    for (const char* unknown : {"klingon", "cp1", "windows-", "iso-8859-99", "cp99999999999999"}) EQUAL(text::codepageFromName(unknown), 0);
     CHECK(!text::isValidUtf8("\xF0\xFE"));
 }
 

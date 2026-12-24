@@ -69,7 +69,7 @@ if test "$PHP_SHARPEXCEL" != "no"; then
   done
 
   sharpexcel_sources="sharpexcel.cpp runtime.cpp convert.cpp workbook.cpp worksheet.cpp"
-  for directory in calc core formula io util; do
+  for directory in calc core formula io locale util; do
     for source in "$sharpexcel_srcdir"/lib/src/$directory/*.cpp; do
       sharpexcel_sources="$sharpexcel_sources lib/src/$directory/`basename "$source"`"
     done
@@ -89,7 +89,7 @@ if test "$PHP_SHARPEXCEL" != "no"; then
   PHP_ADD_INCLUDE([$ext_srcdir])
   PHP_ADD_INCLUDE([$ext_srcdir/lib/include])
   PHP_ADD_INCLUDE([$ext_srcdir/lib/src])
-  for directory in calc core formula io util; do
+  for directory in calc core formula io locale util; do
     PHP_ADD_BUILD_DIR([$ext_builddir/lib/src/$directory])
   done
 fi

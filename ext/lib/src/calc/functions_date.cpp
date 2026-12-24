@@ -184,7 +184,7 @@ std::vector<FunctionInfo> dateFunctions() {
         {"DATEVALUE", 1, 1, "V", [](Call& c) -> Value {
              const FormatOptions& options = c.context.engine.workbook().getFormatOptions();
              const std::string s = c.text(0);
-             const auto serial = Date::parse(s, options.language != "en", options.date1904);
+             const auto serial = Date::parse(s, options.language != "en", options.date1904, options.language);
              if (serial) return std::floor(*serial);
              return shortDate(s, options.language != "en", is1904(c));
          }},

@@ -14,14 +14,14 @@ namespace sharpexcel {
 struct FormatOptions {
     std::string decimalSeparator = ".";
     std::string thousandsSeparator = ",";
-    std::string language = "en";  ///< en, tr, de, fr, es, it
+    std::string language = "en";  ///< one of Calculation::getLocales()
     bool date1904 = false;
     /// Values are written the way PHP converts them to strings: numbers with the General format are not
     /// squeezed into 11 characters (8690123456789 shows as "8.69012E+12" in Excel), TRUE becomes "1" and FALSE
     /// "". For compatibility with PHPExcel.
     bool phpStyle = false;
 
-    /// "de" → decimal comma, thousands dot, German month names
+    /// "de" → decimal comma, thousands dot, German month names. English if the language is not known.
     static FormatOptions forLanguage(std::string_view language);
 };
 
@@ -36,14 +36,13 @@ inline constexpr char Comma00[] = "#,##0.00";
 inline constexpr char Percent[] = "0%";
 inline constexpr char Percent00[] = "0.00%";
 inline constexpr char Scientific[] = "0.00E+00";
-inline constexpr char CurrencyTry[] = "#,##0.00\\ \"₺\"";
 inline constexpr char CurrencyUsd[] = "\"$\"#,##0.00";
 inline constexpr char CurrencyEur[] = "#,##0.00\\ \"€\"";
+inline constexpr char CurrencyGbp[] = "\"£\"#,##0.00";
 inline constexpr char DateDmy[] = "dd.mm.yyyy";
 inline constexpr char DateYmd[] = "yyyy-mm-dd";
 /// Excel's built-in format 14: it changes with the regional settings of the viewer.
 inline constexpr char DateSystem[] = "m/d/yyyy";
-inline constexpr char DateLongTurkish[] = "[$-41F]d mmmm yyyy";
 inline constexpr char Time[] = "h:mm";
 inline constexpr char TimeSeconds[] = "h:mm:ss";
 inline constexpr char DateTimeDmy[] = "dd.mm.yyyy hh:mm";

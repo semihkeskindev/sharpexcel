@@ -67,16 +67,16 @@ TEST(csv_encodings) {
 
 TEST(csv_locale) {
     CsvReader reader;
-    reader.setLocale("tr");
-    EQUAL(readCell(reader, "doğru;YANLIŞ\n", "A1"), "boolean 'TRUE'");
-    const std::string data = "1.250,50;%18;23.12.2026;14:30;5 elma;1.2.3\n";
+    reader.setLocale("de");
+    EQUAL(readCell(reader, "wahr;FALSCH\n", "A1"), "boolean 'TRUE'");
+    const std::string data = "1.250,50;18%;23.12.2026;14:30;5 apples;1.2.3\n";
     const auto wb = reader.loadFromMemory(data);
     const Worksheet& s = wb->getSheet(0);
     EQUAL(s.findCell("A1")->getValue(), 1250.5);
     NEAR(s.findCell("B1")->getValue().number(), 0.18);
     EQUAL(s.findCell("C1")->getValue(), 46379);
     EQUAL(s.findCell("C1")->getStyle().numberFormat, "dd.mm.yyyy");
-    EQUAL(s.findCell("E1")->getValue(), "5 elma");
+    EQUAL(s.findCell("E1")->getValue(), "5 apples");
     EQUAL(s.findCell("F1")->getValue(), "1.2.3");
     reader.setConvertValues(false);
     EQUAL(readCell(reader, data, "A1"), "text '1.250,50'");
@@ -89,10 +89,16 @@ TEST(csv_writing) {
     s.getStyle("C1").getNumberFormat().setFormatCode("#,##0.00");
     CsvWriter writer(wb);
     EQUAL(writer.saveToMemory(), "\"a,b\",\"quote \"\"x\"\"\",\"1,234.50\"\r\n,,\r\n2469,,\"two\nlines\"\r\n");
-    writer.setTurkishExcel();
+    writer.setLocale("de");
     EQUAL(writer.saveToMemory(), "\xEF\xBB\xBF" "a,b;\"quote \"\"x\"\"\";1.234,50\r\n;;\r\n2469;;\"two\nlines\"\r\n");
-    writer.setFormatValues(false).setUseBom(false).setOutputEncoding("windows-1254");
-    EQUAL(text::decode(writer.saveToMemory(), 1254), "a,b;\"quote \"\"x\"\"\";1234,5\r\n;;\r\n2469;;\"two\nlines\"\r\n");
+    writer.setFormatValues(false).setUseBom(false).setOutputEncoding("windows-1252");
+    EQUAL(text::decode(writer.saveToMemory(), 1252), "a,b;\"quote \"\"x\"\"\";1234,5\r\n;;\r\n2469;;\"two\nlines\"\r\n");
+
+    Workbook logical;
+    logical.getActiveSheet().setCellValue("A1", true).setCellValue("B1", "=1/0").setCellValue("C1", 0.5);
+    EQUAL(CsvWriter(logical).setLocale("fr").setUseBom(false).saveToMemory(), "VRAI;#DIV/0!;0,5\r\n");
+    EQUAL(CsvWriter(logical).setLocale("en-GB").setUseBom(false).saveToMemory(), "TRUE,#DIV/0!,0.5\r\n");
+    THROWS(CsvWriter(logical).setLocale("xx"), Exception);
 
     Workbook risky;
     risky.getActiveSheet().setCellValueExplicit("A1", "=HYPERLINK(\"http://x\")", DataType::String).setCellValue("B1", -5);

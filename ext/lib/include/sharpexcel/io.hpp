@@ -149,9 +149,9 @@ public:
     CsvWriter& setSheetIndex(int index) { sheetIndex_ = index; return *this; }
     /// Adds a UTF-8 BOM so that Excel shows non-ASCII characters correctly.
     CsvWriter& setUseBom(bool on = true) { bom_ = on; return *this; }
-    /// The layout that Turkish Excel opens correctly with a double click: semicolons, decimal commas,
-    /// translated TRUE/FALSE and a BOM.
-    CsvWriter& setTurkishExcel();
+    /// The layout that an Excel in this language opens correctly with a double click: for "de", semicolons,
+    /// decimal commas, WAHR/FALSCH and a BOM.
+    CsvWriter& setLocale(std::string_view language);
     CsvWriter& setDecimalSeparator(char c) { decimal_ = c; return *this; }
     /// false: numbers are written plain (1234.5), true: as shown on screen ("$1,234.50").
     CsvWriter& setFormatValues(bool on) { format_ = on; return *this; }
@@ -171,7 +171,7 @@ private:
     bool bom_ = false;
     bool format_ = true;
     bool escapeFormulas_ = false;
-    bool turkish_ = false;
+    std::string language_;
     bool encloseAll_ = false;
     bool separatorLine_ = false;
 };

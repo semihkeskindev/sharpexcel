@@ -20,6 +20,7 @@ use PHPExcel_Chart_Title;
 use PHPExcel_IOFactory;
 use PHPExcel_NamedRange;
 use PHPExcel_Reader_IReadFilter;
+use PHPExcel_Settings;
 use PHPExcel_Shared_Date;
 use PHPExcel_Style;
 use PHPExcel_Style_Alignment;
@@ -167,6 +168,41 @@ final class CompatibilityTest extends TestCase
         } finally {
             PHPExcel_Calculation_Functions::setReturnDateType(PHPExcel_Calculation_Functions::RETURNDATE_EXCEL);
         }
+    }
+
+    public function testFormulasInOtherLanguages(): void
+    {
+        $calculation = PHPExcel_Calculation::getInstance();
+        try {
+            foreach ([
+                'de' => ['=SUMME(A1:A3;0,5)', 'WAHR'],
+                'fr_fr' => ['=SOMME(A1:A3;0,5)', 'VRAI'],
+                'pt_br' => ['=SOMA(A1:A3;0,5)', 'VERDADEIRO'],
+                'no' => ['=SUMMER(A1:A3;0,5)', 'SANN'],
+                'en_uk' => ['=SUM(A1:A3,0.5)', 'TRUE'],
+            ] as $locale => [$formula, $true]) {
+                self::assertTrue(PHPExcel_Settings::setLocale($locale), $locale);
+                self::assertSame($locale, $calculation->getLocale());
+                self::assertSame($formula, $calculation->_translateFormulaToLocale('=SUM(A1:A3,0.5)'));
+                self::assertSame('=SUM(A1:A3,0.5)', $calculation->_translateFormulaToEnglish($formula));
+                self::assertSame($true, PHPExcel_Calculation::getTRUE());
+            }
+            self::assertFalse($calculation->setLocale('xx'));
+            self::assertSame('en_uk', $calculation->getLocale());
+        } finally {
+            $calculation->setLocale('en_us');
+        }
+    }
+
+    public function testCsvEncodings(): void
+    {
+        foreach (['CP1251' => 'Привет', 'ISO-8859-2' => 'žluťoučký', 'SJIS' => '日本', 'UTF-16LE' => 'größe'] as $encoding => $text) {
+            $reader = PHPExcel_IOFactory::createReader('CSV')->setInputEncoding($encoding);
+            $sheet = $reader->loadString(mb_convert_encoding("$text,2", $encoding, 'UTF-8'))->getActiveSheet();
+            self::assertSame($text, $sheet->getCell('A1')->getValue(), $encoding);
+        }
+        $sheet = PHPExcel_IOFactory::createReader('CSV')->loadString("caf\xE9,2")->getActiveSheet();
+        self::assertSame('café', $sheet->getCell('A1')->getValue(), 'windows-1252 if it is not UTF-8');
     }
 
     public function testDates(): void

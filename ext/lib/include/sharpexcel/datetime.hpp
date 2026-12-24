@@ -42,7 +42,9 @@ int weekday(double serial, bool date1904 = false);
 
 /// "2026-12-23", "23.12.2026 14:30", "23 Dec 2026", "14:30:05", "2:30 PM"...
 /// Dates with slashes (03/04/2026) are ambiguous: with dayFirst = false the month comes first.
-std::optional<double> parse(std::string_view text, bool dayFirst = false, bool date1904 = false);
+/// Month names are understood in English and in the given language ("de": "23. Dezember 2026").
+std::optional<double> parse(
+    std::string_view text, bool dayFirst = false, bool date1904 = false, std::string_view language = "en");
 
 /// "2026-12-23T14:30:00Z" (the format used in document properties)
 std::string toIso8601(std::time_t timestamp);

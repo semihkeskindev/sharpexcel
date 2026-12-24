@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "locale/locale.hpp"
 #include "sharpexcel/datetime.hpp"
 #include "util/guard.hpp"
 #include "util/text.hpp"
@@ -10,6 +11,9 @@
 namespace sharpexcel::detail {
 
 namespace {
+
+/// Understood in every language; currencies written in letters ("kr", "zł") belong to a locale.
+constexpr std::string_view kCurrencySymbols[] = {"$", "€", "£", "¥", "₺", "₽", "₹", "₩", "₪", "₴"};
 
 struct PlainNumber {
     double value;
@@ -68,12 +72,14 @@ std::string numericFormat(const PlainNumber& n) {
 }  // namespace
 
 std::optional<bool> parseBoolean(std::string_view text, std::string_view language) {
-    if (text.size() > 8) return std::nullopt;
+    if (text.empty() || text.size() > 24) return std::nullopt;
     if (text::iequals(text, "true")) return true;
     if (text::iequals(text, "false")) return false;
-    if (language == "tr") {
-        if (text::compare(text, "DOĞRU") == 0) return true;
-        if (text::compare(text, "YANLIŞ") == 0) return false;
+    if (text::startsWith(language, "en")) return std::nullopt;
+    const Locale& locale = localeOrEnglish(language);
+    const std::string key = localKey(text);
+    for (bool value : {false, true}) {
+        if (key == localKey(locale.booleans[value])) return value;
     }
     return std::nullopt;
 }
@@ -106,7 +112,8 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
         }
     };
     takeSign();
-    for (std::string_view symbol : {"$", "€", "£", "₺", "¥", "TL"}) {
+    const auto takeCurrency = [&](std::string_view symbol) {
+        if (symbol.empty() || !prefix.empty() || !suffix.empty()) return;
         if (text::startsWith(body, symbol)) {
             prefix = std::string(symbol);
             body = text::trim(body.substr(symbol.size()));
@@ -115,7 +122,9 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
             suffix = std::string(symbol);
             body = text::trim(body.substr(0, body.size() - symbol.size()));
         }
-    }
+    };
+    takeCurrency(localeOrEnglish(options.language).currency);
+    for (std::string_view symbol : kCurrencySymbols) takeCurrency(symbol);
     if (prefix.empty() && suffix.empty() && !body.empty() && (body.back() == '%' || body.front() == '%')) {
         percent = true;
         body = text::trim(body.back() == '%' ? body.substr(0, body.size() - 1) : body.substr(1));
@@ -154,7 +163,7 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
 
     if (dates && !negative) {
         const bool dayFirst = options.language != "en";
-        if (const auto serial = Date::parse(s, dayFirst, options.date1904)) {
+        if (const auto serial = Date::parse(s, dayFirst, options.date1904, options.language)) {
             std::string format;
             const bool hasTime = s.find(':') != std::string_view::npos;
             const bool hasDate = *serial >= 1 && s.find_first_of("-/. ,") != std::string_view::npos;

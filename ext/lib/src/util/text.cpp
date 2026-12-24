@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "util/codepages.hpp"
+
 namespace sharpexcel::text {
 
 // --- UTF-8 -----------------------------------------------------------------
@@ -489,30 +491,12 @@ std::string numberToText(double value) {
 
 namespace {
 
-constexpr char16_t kWindowsC1[32] = {
-    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-    0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
-    0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178};
-
-char32_t decodeByte(unsigned char c, int codepage) noexcept {
-    if (c < 0x80) return c;
-    const bool turkish = codepage == 1254 || codepage == 28599;
-    if (turkish) {
-        switch (c) {
-            case 0xD0: return 0x11E;  // Ğ
-            case 0xDD: return 0x130;  // İ
-            case 0xDE: return 0x15E;  // Ş
-            case 0xF0: return 0x11F;  // ğ
-            case 0xFD: return 0x131;  // ı
-            case 0xFE: return 0x15F;  // ş
-            default: break;
-        }
-    }
-    if (c < 0xA0 && (codepage == 1252 || codepage == 1254)) {
-        if (codepage == 1254 && (c == 0x8E || c == 0x9E)) return c;
-        return kWindowsC1[c - 0x80];
-    }
-    return c;
+/// Unknown code pages are read as windows-1252, the most common one.
+const char16_t* charactersOf(int codepage) noexcept {
+    if (codepage == 367) codepage = 1252;    // ASCII
+    if (codepage == 32768) codepage = 10000;  // two numbers of the old xls format
+    const char16_t* characters = codepageCharacters(codepage);
+    return characters ? characters : codepageCharacters(1252);
 }
 
 }  // namespace
@@ -531,7 +515,12 @@ std::string decode(std::string_view bytes, int codepage) {
     }
     std::string out;
     out.reserve(bytes.size() + bytes.size() / 8);
-    for (char c : bytes) appendUtf8(out, decodeByte(static_cast<unsigned char>(c), codepage));
+    const char16_t* characters = charactersOf(codepage);
+    for (char c : bytes) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte < 0x80) out += c;
+        else appendUtf8(out, characters[byte - 0x80]);
+    }
     return out;
 }
 
@@ -549,20 +538,15 @@ std::string encode(std::string_view utf8, int codepage) {
     }
     std::string out;
     out.reserve(utf8.size());
+    const char16_t* characters = charactersOf(codepage);
     for (std::size_t i = 0; i < utf8.size();) {
         const char32_t cp = decodeUtf8(utf8, i);
-        char byte = '?';
         if (cp < 0x80) {
-            byte = static_cast<char>(cp);
-        } else {
-            for (int c = 0x80; c <= 0xFF; ++c) {
-                if (decodeByte(static_cast<unsigned char>(c), codepage) == cp) {
-                    byte = static_cast<char>(c);
-                    break;
-                }
-            }
+            out += static_cast<char>(cp);
+            continue;
         }
-        out += byte;
+        const char16_t* found = std::find(characters, characters + 128, cp);
+        out += found == characters + 128 ? '?' : static_cast<char>(0x80 + (found - characters));
     }
     return out;
 }
@@ -573,13 +557,25 @@ int codepageFromName(std::string_view name) {
         if (c >= 'A' && c <= 'Z') key += static_cast<char>(c + 32);
         else if ((c >= 'a' && c <= 'z') || isDigit(c)) key += c;
     }
-    if (key == "utf8") return 65001;
+    if (key == "utf8" || key == "usascii" || key == "ascii") return 65001;
     if (key == "utf16" || key == "utf16le") return 1200;
     if (key == "utf16be") return 1201;
-    if (key == "windows1252" || key == "cp1252") return 1252;
-    if (key == "windows1254" || key == "cp1254") return 1254;
-    if (key == "iso88591" || key == "latin1") return 28591;
-    if (key == "iso88599" || key == "latin5") return 28599;
+    if (key == "koi8r") return 20866;
+    if (key == "koi8u") return 21866;
+    if (key == "macintosh" || key == "macroman") return 10000;
+    if (key == "tis620") return 874;
+    if (key == "latin2") return 28592;
+    if (key == "latin5") return 28599;
+    if (key == "latin9") return 28605;
+    if (key == "latin1") return 28591;
+    // "windows-1252", "CP850", "IBM437", "ISO-8859-15"
+    for (std::string_view prefix : {"windows", "cp", "ibm", "iso8859"}) {
+        if (!startsWith(key, prefix)) continue;
+        const auto number = parseInteger(std::string_view(key).substr(prefix.size()));
+        if (!number || *number < 1 || *number > 30000) return 0;
+        const int codepage = static_cast<int>(*number) + (prefix == "iso8859" ? 28590 : 0);
+        return codepageCharacters(codepage) ? codepage : 0;
+    }
     return 0;
 }
 

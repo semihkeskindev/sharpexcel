@@ -115,7 +115,7 @@ void applyWriterOptions(Writer& writer, const ArrayIn& options) {
     std::string s;
     if (options.read("calculate", on)) writer.setPreCalculateFormulas(on);
     if (auto* csv = dynamic_cast<CsvWriter*>(&writer)) {
-        if (options.read("turkish", on) && on) csv->setTurkishExcel();
+        if (options.read("locale", s) && !s.empty()) csv->setLocale(s);
         if (options.read("delimiter", s) && !s.empty()) csv->setDelimiter(singleByte(s, "Delimiter"));
         if (options.read("enclosure", s)) csv->setEnclosure(s.empty() ? '\0' : singleByte(s, "Enclosure"));
         if (options.read("encloseAll", on)) csv->setEncloseAll(on);
@@ -558,11 +558,21 @@ ZEND_METHOD(SharpExcel_Workbook, getFunctionArguments) {
 }
 
 ZEND_METHOD(SharpExcel_Workbook, translateFormula) {
-    zend_string* formula;
-    sharpexcel_bool toTurkish = 1;
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|b", &formula, &toTurkish) == FAILURE) return;
+    zend_string *formula, *locale;
+    sharpexcel_bool toEnglish = 0;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "SS|b", &formula, &locale, &toEnglish) == FAILURE) return;
     run(return_value, nullptr, Use::Read, [&] {
-        setText(return_value, toTurkish ? Calculation::toTurkish(viewOf(formula)) : Calculation::fromTurkish(viewOf(formula)));
+        const auto translate = toEnglish ? Calculation::translateToEnglish : Calculation::translateToLocale;
+        setText(return_value, translate(viewOf(formula), viewOf(locale)));
+    });
+}
+
+ZEND_METHOD(SharpExcel_Workbook, getLocales) {
+    if (zend_parse_parameters_none() == FAILURE) return;
+    run(return_value, nullptr, Use::Read, [&] {
+        const std::vector<std::string> locales = Calculation::getLocales();
+        ListOut list(return_value, locales.size());
+        for (const std::string& code : locales) list.text(code);
     });
 }
 

@@ -186,11 +186,18 @@ class PHPExcel_Calculation
         return self::$locale;
     }
 
-    /** "tr" and "en" are supported; for any other language returns false and changes nothing. */
+    /**
+     * The language of _translateFormulaToLocale(): "de", "pt_br"... Returns false and changes nothing if the
+     * language is not known; SharpExcel\Workbook::getLocales() lists the known ones.
+     */
     public function setLocale($locale = 'en_us')
     {
         $locale = strtolower((string) $locale);
-        if (!in_array(substr($locale, 0, 2), ['en', 'tr'], true)) {
+        $language = strtok($locale, '_-');
+        $known = array_map(static function (string $code): string {
+            return strtok($code, '-');
+        }, SharpExcel\Workbook::getLocales());
+        if ($language !== 'no' && !in_array($language, $known, true)) {
             return false;
         }
         self::$locale = $locale;
@@ -198,36 +205,32 @@ class PHPExcel_Calculation
         return true;
     }
 
-    /** "=SUM(A1:A3)" → "=TOPLA(A1:A3)" */
+    /** "=SUM(A1:A3)" → "=SUMME(A1:A3)" */
     public function _translateFormulaToLocale($formula)
     {
-        return $this->translateFormula((string) $formula, true);
+        return self::translateFormula((string) $formula, false);
     }
 
     public function _translateFormulaToEnglish($formula)
     {
-        return $this->translateFormula((string) $formula, false);
+        return self::translateFormula((string) $formula, true);
     }
 
-    private function translateFormula(string $formula, bool $toLocale): string
+    private static function translateFormula(string $formula, bool $toEnglish): string
     {
-        if (strncmp(self::$locale, 'tr', 2) !== 0) {
-            return $formula;
-        }
-
-        return Book::translate(static function () use ($formula, $toLocale) {
-            return SharpExcel\Workbook::translateFormula($formula, $toLocale);
+        return Book::translate(static function () use ($formula, $toEnglish) {
+            return SharpExcel\Workbook::translateFormula($formula, self::$locale, $toEnglish);
         });
     }
 
     public static function getTRUE()
     {
-        return strncmp(self::$locale, 'tr', 2) === 0 ? 'DOĞRU' : 'TRUE';
+        return self::translateFormula('TRUE', false);
     }
 
     public static function getFALSE()
     {
-        return strncmp(self::$locale, 'tr', 2) === 0 ? 'YANLIŞ' : 'FALSE';
+        return self::translateFormula('FALSE', false);
     }
 
     public static function setArrayReturnType($returnType)

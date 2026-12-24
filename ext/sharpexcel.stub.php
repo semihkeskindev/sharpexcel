@@ -55,9 +55,9 @@ namespace SharpExcel {
         public static function fromString(string $data, string $format = "", array $options = []): Workbook {}
 
         /**
-         * @param array $options calculate; csv: delimiter, enclosure, encloseAll, separatorLine, lineEnding,
-         *     bom, encoding, decimalSeparator, formatted, escapeFormulas, turkish; csv, html: sheet; html:
-         *     fragment
+         * @param array $options calculate; csv: locale (the layout an Excel in that language expects), delimiter,
+         *     enclosure, encloseAll, separatorLine, lineEnding, bom, encoding, decimalSeparator, formatted,
+         *     escapeFormulas; csv, html: sheet; html: fragment
          */
         public function toString(string $format, array $options = []): string {}
 
@@ -103,8 +103,13 @@ namespace SharpExcel {
          * function.
          */
         public static function getFunctionArguments(string $name): ?array {}
-        /** Translates a formula to the notation of Turkish Excel (TOPLA, semicolons) or from there to English. */
-        public static function translateFormula(string $formula, bool $toTurkish = true): string {}
+        /**
+         * Translates a formula to the notation of an Excel in another language, or from there to English:
+         * translateFormula('=SUM(A1,0.5)', 'de') → '=SUMME(A1;0,5)'
+         */
+        public static function translateFormula(string $formula, string $locale, bool $toEnglish = false): string {}
+        /** Locales for translateFormula, "language" and "locale": ["en", "de", "pt-br", ...] */
+        public static function getLocales(): array {}
         /** @param mixed $value */
         public static function formatValue($value, string $code, array $options = []): string {}
         public static function isDateFormat(string $code): bool {}

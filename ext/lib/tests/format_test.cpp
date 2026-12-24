@@ -5,7 +5,7 @@
 using namespace sharpexcel;
 
 namespace {
-const FormatOptions kTurkish = FormatOptions::forLanguage("tr");
+const FormatOptions kGerman = FormatOptions::forLanguage("de");
 }
 
 TEST(addresses) {
@@ -48,12 +48,12 @@ TEST(number_formats) {
         {3.14159265358979, "General", "3.141592654"}, {1234567.891234, "General", "1234567.891"}, {123456789012.0, "General", "1.23457E+11"},
         {0.00001234, "General", "1.234E-05"}, {0.1 + 0.2, "General", "0.3"}, {1e20, "General", "1E+20"}, {5, "General\" kg\"", "5 kg"}};
     for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
-    EQUAL(NumberFormat::toText(1234.5, NumberFormat::CurrencyTry, kTurkish), "1.234,50 ₺");
+    EQUAL(NumberFormat::toText(1234.5, NumberFormat::CurrencyEur, kGerman), "1.234,50 €");
     EQUAL(NumberFormat::format("abc", "0;0;0;\"<\"@\">\"").text, "<abc>");
     EQUAL(NumberFormat::format(true, "0.00").text, "TRUE");
     CHECK(NumberFormat::format(-5, "0;[Red]-0").color == Color("FFFF0000"));
-    EQUAL(NumberFormat::format(true, "General", kTurkish).text, "DOĞRU");
-    EQUAL(NumberFormat::format(ErrorCode::Div0, "General", kTurkish).text, "#SAYI/0!");
+    EQUAL(NumberFormat::format(true, "General", kGerman).text, "WAHR");
+    EQUAL(NumberFormat::format(ErrorCode::Value, "General", kGerman).text, "#WERT!");
 }
 
 TEST(date_formats) {
@@ -63,11 +63,12 @@ TEST(date_formats) {
         const char* code;
         const char* expected;
     } cases[] = {{d, "dd.mm.yyyy", "23.12.2026"}, {d, "yyyy-mm-dd hh:mm:ss", "2026-12-23 14:05:09"}, {d, "d mmmm yyyy, dddd", "23 December 2026, Wednesday"},
-                 {d, "[$-41F]d mmmm yyyy, dddd", "23 Aralık 2026, Çarşamba"}, {d, "[$-tr-TR]d mmm ddd", "23 Ara Çar"}, {d, "h:mm AM/PM", "2:05 PM"},
+                 {d, "[$-407]d mmmm yyyy, dddd", "23 Dezember 2026, Mittwoch"}, {d, "[$-tr-TR]d mmm ddd", "23 Ara Çar"},
+                 {d, "[$-416]mmmm", "dezembro"}, {d, "[$-FC19]mmmm", "декабрь"}, {d, "[$-7F]mmmm", "December"}, {d, "h:mm AM/PM", "2:05 PM"},
                  {d, "mm/dd/yy", "12/23/26"}, {d, "hh\"h\" mm\"min\"", "14h 05min"}, {1.5, "[h]:mm:ss", "36:00:00"}, {1.5, "[mm]:ss", "2160:00"},
                  {0.999999, "h:mm:ss", "0:00:00"}, {60, "yyyy-mm-dd", "1900-02-29"}, {61, "yyyy-mm-dd", "1900-03-01"}, {2958465, "yyyy-mm-dd", "9999-12-31"}};
     for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
-    EQUAL(NumberFormat::toText(d, "d mmmm dddd", kTurkish), "23 Aralık Çarşamba");
+    EQUAL(NumberFormat::toText(d, "d mmmm dddd", kGerman), "23 Dezember Mittwoch");
     CHECK(NumberFormat::isDate("dd.mm.yyyy"));
     CHECK(NumberFormat::isDate("[h]:mm"));
     CHECK(!NumberFormat::isDate("#,##0.00 \"dm\""));
@@ -88,10 +89,17 @@ TEST(dates) {
         }
     }
     const double day = Date::toSerial(2026, 12, 23);
-    for (const char* s : {"2026-12-23", "23.12.2026", "12/23/2026", "23/12/2026", "23 Ara 2026", "23 aralık 2026", "Dec 23, 2026", "23-Dec-26"}) {
+    for (const char* s : {"2026-12-23", "23.12.2026", "12/23/2026", "23/12/2026", "Dec 23, 2026", "23-Dec-26", "23 december 2026"}) {
         const auto parsed = Date::parse(s);
         CHECK(parsed.has_value());
         if (parsed) check::equal(__FILE__, __LINE__, s, *parsed, day);
+    }
+    for (const auto& [language, s] : {std::pair("de", "23. Dezember 2026"), std::pair("de", "23. Dec. 2026"), std::pair("fr-FR", "23 déc. 2026"),
+             std::pair("tr", "23 aralık 2026")}) {
+        const auto parsed = Date::parse(s, true, false, language);
+        CHECK(parsed.has_value());
+        if (parsed) check::equal(__FILE__, __LINE__, s, *parsed, day);
+        CHECK(std::string(s).find("Dec") != std::string::npos || !Date::parse(s).has_value());
     }
     EQUAL(*Date::parse("3/4/2026"), Date::toSerial(2026, 3, 4));
     EQUAL(*Date::parse("3/4/2026", true), Date::toSerial(2026, 4, 3));
@@ -107,14 +115,16 @@ TEST(input_parsing) {
     } cases[] = {{"1.250,50", 1250.5, "#,##0.00"}, {"%12,5", 0.125, "0.00%"}, {"12,5%", 0.125, "0.00%"}, {"1250", 1250, ""}, {"-3,5", -3.5, ""},
                  {"23.12.2026", 46379, "dd.mm.yyyy"}, {"14:30", 14.5 / 24, "hh:mm"}};
     for (const auto& c : cases) {
-        const auto r = detail::parseInput(c.text, kTurkish);
+        const auto r = detail::parseInput(c.text, kGerman);
         CHECK(r.has_value());
         if (!r) continue;
         check::near(__FILE__, __LINE__, c.text, r->value, c.value, 1e-9);
         check::equal(__FILE__, __LINE__, c.text, r->format, c.format);
     }
-    CHECK(detail::parseInput("₺1.250,00", kTurkish).has_value());
-    for (const char* s : {"", "abc", "1.2.3", "12,5,3", "5 apples", "0x10", "1e", "--5", "1.25,0"}) CHECK(!detail::parseInput(s, kTurkish).has_value());
+    CHECK(detail::parseInput("₺1.250,00", kGerman).has_value());
+    EQUAL(detail::parseInput("125,50 zł", FormatOptions::forLanguage("pl"))->format, "#,##0.00\\ \"zł\"");
+    CHECK(!detail::parseInput("125 zł", kGerman).has_value());
+    for (const char* s : {"", "abc", "1.2.3", "12,5,3", "5 apples", "0x10", "1e", "--5", "1.25,0"}) CHECK(!detail::parseInput(s, kGerman).has_value());
     CHECK(detail::Wildcard("apple*").matches("Apple juice"));
     CHECK(detail::Wildcard("?ear").matches("pear"));
     CHECK(detail::Wildcard("a~*b").matches("a*b"));

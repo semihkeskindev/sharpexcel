@@ -124,7 +124,11 @@ private:
         const std::string_view element = s.kind == Kind::Date ? (hasDate(s) ? "number:date-style" : "number:time-style")
                                        : s.kind == Kind::Text ? "number:text-style" : s.percent > 0 ? "number:percentage-style" : "number:number-style";
         w.open(element).attr("style:name", name);
-        if (!s.language.empty()) w.attr("number:language", s.language);
+        if (!s.language.empty()) {
+            const std::size_t dash = s.language.find('-');
+            w.attr("number:language", s.language.substr(0, dash));
+            if (dash != std::string::npos) w.attr("number:country", text::asciiUpper(s.language.substr(dash + 1)));
+        }
         bool elapsed = false;
         for (const format::Token& t : s.tokens) elapsed |= t.type >= T::ElapsedHour;
         if (elapsed) w.attr("number:truncate-on-overflow", "false");

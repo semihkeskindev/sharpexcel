@@ -1,5 +1,5 @@
 /* This is a generated file, edit sharpexcel.stub.php instead.
- * Stub hash: 567041ffedbc88baeec8ffd473e9c387effc969d */
+ * Stub hash: fd717eea4ffb941b773e7f0d273cc2076c789224 */
 
 #include "zend_constants.h"
 
@@ -120,10 +120,13 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Workbook_getFunctionArguments, 0
 	ZEND_ARG_INFO(0, name)
 ZEND_END_ARG_INFO()
 
-ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Workbook_translateFormula, 0, 0, 1)
+ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Workbook_translateFormula, 0, 0, 2)
 	ZEND_ARG_INFO(0, formula)
-	ZEND_ARG_INFO(0, toTurkish)
+	ZEND_ARG_INFO(0, locale)
+	ZEND_ARG_INFO(0, toEnglish)
 ZEND_END_ARG_INFO()
+
+#define arginfo_class_SharpExcel_Workbook_getLocales arginfo_SharpExcel_memory_usage
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_SharpExcel_Workbook_formatValue, 0, 0, 2)
 	ZEND_ARG_INFO(0, value)
@@ -352,6 +355,7 @@ ZEND_METHOD(SharpExcel_Workbook, registerFunction);
 ZEND_METHOD(SharpExcel_Workbook, getFunctionNames);
 ZEND_METHOD(SharpExcel_Workbook, getFunctionArguments);
 ZEND_METHOD(SharpExcel_Workbook, translateFormula);
+ZEND_METHOD(SharpExcel_Workbook, getLocales);
 ZEND_METHOD(SharpExcel_Workbook, formatValue);
 ZEND_METHOD(SharpExcel_Workbook, isDateFormat);
 ZEND_METHOD(SharpExcel_Workbook, hashPassword);
@@ -453,6 +457,7 @@ static const zend_function_entry class_SharpExcel_Workbook_methods[] = {
 	ZEND_ME(SharpExcel_Workbook, getFunctionNames, arginfo_class_SharpExcel_Workbook_getFunctionNames, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(SharpExcel_Workbook, getFunctionArguments, arginfo_class_SharpExcel_Workbook_getFunctionArguments, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(SharpExcel_Workbook, translateFormula, arginfo_class_SharpExcel_Workbook_translateFormula, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(SharpExcel_Workbook, getLocales, arginfo_class_SharpExcel_Workbook_getLocales, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(SharpExcel_Workbook, formatValue, arginfo_class_SharpExcel_Workbook_formatValue, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(SharpExcel_Workbook, isDateFormat, arginfo_class_SharpExcel_Workbook_isDateFormat, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(SharpExcel_Workbook, hashPassword, arginfo_class_SharpExcel_Workbook_hashPassword, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
