@@ -21,7 +21,7 @@ $fuzzer = new class () {
     private const TIME_LIMIT = 20;  // seconds for one document or method
 
     /** These are the fault of the caller: PHPExcel has no parameter types, so PHP complains when the value is used. */
-    private const WRONG_TYPE = '/must (?:be (?:of|an?|between) |implement )|expects parameter|Unsupported operand|non-numeric|not well formed|non well formed|Implicit conversion|could not be converted|Array to string|on (?:string|int|float|bool|true|false|null)$|offset|foreach\(\)|scalar value as an array|undefined function|not callable|not representable as an int|NAN value was coerced|encoding/i';
+    private const WRONG_TYPE = '/must (?:be (?:of|an?|between|callable|iterable)|implement)\b|expects parameter|Unsupported operand|non-numeric|not well formed|non well formed|Implicit conversion|could not be converted|Array to string|on (?:string|int|float|bool|true|false|null)$|offset|foreach\(\)|scalar value as an array|undefined function|not callable|not representable as an int|NAN value was coerced|encoding/i';
 
     private const NUMBERS = ['0', '1', '2', '3', '7', '-1', '0.5', '1e5', '1e999', 'nan', '', ' 7', 'x', '16384', '16385', '1048576', '1048577', '2147483647', '4294967296', '9223372036854775807', '-9223372036854775808', '99999999999999999999'];
 
@@ -263,7 +263,7 @@ $fuzzer = new class () {
                 }
             }
             if (mt_rand(0, 3) === 0) {  // whatever has been set, the file can be written and read
-                $type = self::pick(['Excel2007', 'Excel5', 'OpenDocument', 'CSV', 'HTML']);
+                $type = self::pick(class_exists(DOMDocument::class) ? ['Excel2007', 'Excel5', 'OpenDocument', 'CSV', 'HTML'] : ['Excel2007', 'Excel5', 'OpenDocument', 'CSV']);
                 $this->current = implode("\n    ", $this->calls);
                 $this->attempt("Writing and reading $type", static function () use ($type, $objects) {
                     ob_start();
