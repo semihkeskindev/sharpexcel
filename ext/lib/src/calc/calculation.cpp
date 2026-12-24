@@ -34,6 +34,10 @@ void Calculation::registerFunction(std::string name, int minArguments, int maxAr
 
 void Calculation::clearCache() { impl_->clearCache(); }
 
+bool Calculation::forget(const Cell& cell) noexcept { return impl_->forget(cell); }
+
+bool Calculation::dependsOnRows() const noexcept { return impl_->dependsOnRows(); }
+
 std::vector<std::string> Calculation::getFunctionNames() {
     std::vector<std::string> names;
     for (const calc::FunctionInfo* f : calc::allFunctions()) names.emplace_back(f->name);

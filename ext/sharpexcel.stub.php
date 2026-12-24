@@ -80,6 +80,8 @@ namespace SharpExcel {
 
         /** Defined names: [["name", "formula", "scope" (sheet index or null), "hidden", "comment"], ...] */
         public function getNames(): array {}
+        /** One of them, or null; a name that is only valid on the sheet $scope comes before a global one. */
+        public function getName(string $name, ?Worksheet $scope = null): ?array {}
         public function setName(string $name, string $formula, ?Worksheet $scope = null, bool $hidden = false, string $comment = ""): void {}
         public function removeName(string $name, ?Worksheet $scope = null): void {}
 
@@ -164,6 +166,9 @@ namespace SharpExcel {
         public function getCells(int $row = 0, int $column = 0): array {}
         /** [first column, first row, last column, last row]; [1, 1, 1, 1] if the sheet is empty */
         public function getDimension(): array {}
+        /** Last row with a cell in the column, last column with a cell in the row; 1 if there is none. */
+        public function getHighestRow(int $column): int {}
+        public function getHighestColumn(int $row): int {}
         /**
          * Elements that are not scalars (objects) are skipped and returned as a list of [address, element].
          *
@@ -191,6 +196,8 @@ namespace SharpExcel {
         public function calculateColumnWidths(): void {}
 
         public function getMerges(): array {}
+        /** The merged range that contains the cell, or "". */
+        public function getMerge(string $cell): string {}
         public function merge(string $range): void {}
         public function unmerge(string $range): void {}
 
@@ -201,7 +208,9 @@ namespace SharpExcel {
         public function get(string $group): array {}
         public function set(string $group, array $values): void {}
 
+        /** cell => ["url" => ..., "tooltip" => ...] */
         public function getHyperlinks(): array {}
+        public function getHyperlink(string $cell): ?array {}
         public function setHyperlink(string $cell, string $url, string $tooltip = ""): void {}
         public function getComments(): array {}
         /** null: deletes the comment. */

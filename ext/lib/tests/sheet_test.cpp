@@ -282,6 +282,12 @@ TEST(used_columns) {
     s.setCellValue("H2", 2);
     s.setCellValue("H9", 3);
     EQUAL(s.calculateWorksheetDimension().toString(), "C2:H9");
+    EQUAL(s.getHighestRow(8), 9u);
+    EQUAL(s.getHighestRow(3), 5u);
+    EQUAL(s.getHighestRow(4), 1u);
+    EQUAL(s.getHighestColumnIndex(2), 8u);
+    EQUAL(s.getHighestColumnIndex(5), 3u);
+    EQUAL(s.getHighestColumnIndex(4), 1u);
     s.removeCell("H2");
     EQUAL(s.getHighestColumn(), "H");
     s.removeCell("H9");
@@ -367,5 +373,8 @@ TEST(merge_index) {
     s.unmergeCells("A12:C13");
     s.mergeCells("B12:C12");
     THROWS(s.unmergeCells("A12:B12"), Exception);
+    CHECK(s.getMergedRange(CellAddress::parse("B7")) &&
+        *s.getMergedRange(CellAddress::parse("B7")) == CellRange::parse("A7:C7"));
     s.unmergeCells("A7:C7");  // a range that moves when rows are inserted
+    CHECK(!s.getMergedRange(CellAddress::parse("B7")) && !s.getMergedRange(CellAddress::parse("Z1")));
 }

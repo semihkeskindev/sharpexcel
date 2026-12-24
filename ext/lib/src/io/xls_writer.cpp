@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -606,7 +607,7 @@ private:
             sheet.defaultColumnWidth > 0 ? std::max(sheet.defaultColumnWidth - 0.7109375, 0.0) : 8;
         s.word(kDefaultColumnWidth, static_cast<unsigned>(std::lround(characters)));
         columns(s, sheet);
-        const auto& filter = sheet.getAutoFilter();
+        const auto& filter = std::as_const(sheet).getAutoFilter();
         const bool hasFilter = filter && filter->range.last.column <= kXlsColumns;
         if (hasFilter) s.word(kAutoFilterInfo, filter->range.columnCount());
         cells(s, sheet, static_cast<int>(index));
@@ -636,6 +637,7 @@ private:
     static void breaks(Stream& s, unsigned id, std::vector<std::uint32_t> positions, unsigned extent) {
         if (positions.empty()) return;
         std::sort(positions.begin(), positions.end());
+        positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
         if (positions.size() > 1026) positions.resize(1026);
         Bytes b;
         b.u16(static_cast<unsigned>(positions.size()));

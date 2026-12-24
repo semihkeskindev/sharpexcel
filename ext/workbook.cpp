@@ -383,21 +383,36 @@ ZEND_METHOD(SharpExcel_Workbook, setActiveSheetIndex) {
 
 // --- Names and settings ------------------------------------------------------------------------------------
 
+namespace {
+void setName(ArrayOut out, const DefinedName& name, const Workbook& book) {
+    out.text("name", name.name);
+    out.text("formula", name.formula);
+    if (name.scope) out.integer("scope", static_cast<zend_long>(book.getIndex(*name.scope)));
+    else out.null("scope");
+    out.boolean("hidden", name.hidden);
+    out.text("comment", name.comment);
+}
+}  // namespace
+
 ZEND_METHOD(SharpExcel_Workbook, getNames) {
     SHARPEXCEL_BOOK;
     if (zend_parse_parameters_none() == FAILURE) return;
     run(return_value, object, Use::Read, [&] {
         const Workbook& book = *require(object).workbook;
         ListOut names(return_value, book.getDefinedNames().size());
-        for (const DefinedName& name : book.getDefinedNames()) {
-            ArrayOut entry = names.array(5);
-            entry.text("name", name.name);
-            entry.text("formula", name.formula);
-            if (name.scope) entry.integer("scope", static_cast<zend_long>(book.getIndex(*name.scope)));
-            else entry.null("scope");
-            entry.boolean("hidden", name.hidden);
-            entry.text("comment", name.comment);
-        }
+        for (const DefinedName& name : book.getDefinedNames()) setName(names.array(5), name, book);
+    });
+}
+
+ZEND_METHOD(SharpExcel_Workbook, getName) {
+    SHARPEXCEL_BOOK;
+    zend_string* name;
+    zval* scope = nullptr;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S|O!", &name, &scope, worksheetClass) == FAILURE) return;
+    run(return_value, object, Use::Read, [&] {
+        const Workbook& book = *require(object).workbook;
+        const DefinedName* found = book.getDefinedName(viewOf(name), sheetIn(object, scope));
+        if (found) setName(ArrayOut(return_value, 5), *found, book);
     });
 }
 

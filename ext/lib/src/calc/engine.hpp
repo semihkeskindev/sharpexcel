@@ -47,6 +47,10 @@ public:
     CellValue calculateCell(const Cell& cell);
     Value calculateText(std::string_view formula, const Worksheet& sheet, CellAddress at, bool arrayMode);
     void clearCache();
+    /// The value of a cell has changed. If all results come from cells above it or to the left in the same row, only
+    /// the cell's own result is dropped; otherwise returns false, and all of them have to go. Without this, code that
+    /// fills a sheet row by row and reads each result at once would calculate all earlier rows again for every new one.
+    bool forget(const Cell& cell) noexcept;
     void registerFunction(std::string name, int minimum, int maximum, Calculation::UserFunction function);
 
     // --- Operations used by functions ---------
@@ -68,6 +72,7 @@ public:
     /// Visits the non-empty cells of the area: f(value, cell)
     template <class F>
     void forEachCell(const Area& area, F&& f) {
+        noteRead(area.range.last);
         for (const auto& row : area.sheet->rows(area.range.first.row, area.range.last.row)) {
             for (auto it = row.from(area.range.first.column); it != row.end(); ++it) {
                 if (it->getColumn() > area.range.last.column) break;
@@ -77,8 +82,22 @@ public:
         }
     }
 
-    double now() const noexcept { return now_; }
-    std::mt19937_64& random() noexcept { return random_; }
+    double now() noexcept {
+        noteRead(kEverything);
+        return now_;
+    }
+    std::mt19937_64& random() noexcept {
+        noteRead(kEverything);
+        return random_;
+    }
+    /// Has to be called when a result uses anything about cells, with the last of them in the order of rows and
+    /// columns.
+    void noteRead(CellAddress last) noexcept { lastRead_ = std::max(lastRead_, last); }
+    /// Has to be called when a result depends on which rows are hidden.
+    void noteHiddenRows() noexcept { hiddenRowsRead_ = true; }
+    bool dependsOnRows() const noexcept { return hiddenRowsRead_; }
+    /// For results that may be different after any change of the workbook
+    static constexpr CellAddress kEverything{kMaxColumn, kMaxRow};
     Value applyBinary(formula::BinaryOp op, const Value& a, const Value& b);
     /// Long loops pass through here; throws when the time limit is exceeded.
     void poll(std::size_t work = 1) { poll_(work); }
@@ -150,6 +169,8 @@ private:
     std::mt19937_64 random_;
     std::uint32_t usedRows_ = 1;
     std::uint32_t usedColumns_ = 1;
+    CellAddress lastRead_{0, 0};  ///< the last cell, row by row, that a stored result depends on
+    bool hiddenRowsRead_ = false;
 
     std::unordered_map<const Cell*, Value> results_;
     std::unordered_map<const Cell*, std::shared_ptr<Array>> arrayResults_;

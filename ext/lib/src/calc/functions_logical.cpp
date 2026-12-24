@@ -163,6 +163,7 @@ std::vector<FunctionInfo> logicalFunctions() {
         {"ISFORMULA", 1, 1, "R",
             [](Call& c) -> Value {
                 const Area& area = c.areas(0).at(0);
+                c.context.engine.noteRead(area.range.first);
                 const Cell* cell = area.sheet->findCell(area.range.first);
                 return cell && cell->isFormula();
             }},

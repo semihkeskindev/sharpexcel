@@ -299,6 +299,21 @@ std::uint32_t Worksheet::getHighestRow() const noexcept {
 
 std::uint32_t Worksheet::getHighestColumnIndex() const noexcept { return cells_.columnBounds().second; }
 
+std::uint32_t Worksheet::getHighestRow(std::uint32_t column) const noexcept {
+    const auto& rows = cells_.rows();
+    const auto found = std::find_if(rows.rbegin(), rows.rend(), [&](const auto& row) {
+        const auto slot = std::lower_bound(
+            row.second.begin(), row.second.end(), column, [](const auto& s, std::uint32_t c) { return s.column < c; });
+        return slot != row.second.end() && slot->column == column;
+    });
+    return found == rows.rend() ? 1 : found->first;
+}
+
+std::uint32_t Worksheet::getHighestColumnIndex(std::uint32_t row) const noexcept {
+    const auto found = cells_.rows().find(row);
+    return found == cells_.rows().end() || found->second.empty() ? 1 : found->second.back().column;
+}
+
 CellRange Worksheet::calculateWorksheetDimension() const {
     const auto& rows = cells_.rows();
     if (rows.empty()) return CellRange();
@@ -415,6 +430,7 @@ ColumnDimension& Worksheet::getColumnDimension(std::uint32_t column) {
 
 RowDimension& Worksheet::getRowDimension(std::uint32_t row) {
     checkAddress({1, row});
+    workbook_->touchRows();
     return rowDimensions_[row];
 }
 
@@ -475,14 +491,20 @@ void Worksheet::calculateColumnWidths() {
 
 // --- Merging and freezing ----------------------------------------------------------------------
 
-Worksheet& Worksheet::mergeCells(std::string_view rangeText) {
-    const CellRange range = CellRange::parse(rangeText);
-    if (range.isSingleCell()) return *this;
+detail::RangeSet& Worksheet::mergeIndex() const {
     if (!mergeIndexReady_) {
         mergeIndex_.assign(merges_);
         mergeIndexReady_ = true;
     }
-    if (const CellRange* other = mergeIndex_.overlapping(range)) {
+    return mergeIndex_;
+}
+
+const CellRange* Worksheet::getMergedRange(CellAddress address) const { return mergeIndex().find(address); }
+
+Worksheet& Worksheet::mergeCells(std::string_view rangeText) {
+    const CellRange range = CellRange::parse(rangeText);
+    if (range.isSingleCell()) return *this;
+    if (const CellRange* other = mergeIndex().overlapping(range)) {
         if (*other == range) return *this;
         throw Exception("Merge range " + range.toString() + " overlaps " + other->toString());
     }
@@ -542,9 +564,14 @@ Worksheet& Worksheet::addConditionalRule(std::string_view rangeText, Conditional
 }
 
 AutoFilter& Worksheet::setAutoFilter(std::string_view range) {
-    autoFilter_.emplace();
-    autoFilter_->range = CellRange::parse(range);
-    return *autoFilter_;
+    AutoFilter filter;
+    filter.range = CellRange::parse(range);
+    return getAutoFilter().emplace(std::move(filter));
+}
+
+std::optional<AutoFilter>& Worksheet::getAutoFilter() noexcept {
+    workbook_->touchRows();
+    return autoFilter_;
 }
 
 Drawing& Worksheet::addDrawing(Drawing drawing) {

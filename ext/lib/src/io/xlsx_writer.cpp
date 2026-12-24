@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <unordered_map>
+#include <utility>
 
 #include "core/access.hpp"
 #include "formula/rewrite.hpp"
@@ -495,7 +496,7 @@ private:
 
     static void sheetProperties(xml::Writer& w, const Worksheet& sheet) {
         const bool outline = !sheet.summaryBelow || !sheet.summaryRight;
-        const auto& filter = sheet.getAutoFilter();
+        const auto& filter = std::as_const(sheet).getAutoFilter();
         bool filtering = false;
         if (filter) {
             for (const auto& [column, rule] : filter->columns) filtering |= rule.active();

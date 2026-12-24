@@ -53,7 +53,7 @@ Cell& Cell::setValueExplicit(const CellValue& value, DataType type) {
     } else {
         value_ = value;
     }
-    sheet_->touch();
+    sheet_->getWorkbook().touch(*this);
     return *this;
 }
 

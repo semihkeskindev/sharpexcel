@@ -201,6 +201,11 @@ public:
     /// Grows with every change; decides whether the calculation cache is still valid.
     std::uint64_t revision() const noexcept { return revision_; }
     void touch() noexcept { ++revision_; }
+    /// The value of this cell has changed: results that cannot depend on it stay valid.
+    void touch(const Cell& cell) noexcept;
+    /// Rows may be hidden or shown, or the filter may change: results that leave out hidden rows are not valid any
+    /// more.
+    void touchRows() noexcept;
 
 private:
     friend class Worksheet;

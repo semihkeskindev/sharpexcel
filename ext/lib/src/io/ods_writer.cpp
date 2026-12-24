@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 
 #include "core/format_code.hpp"
 #include "core/text_width.hpp"
@@ -749,7 +750,7 @@ private:
         }
         bool opened = false;
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) {
-            const auto& filter = workbook_.getSheet(i).getAutoFilter();
+            const auto& filter = std::as_const(workbook_).getSheet(i).getAutoFilter();
             if (!filter) continue;
             if (!opened) w.open("table:database-ranges");
             opened = true;

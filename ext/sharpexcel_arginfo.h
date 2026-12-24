@@ -1,5 +1,5 @@
 /* This is a generated file, edit sharpexcel.stub.php instead.
- * Stub hash: a8bf483bc38163b6537aa49d735b88df3ab4a68d */
+ * Stub hash: 0b94d4f732fb8ec398cccffd2809e9580db63a0e */
 
 #include "zend_constants.h"
 
@@ -68,6 +68,11 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_SharpExcel_Workbook_setActiveSheetIndex arginfo_class_SharpExcel_Workbook_removeSheet
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Workbook_getNames, 0, 0, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Workbook_getName, 0, 1, IS_ARRAY, 1)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+	ZEND_ARG_OBJ_INFO_WITH_DEFAULT_VALUE(0, scope, SharpExcel\\Worksheet, 1, "null")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Workbook_setName, 0, 2, IS_VOID, 0)
@@ -214,6 +219,14 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_SharpExcel_Worksheet_getDimension arginfo_class_SharpExcel_Workbook_getNames
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_getHighestRow, 0, 1, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, column, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_getHighestColumn, 0, 1, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, row, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_fromArray, 0, 1, IS_ARRAY, 0)
 	ZEND_ARG_TYPE_INFO(0, rows, IS_ARRAY, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, cell, IS_STRING, 0, "\"A1\"")
@@ -276,6 +289,8 @@ ZEND_END_ARG_INFO()
 
 #define arginfo_class_SharpExcel_Worksheet_getMerges arginfo_class_SharpExcel_Workbook_getNames
 
+#define arginfo_class_SharpExcel_Worksheet_getMerge arginfo_class_SharpExcel_Worksheet_getFormattedValue
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_merge, 0, 1, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, range, IS_STRING, 0)
 ZEND_END_ARG_INFO()
@@ -287,6 +302,10 @@ ZEND_END_ARG_INFO()
 #define arginfo_class_SharpExcel_Worksheet_set arginfo_class_SharpExcel_Workbook_set
 
 #define arginfo_class_SharpExcel_Worksheet_getHyperlinks arginfo_class_SharpExcel_Workbook_getNames
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_getHyperlink, 0, 1, IS_ARRAY, 1)
+	ZEND_ARG_TYPE_INFO(0, cell, IS_STRING, 0)
+ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_SharpExcel_Worksheet_setHyperlink, 0, 2, IS_VOID, 0)
 	ZEND_ARG_TYPE_INFO(0, cell, IS_STRING, 0)
@@ -365,6 +384,7 @@ ZEND_METHOD(SharpExcel_Workbook, moveSheet);
 ZEND_METHOD(SharpExcel_Workbook, getActiveSheetIndex);
 ZEND_METHOD(SharpExcel_Workbook, setActiveSheetIndex);
 ZEND_METHOD(SharpExcel_Workbook, getNames);
+ZEND_METHOD(SharpExcel_Workbook, getName);
 ZEND_METHOD(SharpExcel_Workbook, setName);
 ZEND_METHOD(SharpExcel_Workbook, removeName);
 ZEND_METHOD(SharpExcel_Workbook, get);
@@ -402,6 +422,8 @@ ZEND_METHOD(SharpExcel_Worksheet, setArrayFormula);
 ZEND_METHOD(SharpExcel_Worksheet, getArrayRange);
 ZEND_METHOD(SharpExcel_Worksheet, getCells);
 ZEND_METHOD(SharpExcel_Worksheet, getDimension);
+ZEND_METHOD(SharpExcel_Worksheet, getHighestRow);
+ZEND_METHOD(SharpExcel_Worksheet, getHighestColumn);
 ZEND_METHOD(SharpExcel_Worksheet, fromArray);
 ZEND_METHOD(SharpExcel_Worksheet, toArray);
 ZEND_METHOD(SharpExcel_Worksheet, getStyle);
@@ -417,11 +439,13 @@ ZEND_METHOD(SharpExcel_Worksheet, getColumn);
 ZEND_METHOD(SharpExcel_Worksheet, setColumn);
 ZEND_METHOD(SharpExcel_Worksheet, calculateColumnWidths);
 ZEND_METHOD(SharpExcel_Worksheet, getMerges);
+ZEND_METHOD(SharpExcel_Worksheet, getMerge);
 ZEND_METHOD(SharpExcel_Worksheet, merge);
 ZEND_METHOD(SharpExcel_Worksheet, unmerge);
 ZEND_METHOD(SharpExcel_Worksheet, get);
 ZEND_METHOD(SharpExcel_Worksheet, set);
 ZEND_METHOD(SharpExcel_Worksheet, getHyperlinks);
+ZEND_METHOD(SharpExcel_Worksheet, getHyperlink);
 ZEND_METHOD(SharpExcel_Worksheet, setHyperlink);
 ZEND_METHOD(SharpExcel_Worksheet, getComments);
 ZEND_METHOD(SharpExcel_Worksheet, setComment);
@@ -467,6 +491,7 @@ static const zend_function_entry class_SharpExcel_Workbook_methods[] = {
 	ZEND_ME(SharpExcel_Workbook, getActiveSheetIndex, arginfo_class_SharpExcel_Workbook_getActiveSheetIndex, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Workbook, setActiveSheetIndex, arginfo_class_SharpExcel_Workbook_setActiveSheetIndex, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Workbook, getNames, arginfo_class_SharpExcel_Workbook_getNames, ZEND_ACC_PUBLIC)
+	ZEND_ME(SharpExcel_Workbook, getName, arginfo_class_SharpExcel_Workbook_getName, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Workbook, setName, arginfo_class_SharpExcel_Workbook_setName, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Workbook, removeName, arginfo_class_SharpExcel_Workbook_removeName, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Workbook, get, arginfo_class_SharpExcel_Workbook_get, ZEND_ACC_PUBLIC)
@@ -508,6 +533,8 @@ static const zend_function_entry class_SharpExcel_Worksheet_methods[] = {
 	ZEND_ME(SharpExcel_Worksheet, getArrayRange, arginfo_class_SharpExcel_Worksheet_getArrayRange, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getCells, arginfo_class_SharpExcel_Worksheet_getCells, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getDimension, arginfo_class_SharpExcel_Worksheet_getDimension, ZEND_ACC_PUBLIC)
+	ZEND_ME(SharpExcel_Worksheet, getHighestRow, arginfo_class_SharpExcel_Worksheet_getHighestRow, ZEND_ACC_PUBLIC)
+	ZEND_ME(SharpExcel_Worksheet, getHighestColumn, arginfo_class_SharpExcel_Worksheet_getHighestColumn, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, fromArray, arginfo_class_SharpExcel_Worksheet_fromArray, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, toArray, arginfo_class_SharpExcel_Worksheet_toArray, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getStyle, arginfo_class_SharpExcel_Worksheet_getStyle, ZEND_ACC_PUBLIC)
@@ -523,11 +550,13 @@ static const zend_function_entry class_SharpExcel_Worksheet_methods[] = {
 	ZEND_ME(SharpExcel_Worksheet, setColumn, arginfo_class_SharpExcel_Worksheet_setColumn, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, calculateColumnWidths, arginfo_class_SharpExcel_Worksheet_calculateColumnWidths, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getMerges, arginfo_class_SharpExcel_Worksheet_getMerges, ZEND_ACC_PUBLIC)
+	ZEND_ME(SharpExcel_Worksheet, getMerge, arginfo_class_SharpExcel_Worksheet_getMerge, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, merge, arginfo_class_SharpExcel_Worksheet_merge, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, unmerge, arginfo_class_SharpExcel_Worksheet_unmerge, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, get, arginfo_class_SharpExcel_Worksheet_get, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, set, arginfo_class_SharpExcel_Worksheet_set, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getHyperlinks, arginfo_class_SharpExcel_Worksheet_getHyperlinks, ZEND_ACC_PUBLIC)
+	ZEND_ME(SharpExcel_Worksheet, getHyperlink, arginfo_class_SharpExcel_Worksheet_getHyperlink, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, setHyperlink, arginfo_class_SharpExcel_Worksheet_setHyperlink, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, getComments, arginfo_class_SharpExcel_Worksheet_getComments, ZEND_ACC_PUBLIC)
 	ZEND_ME(SharpExcel_Worksheet, setComment, arginfo_class_SharpExcel_Worksheet_setComment, ZEND_ACC_PUBLIC)

@@ -138,6 +138,7 @@ void gather(
         for (const Value& v : c[i].array().items) take(v);
         return;
     }
+    if (options.skipHidden || options.skipFiltered) c.context.engine.noteHiddenRows();
     for (const Area& area : c.areas(i)) {
         const auto& rows = area.sheet->getRowDimensions();
         const auto& filter = area.sheet->getAutoFilter();

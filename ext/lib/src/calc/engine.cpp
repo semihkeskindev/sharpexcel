@@ -107,7 +107,22 @@ void Engine::clearCache() {
     settledAreas_.clear();
     nameTrees_.clear();
     cachedItems_ = 0;
+    lastRead_ = {0, 0};
+    hiddenRowsRead_ = false;
     revision_ = 0;
+}
+
+bool Engine::forget(const Cell& cell) noexcept {
+    const CellAddress at = cell.getAddress();
+    if (revision_ != workbook_.revision() || !(lastRead_ < at)) return false;
+    // A custom function that changes the workbook is noticed by the revision.
+    if (stackBase_ != 0 || !cell.getWorksheet().getArrayFormulaRanges().empty()) return false;
+    results_.erase(&cell);
+    failures_.erase(&cell);
+    arrayResults_.erase(&cell);
+    usedRows_ = std::max(usedRows_, at.row);
+    usedColumns_ = std::max(usedColumns_, at.column);
+    return true;
 }
 
 void Engine::refresh() {
@@ -207,6 +222,7 @@ Value Engine::textValue(std::string_view formula, const Worksheet& sheet, CellAd
 }
 
 Value Engine::cellValue(const Worksheet& sheet, CellAddress address) {
+    noteRead(address);
     if (const CellRange* range = sheet.getArrayFormulaRange(address); range && address != range->first) {
         // A cell an array formula spills into: its value comes from the result of the main cell.
         const Cell* master = sheet.findCell(range->first);
@@ -416,6 +432,7 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
             node.reference->sheet.empty() ? &sheet : workbook_.getSheetByName(node.reference->sheet);
         if (target) {
             const CellRange range = node.reference->range();
+            noteRead(range.last);
             // Do not scan the same large area (such as A:B) again for each of the thousands of formulas that
             // use it.
             const std::string key = range.cellCount() > 64 ? areaKey({target, range}) : std::string();
@@ -449,6 +466,7 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
 
 CellRange Engine::clamp(const CellRange& range) {
     CellRange r = range;
+    if (r.last.row == kMaxRow || r.last.column == kMaxColumn) noteRead(kEverything);
     if (r.last.row == kMaxRow) r.last.row = std::max(r.first.row, usedRows_);
     if (r.last.column == kMaxColumn) r.last.column = std::max(r.first.column, usedColumns_);
     return r;
@@ -735,6 +753,7 @@ Value Engine::userFunction(const UserFunction& f, const Node& node, Context& con
         for (std::size_t i = 0; i < array.items.size(); ++i) converted.values[i] = toCellValue(array.items[i]);
         arguments.push_back(std::move(converted));
     }
+    noteRead(kEverything);  // It may use the time, a database or other cells.
     const std::uint64_t revision = workbook_.revision();
     Value result = fromCellValue(f.call(arguments));
     if (workbook_.revision() != revision) throw WorkbookChanged{};

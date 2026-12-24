@@ -314,6 +314,22 @@ ZEND_METHOD(SharpExcel_Worksheet, getDimension) {
     });
 }
 
+ZEND_METHOD(SharpExcel_Worksheet, getHighestRow) {
+    SHARPEXCEL_SHEET;
+    zend_long column;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "l", &column) == FAILURE) return;
+    run(return_value, owner, Use::Read,
+        [&] { ZVAL_LONG(return_value, resolve(object).getHighestRow(columnIn(column))); });
+}
+
+ZEND_METHOD(SharpExcel_Worksheet, getHighestColumn) {
+    SHARPEXCEL_SHEET;
+    zend_long row;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "l", &row) == FAILURE) return;
+    run(return_value, owner, Use::Read,
+        [&] { ZVAL_LONG(return_value, resolve(object).getHighestColumnIndex(rowIn(row))); });
+}
+
 ZEND_METHOD(SharpExcel_Worksheet, fromArray) {
     SHARPEXCEL_SHEET;
     HashTable* rows;
@@ -587,6 +603,16 @@ ZEND_METHOD(SharpExcel_Worksheet, getMerges) {
     });
 }
 
+ZEND_METHOD(SharpExcel_Worksheet, getMerge) {
+    SHARPEXCEL_SHEET;
+    zend_string* cell;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
+    run(return_value, owner, Use::Read, [&] {
+        const CellRange* range = resolve(object).getMergedRange(CellAddress::parse(viewOf(cell)));
+        setText(return_value, range ? range->toString() : std::string());
+    });
+}
+
 ZEND_METHOD(SharpExcel_Worksheet, merge) {
     SHARPEXCEL_SHEET;
     zend_string* range;
@@ -619,17 +645,31 @@ ZEND_METHOD(SharpExcel_Worksheet, set) {
     run(return_value, owner, Use::Change, [&] { setSheetSettings(resolve(object), viewOf(group), values); });
 }
 
+namespace {
+void setLink(ArrayOut out, const Hyperlink& link) {
+    out.text("url", link.url);
+    out.text("tooltip", link.tooltip);
+}
+}  // namespace
+
 ZEND_METHOD(SharpExcel_Worksheet, getHyperlinks) {
     SHARPEXCEL_SHEET;
     if (zend_parse_parameters_none() == FAILURE) return;
     run(return_value, owner, Use::Read, [&] {
         const Worksheet& sheet = resolve(object);
         ArrayOut links(return_value);
-        for (const auto& [cell, link] : sheet.getHyperlinks()) {
-            ArrayOut entry = links.array(cell.toString().c_str(), 2);
-            entry.text("url", link.url);
-            entry.text("tooltip", link.tooltip);
-        }
+        for (const auto& [cell, link] : sheet.getHyperlinks()) setLink(links.array(cell.toString().c_str(), 2), link);
+    });
+}
+
+ZEND_METHOD(SharpExcel_Worksheet, getHyperlink) {
+    SHARPEXCEL_SHEET;
+    zend_string* cell;
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &cell) == FAILURE) return;
+    run(return_value, owner, Use::Read, [&] {
+        const auto& links = resolve(object).getHyperlinks();
+        const auto found = links.find(CellAddress::parse(viewOf(cell)));
+        if (found != links.end()) setLink(ArrayOut(return_value, 2), found->second);
     });
 }
 

@@ -220,6 +220,14 @@ void Workbook::eraseNames(F&& unwanted) {
     nameIndex_.swap(index);
 }
 
+void Workbook::touch(const Cell& cell) noexcept {
+    if (!calculation_->forget(cell)) ++revision_;
+}
+
+void Workbook::touchRows() noexcept {
+    if (calculation_->dependsOnRows()) ++revision_;
+}
+
 const DefinedName* Workbook::getDefinedName(std::string_view name, const Worksheet* scope) const {
     const DefinedName* global = nullptr;
     const auto [first, last] = nameIndex_.equal_range(text::lower(name));

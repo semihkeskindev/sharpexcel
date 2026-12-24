@@ -1,6 +1,9 @@
 // Formula engine. The results in data/formulas.tsv were verified against LibreOffice and the examples in
 // Excel's documentation.
 #include <algorithm>
+#include <chrono>
+#include <iterator>
+#include <random>
 
 #include "check.hpp"
 #include "formula/lexer.hpp"
@@ -274,6 +277,145 @@ TEST(recalculation) {
     EQUAL(s.getCell("B1").getCalculatedValue(), 20);
     s.setCellValue("A1", 3);
     EQUAL(s.getCell("B1").getCalculatedValue(), 30);
+}
+
+TEST(filling_and_reading_in_turns) {
+    // A running balance whose result is read at once: the earlier rows are not calculated again for each new row.
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.setCellValue("A1", 1).setCellValue("B1", 1);
+    const auto start = std::chrono::steady_clock::now();
+    for (std::uint32_t r = 2; r <= 30000; ++r) {
+        s.setCellValue(1, r, r).setCellValue(2, r, "=B" + std::to_string(r - 1) + "+A" + std::to_string(r));
+        s.setCellValue(3, r, s.getCell(2, r).getCalculatedValue());
+    }
+    EQUAL(s.getCell("C30000").getValue(), 30000 * 30001.0 / 2);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));  // it would take minutes
+    // These may be different after any change.
+    const CellValue before = s.setCellValue("D1", "=RAND()").getCell("D1").getCalculatedValue();
+    CHECK(s.setCellValue("A40000", 1).getCell("D1").getCalculatedValue() != before);
+    int calls = 0;
+    wb.getCalculation().registerFunction(
+        "CALLS", 0, 0, [&](const std::vector<CellArray>&) { return CellValue(++calls); });
+    EQUAL(s.setCellValue("D1", "=CALLS()").getCell("D1").getCalculatedValue(), 1);
+    EQUAL(s.setCellValue("A40001", 1).getCell("D1").getCalculatedValue(), 2);
+    // A function that writes below everything else is still noticed.
+    wb.getCalculation().registerFunction("APPEND", 0, 0, [&](const std::vector<CellArray>&) {
+        s.setCellValue("A50000", ++calls);
+        return CellValue(1);
+    });
+    THROWS(wb.getCalculation().calculate("APPEND()", s), CalculationException);
+    THROWS(s.setCellValue("A60000", "=APPEND()").getCell("A60000").getCalculatedValue(), CalculationException);
+}
+
+// Results stay valid while cells are written that none of them can depend on. They must be the same as those of a
+// calculation from scratch, whatever the formulas look at. {p}: the row above, {n}: the row below, {f}: five rows below
+TEST(kept_results) {
+    static const char* const kFormulas[] = {"=A{p}+1", "=B{p}+C{n}", "=SUM(A1:B{p})", "=SUM(A{n}:C{f})", "=SUM(A:A)",
+        "=SUM(3:3)", "=COUNTA(A1:C{f})", "=COUNTBLANK(A1:B{f})", "=ISBLANK(B{n})", "=ISFORMULA(C{n})",
+        "=IFERROR(FORMULATEXT(C{n}),\"none\")", "=OFFSET(A1,{f},1)", "=SUM(OFFSET(A1,0,0,{f},2))",
+        "=INDIRECT(\"B{f}\")", "=INDIRECT(\"R{f}C2\",FALSE)", "=INDEX(A1:C{f},{n},2)", "=INDEX(B:B,{f})",
+        "=SUMIF(A{p}:A{f},\">2\",B{n})", "=IFERROR(MATCH(3,B1:B{f},0),0)", "=IFERROR(VLOOKUP(4,A1:C{f},2,FALSE),-1)",
+        "=IFERROR(LOOKUP(9,A{p}:A{f}),-1)", "=SUM(Second!A1:B{f})", "=Data!B{n}", "=SUM(Data:Second!A{n})",
+        "=SUM(Total)", "=COUNT(Total Data!A{p}:D{f})", "=SUBTOTAL(9,A1:B{f})", "=ROWS(A1:A{f})+COLUMNS(B:B)",
+        "=IF(A{p}>3,B{f},C{n})", "=MAX(A1:INDEX(B:B,{f}))", "=TWICE(A{n})", "=SUMPRODUCT(A1:A{f}*(B1:B{f}>1))",
+        "=XLOOKUP(5,A1:A{f},B1:B{f},0)", "=TYPE(B{n})", "=CHOOSE(2,A1,B{f})", "=A{p}:A{n} A{n}:B{f}",
+        "=AREAS((A1,B{f}))", "=ISFORMULA(OFFSET(C1,{n},0))", "=IFERROR(FORMULATEXT(INDIRECT(\"C{f}\")),\"none\")",
+        "=SUM(INDIRECT(\"B:B\"))", "=SUMPRODUCT(INDIRECT(\"B:B\")*1)", "=IFERROR(MATCH(5,INDIRECT(\"B:B\"),0),0)",
+        "=SUM(INDIRECT(\"{f}:{f}\"))"};
+    // Workbook a keeps results, b calculates everything from scratch.
+    struct Pair {
+        Workbook a, b;
+        int kept = 0;
+        Pair() {
+            for (Workbook* wb : {&a, &b}) {
+                wb->getActiveSheet().setTitle("Data");
+                wb->createSheet("Second");
+                wb->addNamedRange("Total", wb->getSheet(0), "A1:B9");
+                wb->getCalculation().registerFunction("TWICE", 1, 1,
+                    [](const std::vector<CellArray>& x) { return CellValue(x[0].at(0, 0).isNumber() ? 2 : 0); });
+            }
+        }
+        void write(std::size_t sheet, CellAddress at, std::string text) {
+            for (const auto& [mark, number] : {std::pair("{p}", at.row > 1 ? at.row - 1 : 60),
+                     std::pair("{n}", at.row + 1), std::pair("{f}", at.row + 5)})
+                text = text::replaceAll(text, mark, std::to_string(number));
+            const std::uint64_t revision = a.revision();
+            for (Workbook* wb : {&a, &b}) {
+                if (text.front() == '=') wb->getSheet(sheet).getCell(at).setValue(text);
+                else wb->getSheet(sheet).getCell(at).setValue(std::stod(text));
+            }
+            kept += a.revision() == revision;
+        }
+        static CellValue result(Workbook& wb, std::size_t sheet, CellAddress at) {
+            try {
+                return wb.getSheet(sheet).getCell(at).getCalculatedValue();
+            } catch (const CalculationException&) {
+                return "cannot be calculated";
+            }
+        }
+        void compare(std::size_t sheet, CellAddress at) {
+            b.getCalculation().clearCache();
+            EQUAL(result(a, sheet, at), result(b, sheet, at));
+        }
+    };
+    int kept = 0;
+    // Each formula on its own, while the cells below it are filled one by one
+    for (const char* const formula : kFormulas) {
+        Pair pair;
+        for (std::uint32_t row = 1; row <= 5; ++row)
+            for (std::uint32_t column = 1; column <= 3; ++column)
+                pair.write(0, {column, row}, std::to_string(row * column));
+        pair.write(0, {4, 6}, formula);
+        pair.compare(0, {4, 6});
+        for (std::uint32_t i = 0; i < 48; ++i) {
+            const CellAddress at{1 + i / 2 % 3, 7 + i / 6};
+            for (const char* const value : {"3", "=1+4"}) {
+                pair.write(i % 2, at, value);
+                pair.compare(0, {4, 6});
+            }
+        }
+        kept += pair.kept;
+    }
+    // Many of them together, most of the time further down, like code that fills a table
+    std::mt19937 random(5);
+    const auto below = [&](std::size_t n) {
+        return static_cast<std::uint32_t>(std::uniform_int_distribution<std::size_t>(0, n - 1)(random));
+    };
+    for (int round = 0; round < 60; ++round) {
+        Pair pair;
+        for (std::uint32_t step = 0; step < 100; ++step) {
+            const std::size_t sheet = below(6) == 0 ? 1 : 0;
+            const CellAddress at{1 + step % 4, 1 + (below(12) == 0 ? below(30) : step / 4)};
+            pair.write(sheet, at, below(3) == 0 ? kFormulas[below(std::size(kFormulas))] : std::to_string(below(9)));
+            if (below(2) == 0) pair.compare(sheet, at);
+            if (below(4) == 0) pair.compare(below(2), {1 + below(4), 1 + below(at.row)});
+        }
+        for (std::uint32_t i = 0; i < 120; ++i) pair.compare(i % 7 == 0, {1 + i % 4, 1 + i / 4});
+        kept += pair.kept;
+    }
+    CHECK(kept > 1000);
+}
+
+TEST(hidden_rows_in_totals) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.fromArray({{1, "=SUBTOTAL(9,A1:A4)"}, {2, "=SUBTOTAL(109,A1:A4)"}, {3, "=AGGREGATE(9,5,A1:A4)"}, {4}});
+    const auto totals = [&](double all, double visible, double aggregate) {
+        EQUAL(s.getCell("B1").getCalculatedValue(), all);
+        EQUAL(s.getCell("B2").getCalculatedValue(), visible);
+        EQUAL(s.getCell("B3").getCalculatedValue(), aggregate);
+    };
+    totals(10, 10, 10);
+    s.getRowDimension(2).setVisible(false);
+    totals(10, 8, 8);
+    s.getRowDimension(2).setVisible(true);
+    totals(10, 10, 10);
+    s.setAutoFilter("A1:A4");
+    s.getRowDimension(3).setVisible(false);  // now it counts as filtered out, not as hidden by hand
+    totals(7, 7, 7);
+    s.getAutoFilter().reset();
+    totals(10, 7, 7);
 }
 
 TEST(array_formula) {

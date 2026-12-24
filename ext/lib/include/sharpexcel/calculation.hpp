@@ -57,6 +57,12 @@ public:
     static std::vector<std::string> getLocales();
 
 private:
+    friend class Workbook;
+    /// Drops the result of a cell whose value has changed; false if other results may depend on it.
+    bool forget(const Cell& cell) noexcept;
+    /// Is there a result that leaves out hidden rows?
+    bool dependsOnRows() const noexcept;
+
     class Impl;
     std::unique_ptr<Impl> impl_;
 };

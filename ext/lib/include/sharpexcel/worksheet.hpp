@@ -468,6 +468,10 @@ public:
     std::uint32_t getHighestRow() const noexcept;
     std::uint32_t getHighestColumnIndex() const noexcept;
     std::string getHighestColumn() const { return columnLetter(getHighestColumnIndex()); }
+    /// The last row that has a cell in this column; 1 if there is none.
+    std::uint32_t getHighestRow(std::uint32_t column) const noexcept;
+    /// The last column that has a cell in this row; 1 if there is none.
+    std::uint32_t getHighestColumnIndex(std::uint32_t row) const noexcept;
     /// Range that covers the content; "A1" if the sheet is empty.
     CellRange calculateWorksheetDimension() const;
 
@@ -482,6 +486,7 @@ public:
     // Rows and columns
     ColumnDimension& getColumnDimension(std::string_view letters) { return columnDimensions_[columnIndex(letters)]; }
     ColumnDimension& getColumnDimension(std::uint32_t column);
+    /// Call it again to hide or show the row later: SUBTOTAL and AGGREGATE are only calculated again after a call.
     RowDimension& getRowDimension(std::uint32_t row);
     const std::map<std::uint32_t, ColumnDimension>& getColumnDimensions() const noexcept { return columnDimensions_; }
     const std::map<std::uint32_t, RowDimension>& getRowDimensions() const noexcept { return rowDimensions_; }
@@ -500,6 +505,8 @@ public:
     Worksheet& mergeCells(std::string_view range);
     Worksheet& unmergeCells(std::string_view range);
     const std::vector<CellRange>& getMergedCells() const noexcept { return merges_; }
+    /// The merged range that contains the cell, or nullptr. Valid until the merges change.
+    const CellRange* getMergedRange(CellAddress address) const;
 
     /// Freezes the rows above and the columns to the left of the given cell.
     Worksheet& freezePane(std::string_view topLeftCell);
@@ -530,7 +537,7 @@ public:
     const std::vector<ConditionalFormat>& getConditionalFormats() const noexcept { return conditionalFormats_; }
 
     AutoFilter& setAutoFilter(std::string_view range);
-    std::optional<AutoFilter>& getAutoFilter() noexcept { return autoFilter_; }
+    std::optional<AutoFilter>& getAutoFilter() noexcept;
     const std::optional<AutoFilter>& getAutoFilter() const noexcept { return autoFilter_; }
     /// Hides the rows that do not match the filter (Excel does not do this by itself on opening).
     void applyAutoFilter();
@@ -593,6 +600,7 @@ private:
     void touch() noexcept;
     void restructure(bool rows, std::uint32_t at, std::uint32_t count, bool insert);
     void modifyStyles(const std::vector<CellRange>& ranges, const std::function<void(Style&, unsigned edges)>& change);
+    detail::RangeSet& mergeIndex() const;
     void copyFrom(const Worksheet& source);
 
     class RangeStyleTarget;
@@ -604,9 +612,8 @@ private:
     std::map<std::uint32_t, ColumnDimension> columnDimensions_;
     std::map<std::uint32_t, RowDimension> rowDimensions_;
     std::vector<CellRange> merges_;
-    detail::RangeSet
-        mergeIndex_;  ///< for the overlap check in mergeCells; cleared when merges_ is changed in any other way
-    bool mergeIndexReady_ = false;
+    mutable detail::RangeSet mergeIndex_;   ///< the same ranges; built when they are first searched
+    mutable bool mergeIndexReady_ = false;  ///< false after merges_ has been changed without the index
     detail::RangeSet arrayRanges_;
     std::optional<CellAddress> freezePane_;
     std::map<CellAddress, Hyperlink> hyperlinks_;
