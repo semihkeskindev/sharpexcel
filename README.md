@@ -21,7 +21,7 @@ PHPExcel_IOFactory::createWriter($kitap, 'Excel2007')->save('satis.xlsx');
 ```sh
 composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
 composer remove phpoffice/phpexcel      # kuruluysa
-composer require semihkeskindev/sharpexcel
+composer require semihkeskindev/sharpexcel:dev-main
 ```
 
 `phpoffice/phpexcel` isteyen başka paketleriniz varsa onlar da bu paketle çalışır (`replace`).
