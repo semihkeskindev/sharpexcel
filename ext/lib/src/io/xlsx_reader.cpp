@@ -599,6 +599,9 @@ public:
             for (const auto& [id, relation] : relations_) {
                 if (relation.type == "comments" && archive_.contains(relation.target)) comments(relation.target);
             }
+            for (const auto& [id, relation] : relations_) {
+                if (relation.type == "vmlDrawing" && archive_.contains(relation.target)) commentBoxes(relation.target);
+            }
         }
     }
 
@@ -1131,6 +1134,56 @@ private:
                 if (at) sheet_.getComments()[*at] = std::move(comment);
             }
         }
+    }
+
+    /// Size, color and visibility of the comment boxes, which are kept in a drawing in the old VML format.
+    void commentBoxes(const std::string& path) {
+        if (sheet_.getComments().empty()) return;
+        const std::string xml = archive_.read(path);
+        try {
+            xml::Reader r(xml);
+            for (Event event = r.next(); event != Event::Eof; event = r.next()) {
+                if (event != Event::Start || r.name() != "shape") continue;
+                const std::string style = r.attr("style", ""), fill = r.attr("fillcolor", "");
+                std::int64_t row = -1, column = -1;
+                const int depth = r.depth();
+                while (true) {
+                    event = r.next();
+                    if (event == Event::Eof || (event == Event::End && r.depth() < depth)) break;
+                    if (event != Event::Start) continue;
+                    if (r.name() == "Row") row = text::parseInteger(text::trim(r.readText())).value_or(-1);
+                    else if (r.name() == "Column") column = text::parseInteger(text::trim(r.readText())).value_or(-1);
+                }
+                if (row < 0 || row >= kMaxRow || column < 0 || column >= kMaxColumn) continue;
+                const auto found = sheet_.getComments().find(
+                    CellAddress{static_cast<std::uint32_t>(column) + 1, static_cast<std::uint32_t>(row) + 1});
+                if (found != sheet_.getComments().end()) commentBox(found->second, style, fill);
+            }
+        } catch (const LimitException&) {
+            throw;
+        } catch (const ReaderException&) {
+            // Excel's VML is not always well-formed XML; the remaining boxes keep the default size.
+        }
+    }
+
+    static void commentBox(Comment& comment, const std::string& style, const std::string& fill) {
+        for (std::string_view part : text::split(style, ';')) {
+            const std::size_t colon = part.find(':');
+            if (colon == std::string_view::npos) continue;
+            const std::string_view name = text::trim(part.substr(0, colon)), value = text::trim(part.substr(colon + 1));
+            if (name == "visibility") {
+                comment.visible = value == "visible";
+            } else if ((name == "width" || name == "height") && value.size() > 2) {
+                const std::string_view unit = value.substr(value.size() - 2);
+                const auto size = text::parseNumber(text::trim(value.substr(0, value.size() - 2)));
+                if (!size || (unit != "pt" && unit != "px")) continue;
+                const double pixels = std::clamp(unit == "pt" ? *size / 0.75 : *size, 1.0, 30000.0);
+                (name == "width" ? comment.width : comment.height) = static_cast<int>(std::lround(pixels));
+            }
+        }
+        // "#ffffe1", also followed by the number of a system color: "#ffffe1 [80]"
+        if (fill.size() >= 7 && fill[0] == '#' && fill.find_first_not_of("0123456789abcdefABCDEF", 1) >= 7)
+            comment.fillColor = Color(std::string_view(fill).substr(1, 6));
     }
 
     static constexpr std::uint64_t kColumnCost = 128;  ///< approximate size of a column record in memory

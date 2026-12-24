@@ -435,6 +435,28 @@ struct Plot {
     }
 };
 
+/// Takes the first color from c:spPr; true if there is a part without fill (such as a hidden line).
+bool readShape(xml::Reader& r, std::optional<Color>& color) {
+    using Event = xml::Reader::Event;
+    bool noFill = false;
+    const int depth = r.depth();
+    while (true) {
+        const Event event = r.next();
+        if (event == Event::Eof || (event == Event::End && r.depth() < depth)) return noFill;
+        if (event != Event::Start) continue;
+        if (r.name() == "noFill") noFill = true;
+        if (color) continue;
+        const std::string value = r.attr("val", "");
+        if (r.name() == "srgbClr") {
+            if (value.size() == 6 && value.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
+                color = Color(value);
+        } else if (r.name() == "schemeClr") {
+            if (value.size() == 7 && text::startsWith(value, "accent") && value[6] >= '1' && value[6] <= '6')
+                color = Color::theme(value[6] - '1' + 4);
+        }
+    }
+}
+
 }  // namespace
 
 bool readChart(std::string_view xml, Chart& chart) {
@@ -484,6 +506,7 @@ bool readChart(std::string_view xml, Chart& chart) {
         } else if (name == "ser" && !plots.empty()) {
             Plot& plot = plots.back();
             ChartSeries s;
+            std::optional<Color> markerColor;
             const int depth = r.depth();
             while (r.nextChild(depth)) {
                 if (r.name() == "tx") s.name = readTextOrReference(r);
@@ -495,7 +518,8 @@ bool readChart(std::string_view xml, Chart& chart) {
                     bool visible = true;
                     while (r.nextChild(inner)) {
                         if (r.name() == "symbol" && r.attr("val", "") == "none") visible = false;
-                        r.skip();
+                        if (r.name() == "spPr") readShape(r, markerColor);
+                        else r.skip();
                     }
                     plot.markers |= visible;
                 } else if (r.name() == "dLbls") {
@@ -506,27 +530,12 @@ bool readChart(std::string_view xml, Chart& chart) {
                         r.skip();
                     }
                 } else if (r.name() == "spPr") {
-                    const int inner = r.depth();
-                    while (true) {
-                        const Event e = r.next();
-                        if (e == Event::Eof || (e == Event::End && r.depth() < inner)) break;
-                        if (e == Event::Start && r.name() == "srgbClr" && !s.color) {
-                            const std::string rgb = r.attr("val", "");
-                            if (rgb.size() == 6 && rgb.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
-                                s.color = Color(rgb);
-                        }
-                        if (e == Event::Start && r.name() == "schemeClr" && !s.color) {
-                            const std::string scheme = r.attr("val", "");
-                            if (scheme.size() == 7 && text::startsWith(scheme, "accent") && scheme[6] >= '1' &&
-                                scheme[6] <= '6')
-                                s.color = Color::theme(scheme[6] - '1' + 4);
-                        }
-                        if (e == Event::Start && r.name() == "noFill") plot.noLine = true;
-                    }
+                    plot.noLine |= readShape(r, s.color);
                 } else {
                     r.skip();
                 }
             }
+            if (!s.color) s.color = markerColor;  // a scatter chart without lines
             plot.series.push_back(chart.series.size());
             chart.series.push_back(std::move(s));
         }
