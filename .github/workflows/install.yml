@@ -1,0 +1,80 @@
+name: Installation
+
+# Tries the installation steps of the README on the systems it names.
+on:
+  push:
+    branches: [main]
+    paths: [bin/**, ext/config.m4, composer.json, README.md, .github/try-install.sh, .github/workflows/install.yml]
+  pull_request:
+    paths: [bin/**, ext/config.m4, composer.json, README.md, .github/try-install.sh, .github/workflows/install.yml]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            packages: &apt apt-get update && apt-get install -y php-cli php-dev php-mbstring php-xml g++ make autoconf composer git unzip
+          - image: ubuntu:22.04
+            packages: *apt
+          - image: debian:13
+            packages: *apt
+          - image: debian:12
+            packages: *apt
+          - image: fedora:latest
+            packages: &dnf dnf install -y php-cli php-devel php-mbstring php-xml gcc-c++ make autoconf composer git unzip
+          - image: almalinux:10
+            packages: dnf install -y epel-release && dnf install -y php-cli php-devel php-mbstring php-xml gcc-c++ make autoconf composer git unzip
+          - image: archlinux:latest
+            packages: pacman -Syu --noconfirm --needed php composer base-devel git unzip
+          - image: alpine:latest
+            packages: apk add php85 php85-dev php85-ctype php85-dom php85-mbstring composer g++ make autoconf git
+          - image: php:8.5-cli
+            packages: &docker apt-get update && apt-get install -y --no-install-recommends git unzip
+            composer: true
+          - image: php:7.4-cli
+            packages: *docker
+            composer: true
+          - image: php:8.5-cli-alpine
+            packages: apk add --no-cache $PHPIZE_DEPS libstdc++ git unzip
+            composer: true
+    env:
+      COMPOSER_ALLOW_SUPERUSER: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.composer
+        run: |
+          docker create --name composer composer:2
+          docker cp composer:/usr/bin/composer composer
+          echo 'MOUNT_COMPOSER=-v ./composer:/usr/local/bin/composer:ro' >> "$GITHUB_ENV"
+      - name: Install
+        run: |
+          docker run --rm -e COMPOSER_ALLOW_SUPERUSER -v "$PWD:/sharpexcel:ro" $MOUNT_COMPOSER ${{ matrix.image }} \
+            sh -c '${{ matrix.packages }} && /sharpexcel/.github/try-install.sh'
+
+  macos:
+    name: macOS with Homebrew
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install php composer autoconf
+      - run: .github/try-install.sh

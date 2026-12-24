@@ -1,5 +1,7 @@
 # SharpExcel
 
+[![CI](https://github.com/semihkeskindev/sharpexcel/actions/workflows/ci.yml/badge.svg)](https://github.com/semihkeskindev/sharpexcel/actions/workflows/ci.yml)
+
 A drop-in replacement for PHPExcel. Class and method names are the same (`new PHPExcel()`, `PHPExcel_IOFactory::load()`...), but files are read, written and calculated by `sharpexcel`, a PHP extension written in C++. It reads and writes xlsx, xls, ods and csv, and works with PHP 7.4 – 8.6.
 
 ```php
@@ -10,53 +12,174 @@ $sheet->getStyle('A1:D1')->getFont()->setBold(true);
 PHPExcel_IOFactory::createWriter($workbook, 'Excel2007')->save('sales.xlsx');
 ```
 
+## Requirements
+
+SharpExcel has two parts and you need both: a PHP extension that does the work, and a Composer package with the PHPExcel classes. The extension is built on your machine from the source in the package, so a compiler has to be there before you start.
+
+| | |
+|---|---|
+| PHP | 7.4 – 8.6, 64-bit, with `ctype`, `dom`, `libxml` and `mbstring` |
+| Composer | version 2 |
+| To build the extension | a C++17 compiler (GCC 9 or newer, or a recent Clang), `make`, `autoconf` and the development files of PHP (`phpize`, `php-config`) |
+| Operating system | Linux or macOS; on Windows inside WSL or Docker |
+| Not possible on | ordinary shared hosting, because you cannot install PHP extensions there |
+
+Optional: `gd` for pictures drawn in memory, and `mpdf/mpdf` for PDF files. Building takes a minute or two and up to 400 MB of memory for each compiler process.
+
 ## Installation
 
-There are two parts, and you need both: the Composer package (PHP) and the extension (`sharpexcel.so`).
+Open the section for your system. Each one starts with what has to be installed, and ends with a project that is ready to use.
 
-**1. Add the package to your project.** It is not on Packagist yet, so tell Composer about the repository once:
+<details>
+<summary><b>Linux</b></summary>
+
+**1. Install the requirements**
+
+```sh
+# Debian, Ubuntu
+sudo apt update
+sudo apt install php-cli php-dev php-mbstring php-xml g++ make autoconf composer git unzip
+
+# Fedora, AlmaLinux, Rocky Linux (the last two need "sudo dnf install epel-release" first, for Composer)
+sudo dnf install php-cli php-devel php-mbstring php-xml gcc-c++ make autoconf composer git unzip
+
+# Arch Linux
+sudo pacman -S --needed php composer base-devel git unzip
+
+# Alpine (use the numbers of your PHP version)
+sudo apk add php85 php85-dev php85-ctype php85-dom php85-mbstring composer g++ make autoconf git
+```
+
+If you have several versions of PHP, install the development package of the one your site uses, such as `php8.4-dev`.
+
+**2. Add the package to your project**
 
 ```sh
 composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
-composer remove phpoffice/phpexcel      # if it is installed
+composer remove phpoffice/phpexcel      # only if it is installed
 composer require semihkeskindev/sharpexcel:dev-main
 ```
 
-Other packages that require `phpoffice/phpexcel` work with this one too (`replace`).
-
-**2. Build the extension and turn it on.** This needs a compiler and the development files of PHP (Debian/Ubuntu: `sudo apt install g++ make autoconf php-dev`):
+**3. Build the extension and turn it on**
 
 ```sh
 sudo vendor/bin/sharpexcel-install --enable
 ```
 
-The command downloads nothing: it builds the source inside the package, tries it, copies it to PHP's extension directory and writes the ini file. It also works without root: `vendor/bin/sharpexcel-install` builds the extension and prints the command that installs it. Use `--php-config=/usr/bin/php-config8.4` for another version of PHP and `--jobs=1` on a server with little memory.
+For another version of PHP, add `--php-config=/usr/bin/php-config8.4`; on a server with little memory, add `--jobs=1`. Without `sudo` the command builds the extension and prints what is left to do.
 
-**3. Check the result** and restart PHP-FPM or Apache:
+**4. Restart PHP and check**
 
 ```sh
+sudo systemctl restart php8.3-fpm       # or apache2, httpd, php-fpm
 php -m | grep sharpexcel
-composer require ext-sharpexcel     # optional: "composer install" stops early on servers without the extension
+```
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
+**1. Install the requirements** ([Homebrew](https://brew.sh) is needed for the second line)
+
+```sh
+xcode-select --install                  # the compiler and make
+brew install php composer autoconf
 ```
 
-<details><summary>Other ways to install</summary>
+Use the PHP of Homebrew: `php --version` has to show the version you have just installed.
 
-By hand:
+**2. Add the package to your project**
+
+```sh
+composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
+composer remove phpoffice/phpexcel      # only if it is installed
+composer require semihkeskindev/sharpexcel:dev-main
+```
+
+**3. Build the extension and turn it on** (without `sudo`; the directories of Homebrew belong to you)
+
+```sh
+vendor/bin/sharpexcel-install --enable
+```
+
+**4. Restart PHP and check**
+
+```sh
+brew services restart php               # only if PHP runs as a service
+php -m | grep sharpexcel
+```
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+PHP for Windows (`php.exe`, XAMPP, Laragon, WampServer) cannot load the extension. There are two ways that work on Windows 10 and 11.
+
+**With WSL**, the Linux that comes with Windows:
+
+1. Open PowerShell as administrator and run the command below, then restart the computer if it asks you to.
+   ```powershell
+   wsl --install
+   ```
+2. Open **Ubuntu** from the Start menu and choose a user name and a password.
+3. Continue in that window with the **Linux** section above, using the lines for Ubuntu.
+
+Keep your project in the Linux file system (such as `~/my-project`; in Explorer it is under `\\wsl.localhost\Ubuntu\home`), because PHP is slow on the files under `/mnt/c`. A site you start with `php -S localhost:8000` opens in your Windows browser at `http://localhost:8000`.
+
+**With Docker Desktop**: nothing else has to be installed, not even PHP. Continue with the **Docker** section below.
+</details>
+
+<details>
+<summary><b>Docker</b> (the same on Linux, macOS and Windows)</summary>
+
+**1. Install** [Docker Desktop](https://docs.docker.com/get-started/get-docker/), or Docker Engine on a Linux server.
+
+**2. Add the package to your project.** Run this in the project directory (in a terminal or in PowerShell):
+
+```sh
+docker run --rm -v "${PWD}:/app" composer:2 composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
+docker run --rm -v "${PWD}:/app" composer:2 composer require semihkeskindev/sharpexcel:dev-main
+```
+
+**3. Build the extension into your image.** With this `Dockerfile`, and `vendor` in a file named `.dockerignore`:
+
+```dockerfile
+FROM php:8.5-apache
+RUN apt-get update && apt-get install -y --no-install-recommends git unzip && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+WORKDIR /var/www/html
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-autoloader && vendor/bin/sharpexcel-install --enable
+
+COPY . .
+RUN composer dump-autoload --no-dev --optimize
+```
+
+The `cli` and `fpm` images work the same way. On the Alpine images, replace the second line with `RUN apk add --no-cache $PHPIZE_DEPS libstdc++ git unzip`.
+
+**4. Start it and check**
+
+```sh
+docker build -t my-app .
+docker run --rm my-app php -m           # "sharpexcel" has to be in the list
+docker run --rm -p 8000:80 my-app       # http://localhost:8000
+```
+</details>
+
+<details>
+<summary>Other ways to install the extension</summary>
+
+By hand, after adding the package with Composer:
 
 ```sh
 cp -r vendor/semihkeskindev/sharpexcel/ext /tmp/sharpexcel-ext && cd /tmp/sharpexcel-ext
 phpize && ./configure && make -j2 && make test && sudo make install
-echo "extension=sharpexcel" | sudo tee /etc/php/8.3/mods-available/sharpexcel.ini && sudo phpenmod sharpexcel
 ```
 
-Docker (official `php` image; on the Alpine variants, run `apk add --no-cache libstdc++` first):
+and then `extension=sharpexcel` in your `php.ini`.
 
-```dockerfile
-COPY vendor/semihkeskindev/sharpexcel/ext /usr/src/php/ext/sharpexcel
-RUN docker-php-ext-install sharpexcel
-```
-
-[PIE](https://github.com/php/pie):
+With [PIE](https://github.com/php/pie):
 
 ```sh
 pie repository:add path vendor/semihkeskindev/sharpexcel/ext
@@ -66,7 +189,12 @@ pie install semihkeskindev/ext-sharpexcel
 A compiled `sharpexcel.so` can be copied to other servers with the same operating system, processor and PHP version.
 </details>
 
-**It does not work on shared hosting:** you need a server where you can install extensions (a VPS, Docker, your own machine). PHP has to be 64-bit. Windows is not supported; use WSL.
+Good to know:
+
+- `sharpexcel-install` downloads nothing: it builds the source inside the package, tries it, copies it to PHP's extension directory and writes an ini file.
+- After updating the package or PHP itself, run `sharpexcel-install --enable --force` again.
+- `composer require ext-sharpexcel` is optional; with it, `composer install` stops early on a server that does not have the extension.
+- Other packages that require `phpoffice/phpexcel` work with this one too (`replace`).
 
 ## Moving an existing project
 
@@ -88,7 +216,7 @@ A compiled `sharpexcel.so` can be copied to other servers with the same operatin
 - Circular formulas throw an exception; there is no iterative calculation.
 - Where PHPExcel and Excel disagree (bonds, dates and similar functions), you get Excel's result. `MAXIF`/`MINIF` do not exist (nor do they in Excel; use `MAXIFS`).
 - 3D charts are written as flat ones; bubble and surface charts are not supported.
-- SYLK and Gnumeric files cannot be read, and `setLocale()` only accepts `tr` and `en`.
+- SYLK and Gnumeric files cannot be read.
 - Workbook objects cannot be passed to `serialize()`; store them as files (`$workbook->toString('Excel2007')`).
 - Some settings are kept but not written to files: pictures in headers and footers, shadows of drawings, macros and the ribbon, decorations of chart axes.
 - As with PHPExcel, PDF output needs a separate library: `composer require mpdf/mpdf`. TCPDF 6–7 and Dompdf 3 work too (`PHPExcel_Settings::setPdfRenderer`); generate the fonts of TCPDF 7 with the command in its own documentation.
@@ -124,23 +252,24 @@ In code that visits cells one by one, PHP's own overhead dominates; `fromArray()
 
 There are tests for all 20 published vulnerabilities of PHPExcel 1.8.2 (XXE, SSRF, XSS). [SECURITY.md](SECURITY.md) describes what was tested and how, and what is left to your application.
 
-## Tests
+## Contributing
+
+Bug reports, corrections and new features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test the project, and [docs/architecture.md](docs/architecture.md) how it is put together. In short:
 
 ```sh
-php tests/run.php                                      # the package: compatibility and security
-cd ext && phpize && ./configure && make && make test   # the extension
+git clone https://github.com/semihkeskindev/sharpexcel && cd sharpexcel
+make test                               # builds the engine and the extension, and runs all tests
 ```
-
-Tested on x86-64 with Ubuntu 24.04 (PHP 7.4 – 8.6) and Alpine 3.25 (PHP 8.5). Not tested: ARM processors, macOS, the official Docker image, and opening the output in Microsoft Excel itself (it was checked with openpyxl, xlrd and the ISO schema). When you first use it, open one of your files in your own Excel and have a look.
-
-## Repository layout
 
 | Directory | Content |
 |---|---|
 | `src/`, `bin/`, `tests/` | The Composer package: PHPExcel classes, installer, compatibility and security tests |
 | `ext/` | The PHP extension |
 | `ext/lib/` | The engine: a C++17 library that can also be used without PHP ([documentation](ext/lib/README.md)) |
+| `docs/` | How the parts work together |
+
+Every change is tested on GitHub with PHP 7.4 – 8.6 on Linux, on macOS and on ARM processors; the engine is also tested on Windows. The output has not been opened in Microsoft Excel itself (it was checked with LibreOffice, openpyxl, xlrd and the ISO schema), so when you first use it, open one of your files in your own Excel and have a look.
 
 ## License
 
-[MIT](LICENSE). The source code of PHPExcel was not copied; class and method names, constants and error messages are the same for compatibility. This project is not affiliated with PHPOffice or Microsoft.
+[MIT](LICENSE). The source code of PHPExcel was not copied; class and method names, constants and error messages are the same for compatibility. The function names in other languages come from PhpSpreadsheet ([notice](ext/THIRD-PARTY.md)). This project is not affiliated with PHPOffice or Microsoft.
