@@ -301,6 +301,12 @@ final class AdditionsTest extends TestCase
                 return strlen($data);
             }
 
+            /** From PHP 8.6 on, file_put_contents() fails if this is missing. */
+            public function stream_flush(): bool
+            {
+                return true;
+            }
+
             public function stream_eof(): bool
             {
                 return $this->position >= strlen(self::$files[$this->path]);

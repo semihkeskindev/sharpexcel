@@ -98,7 +98,7 @@ final class DifferencesTest extends TestCase
         $writer = new PHPExcel_Writer_Excel2007(self::sheet([[2, '=A1*21']])->getParent());
         self::assertTrue($writer->getPreCalculateFormulas());
         $writer->save($file);
-        self::assertStringContainsString('<f>A1*21</f><v>42</v>', file_get_contents("zip://$file#xl/worksheets/sheet1.xml"));
+        self::assertEquals(42, PHPExcel_IOFactory::load($file)->getActiveSheet()->getCell('B1')->getOldCalculatedValue());
     }
 
     public function testTextThatLooksLikeAFormula(): void

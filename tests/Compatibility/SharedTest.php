@@ -107,7 +107,7 @@ final class SharedTest extends TestCase
         self::assertSame(["a\x01b", 'a_x0001_b'], [PHPExcel_Shared_String::ControlCharacterOOXML2PHP('a_x0001_b'), PHPExcel_Shared_String::ControlCharacterPHP2OOXML("a\x01b")]);
         self::assertSame(['1.5', '12', 'x'], [PHPExcel_Shared_String::FormatNumber(1.5), PHPExcel_Shared_String::FormatNumber(12), PHPExcel_Shared_String::FormatNumber('x')]);
         self::assertSame('plain', PHPExcel_Shared_String::SYLKtoUTF8('plain'));
-        self::assertSame([true, true], [PHPExcel_Shared_String::getIsMbstringEnabled(), PHPExcel_Shared_String::getIsIconvEnabled()]);
+        self::assertSame([function_exists('mb_convert_encoding'), function_exists('iconv')], [PHPExcel_Shared_String::getIsMbstringEnabled(), PHPExcel_Shared_String::getIsIconvEnabled()]);
         foreach ([['1 1/2', 1.5], ['-2 3/4', -2.75]] as [$text, $number]) {
             self::assertTrue(PHPExcel_Shared_String::convertToNumberIfFraction($text));
             self::assertLike($number, $text);
