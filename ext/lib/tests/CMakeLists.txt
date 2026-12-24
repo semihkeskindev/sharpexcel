@@ -1,6 +1,8 @@
 add_executable(sharpexcel_tests
     main.cpp
     util_test.cpp
+    core_test.cpp
+    style_test.cpp
     format_test.cpp
     sheet_test.cpp
     formula_test.cpp

@@ -134,7 +134,7 @@ bool operator==(const CellValue& a, const CellValue& b) noexcept {
     if (a.isString()) {
         const SharedText& x = *std::get_if<SharedText>(&a.data_);
         const SharedText& y = *std::get_if<SharedText>(&b.data_);
-        return x == y || (x && y && *x == *y);
+        return x == y || (x ? std::string_view(*x) : std::string_view()) == (y ? std::string_view(*y) : std::string_view());
     }
     if (a.isFormula()) {
         const Formula& x = **std::get_if<std::shared_ptr<const Formula>>(&a.data_);

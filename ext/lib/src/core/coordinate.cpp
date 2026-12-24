@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "sharpexcel/error.hpp"
+#include "util/text.hpp"
 
 namespace sharpexcel {
 
@@ -170,8 +171,8 @@ std::string quoteSheetName(std::string_view name) {
     for (char c : name) {
         if (!isLetter(c) && !isDigit(c) && c != '_' && c != '.') plain = false;
     }
-    // Names that look like references, such as "A1", "R1C1" or "RC", need quotes.
-    if (plain && CellAddress::tryParse(name)) plain = false;
+    // Names that look like references or values, such as "A1", "R1C1", "RC" or "TRUE", need quotes.
+    if (plain && (CellAddress::tryParse(name) || text::iequals(name, "TRUE") || text::iequals(name, "FALSE"))) plain = false;
     if (plain && (name.front() == 'R' || name.front() == 'r' || name.front() == 'C' || name.front() == 'c')) {
         bool looksR1C1 = true;
         for (char c : name) {
