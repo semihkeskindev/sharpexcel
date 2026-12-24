@@ -434,7 +434,9 @@ private:
             const Book& b = books_[links_[link][0]];
             if (b.kind == Book::Kind::Internal)
                 return index > 0 && index <= names_.size() ? names_[index - 1].name : "#NAME?";
-            return index > 0 && index <= b.names.size() ? b.names[index - 1] : "#NAME?";
+            if (index == 0 || index > b.names.size()) return "#NAME?";
+            const std::string& name = b.names[index - 1];
+            return b.kind == Book::Kind::External ? "[" + std::to_string(links_[link][0]) + "]!" + name : name;
         };
         return c;
     }

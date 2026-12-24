@@ -7,6 +7,7 @@ add_executable(sharpexcel_tests
     sheet_test.cpp
     formula_test.cpp
     file_test.cpp
+    xls_test.cpp
     csv_html_test.cpp
     robustness_test.cpp
     security_test.cpp)
