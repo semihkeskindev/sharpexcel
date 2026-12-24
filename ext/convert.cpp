@@ -443,7 +443,7 @@ static const zval* subarray(const ArrayIn& in, const char* key) {
 void applyFont(Font& f, const zval* values) {
     const ArrayIn in(values, "font");
     std::string name;
-    if (in.read("name", name) && !name.empty()) f.name = name.substr(0, 255);
+    if (in.read("name", name) && !name.empty()) f.name = text::firstBytes(name, 255);
     double size = 0;
     if (in.read("size", size)) f.size = std::isfinite(size) && size > 0 ? std::clamp(size, 1.0, 409.0) : 10;
     in.read("bold", f.bold);
@@ -463,6 +463,7 @@ void applyStyle(Style& s, const zval* values, unsigned edges) {
     if (const zval* font = subarray(in, "font")) applyFont(s.font, font);
     if (const zval* fill = subarray(in, "fill")) {
         const ArrayIn f(fill);
+        const bool isNew = s.fill.type == FillType::None;
         std::string type;
         if (f.read("type", type) && !type.empty()) s.fill.type = fillOf(type);
         if (f.read("rotation", s.fill.rotation) && !std::isfinite(s.fill.rotation)) s.fill.rotation = 0;
@@ -470,6 +471,11 @@ void applyStyle(Style& s, const zval* values, unsigned edges) {
         readColor(f, "endcolor", s.fill.endColor);
         Color both;
         if (readColor(f, "color", both)) s.fill.startColor = s.fill.endColor = both;
+        // PHPExcel's colors for a fill that was given only a type; an automatic color would turn a solid fill black.
+        if (isNew && s.fill.type != FillType::None) {
+            if (s.fill.startColor.isAuto()) s.fill.startColor = Color::argb(0xFFFFFFFF);
+            if (s.fill.endColor.isAuto()) s.fill.endColor = Color::argb(0xFF000000);
+        }
         if (s.fill.type == FillType::Solid) s.fill.endColor = Color();
     }
     if (const zval* borders = subarray(in, "borders")) {
@@ -934,8 +940,8 @@ FormatOptions formatOptionsOf(const zval* values, FormatOptions o) {
         o.date1904 = old.date1904;
         o.phpStyle = old.phpStyle;
     }
-    if (in.read("decimalSeparator", s) && !s.empty()) o.decimalSeparator = s.substr(0, 8);
-    if (in.read("thousandsSeparator", s)) o.thousandsSeparator = s.substr(0, 8);
+    if (in.read("decimalSeparator", s) && !s.empty()) o.decimalSeparator = text::firstBytes(s, 8);
+    if (in.read("thousandsSeparator", s)) o.thousandsSeparator = text::firstBytes(s, 8);
     in.read("date1904", o.date1904);
     in.read("phpStyle", o.phpStyle);
     return o;

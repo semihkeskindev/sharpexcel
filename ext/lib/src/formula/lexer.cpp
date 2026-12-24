@@ -29,7 +29,7 @@ public:
 private:
     [[noreturn]] void fail(const std::string& message) const {
         throw CalculationException("Formula Error at position " + std::to_string(i_ + 1) + ": " + message + " in '" +
-            std::string(s_.substr(0, 200)) + "'");
+            std::string(text::firstBytes(s_, 200)) + "'");
     }
 
     char at(std::size_t i) const noexcept { return i < s_.size() ? s_[i] : '\0'; }

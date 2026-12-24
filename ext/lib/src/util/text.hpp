@@ -26,6 +26,8 @@ std::string fromUtf16(std::u16string_view s);
 std::size_t length(std::string_view s) noexcept;
 /// Length as counted by Excel: UTF-16 units.
 std::size_t utf16Length(std::string_view s) noexcept;
+/// At most `size` bytes from the beginning, without cutting a character in half.
+std::string_view firstBytes(std::string_view s, std::size_t size) noexcept;
 bool isAscii(std::string_view s) noexcept;
 bool isValidUtf8(std::string_view s) noexcept;
 

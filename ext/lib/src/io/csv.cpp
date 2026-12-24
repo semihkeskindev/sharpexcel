@@ -207,7 +207,7 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
 
 CsvWriter& CsvWriter::setLocale(std::string_view language) {
     const detail::Locale* locale = detail::findLocale(language);
-    if (!locale) throw Exception("Unknown locale: '" + std::string(language.substr(0, 40)) + "'");
+    if (!locale) throw Exception("Unknown locale: '" + std::string(text::firstBytes(language, 40)) + "'");
     language_ = std::string(locale->code);
     delimiter_ = locale->argumentSeparator();
     decimal_ = locale->decimalSeparator[0];

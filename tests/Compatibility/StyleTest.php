@@ -25,6 +25,17 @@ final class StyleTest extends TestCase
         return ['cells' => (new PHPExcel())->getActiveSheet()->getStyle('B2'), 'detached' => new PHPExcel_Style()];
     }
 
+    public function testFillsWithoutAColor(): void
+    {
+        foreach (['solid', 'darkGrid', 'linear'] as $type) {
+            $sheet = (new PHPExcel())->getActiveSheet();
+            $fill = $sheet->getStyle('A1')->getFill()->setFillType($type);
+            self::assertSame(['FFFFFFFF', 'FF000000'], [$fill->getStartColor()->getARGB(), $fill->getEndColor()->getARGB()], $type);
+            $sheet->getStyle('A2')->applyFromArray(['fill' => ['type' => $type, 'startcolor' => ['rgb' => '00FF00']]]);
+            self::assertSame(['FF00FF00', 'FF000000'], [$sheet->getStyle('A2')->getFill()->getStartColor()->getARGB(), $sheet->getStyle('A2')->getFill()->getEndColor()->getARGB()], $type);
+        }
+    }
+
     public function testFont(): void
     {
         foreach (self::styles() as $kind => $style) {

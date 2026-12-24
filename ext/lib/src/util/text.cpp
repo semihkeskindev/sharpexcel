@@ -127,6 +127,12 @@ std::size_t utf16Length(std::string_view s) noexcept {
     return n;
 }
 
+std::string_view firstBytes(std::string_view s, std::size_t size) noexcept {
+    if (s.size() <= size) return s;
+    while (size > 0 && (static_cast<unsigned char>(s[size]) & 0xC0) == 0x80) --size;
+    return s.substr(0, size);
+}
+
 bool isAscii(std::string_view s) noexcept {
     for (char c : s) {
         if (static_cast<unsigned char>(c) >= 0x80) return false;

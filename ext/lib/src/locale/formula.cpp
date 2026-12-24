@@ -38,7 +38,7 @@ const FunctionNames& functionNames(const detail::Locale& locale) {
 
 const detail::Locale& localeOf(std::string_view language) {
     if (const detail::Locale* locale = detail::findLocale(language)) return *locale;
-    throw Exception("Unknown locale: '" + std::string(language.substr(0, 40)) + "'");
+    throw Exception("Unknown locale: '" + std::string(text::firstBytes(language, 40)) + "'");
 }
 
 bool isWordStart(char c) {
