@@ -33,6 +33,9 @@ final class Book
     /** @var array format settings last given to the engine */
     private $format = [];
 
+    /** @var array<int, \WeakReference> sheets with rich text objects that may still change */
+    private $watched = [];
+
     private function __construct(Workbook $native, bool $loaded = false)
     {
         $native->setExceptionClasses(self::EXCEPTIONS);
@@ -40,12 +43,24 @@ final class Book
         $this->loaded = $loaded;
     }
 
+    public function watch(\PHPExcel_Worksheet $worksheet): void
+    {
+        $this->watched[spl_object_id($worksheet)] = \WeakReference::create($worksheet);
+    }
+
     /**
      * PHPExcel sets the decimal separator and the date system for the whole process; passes them to the engine
-     * if they have changed. Every path that needs formatted text or a calculation goes through here.
+     * if they have changed, and also rich text that was changed after it was written to a cell. Every path that
+     * needs formatted text or a calculation goes through here.
      */
     public function prepared(): Workbook
     {
+        foreach ($this->watched as $id => $reference) {
+            $worksheet = $reference->get();
+            if (!$worksheet || $worksheet->book() !== $this || !$worksheet->writeRichTexts()) {
+                unset($this->watched[$id]);
+            }
+        }
         $format = [
             'decimalSeparator' => \PHPExcel_Shared_String::getDecimalSeparator(),
             'thousandsSeparator' => \PHPExcel_Shared_String::getThousandsSeparator(),

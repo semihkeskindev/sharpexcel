@@ -125,6 +125,9 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         $this->book = $book;
         $this->sheet = $sheet;
         $this->added = true;
+        if ($this->richTexts) {
+            $book->watch($this);
+        }
     }
 
     /**
@@ -153,6 +156,9 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         [$this->book, $this->sheet] = $this->book->extract($this->sheet);
         $this->added = false;
+        if ($this->richTexts) {
+            $this->book->watch($this);
+        }
     }
 
     /**
@@ -175,15 +181,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         if ($this->autoFilter) {
             $this->sheet->setAutoFilter($this->autoFilter->export());
         }
-        foreach ($this->richTexts as $coordinate => [$reference, $written]) {
-            $richText = $reference->get();
-            if (!$richText) {
-                unset($this->richTexts[$coordinate]);
-            } elseif ($richText->getHashCode() !== $written && $this->sheet->getType($coordinate) === 'inlineStr') {
-                $this->sheet->setValue($coordinate, $richText->export(), 'inlineStr');
-                $this->richTexts[$coordinate][1] = $richText->getHashCode();
-            }
-        }
+        $this->writeRichTexts();
         if ($this->comments !== null) {
             foreach (array_diff_key($this->sheet->getComments(), $this->comments) as $coordinate => $unused) {
                 $this->sheet->setComment($coordinate, null);
@@ -552,10 +550,27 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return [$name->getWorksheet(), PHPExcel_Cell::splitRange(str_replace('$', '', $name->getRange()))[0][0]];
     }
 
-    /** @internal if rich text written to a cell is changed later, sync() writes it again */
+    /** @internal if rich text written to a cell is changed later, it is written again before anyone reads the cell */
     public function watch(string $coordinate, PHPExcel_RichText $richText): void
     {
         $this->richTexts[$coordinate] = [WeakReference::create($richText), $richText->getHashCode()];
+        $this->book->watch($this);
+    }
+
+    /** @internal writes the rich text objects that were changed; false if there is none left that could change */
+    public function writeRichTexts(): bool
+    {
+        foreach ($this->richTexts as $coordinate => [$reference, $written]) {
+            $richText = $reference->get();
+            if (!$richText) {
+                unset($this->richTexts[$coordinate]);
+            } elseif ($richText->getHashCode() !== $written && $this->sheet->getType($coordinate) === 'inlineStr') {
+                $this->sheet->setValue($coordinate, $richText->export(), 'inlineStr');
+                $this->richTexts[$coordinate][1] = $richText->getHashCode();
+            }
+        }
+
+        return $this->richTexts !== [];
     }
 
     /** @internal */

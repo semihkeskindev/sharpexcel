@@ -32,8 +32,8 @@ use PHPExcel_Style_NumberFormat;
 use PHPExcel_Worksheet_Drawing;
 use PHPExcel_Writer_CSV;
 
-/** Old PHPExcel code works with the same names and gives the same results. */
-final class CompatibilityTest extends TestCase
+/** Typical programs from beginning to end: create, save, read back, change. */
+final class EndToEndTest extends TestCase
 {
     private static function sampleWorkbook(): PHPExcel
     {
