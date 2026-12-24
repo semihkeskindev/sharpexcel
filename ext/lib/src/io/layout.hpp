@@ -1,4 +1,4 @@
-// Hücre ızgarası ↔ piksel dönüşümü (resim, grafik ve yorum yerleşimi için).
+// Cell grid ↔ pixel conversion (for placing pictures, charts and comments).
 #pragma once
 
 #include <cstdint>
@@ -10,43 +10,42 @@
 
 namespace sharpexcel::io {
 
-constexpr double kMaxRowPoints = 409.5;       ///< Excel'in kabul ettiği en büyük satır yüksekliği
-constexpr double kMaxColumnCharacters = 255;  ///< ve sütun genişliği
+constexpr double kMaxRowPoints = 409.5;       ///< the largest row height Excel accepts
+constexpr double kMaxColumnCharacters = 255;  ///< and column width
 
 double defaultRowPoints(const Worksheet& sheet);
 
-/// Dosyada yazan ama elle verilmemiş (otomatik) satır yükseklikleri. RowDimension'a
-/// aktarılmazlar; yalnızca çizimlerin boyutu hesaplanırken gerekirler.
+/// Row heights that are written in the file but were not set by hand (automatic). They are not passed on to
+/// RowDimension; they are only needed to calculate the size of drawings.
 using RowHeights = std::map<std::uint32_t, double>;
 
 struct GridPoint {
-    std::uint32_t column = 1, row = 1;  ///< hücre
-    int x = 0, y = 0;                   ///< hücrenin sol üstünden uzaklık (piksel)
+    std::uint32_t column = 1, row = 1;  ///< cell
+    int x = 0, y = 0;                   ///< distance from the top left corner of the cell (pixels)
 };
 
-/// Satır ve sütunların piksel boyları. Sayfadaki bütün çizimler için bir kez kurulur; aramalar
-/// satır sayısından bağımsızdır: gizli satırlarla dolu bir dosyada her yorum için bir milyon
-/// satır gezilmez.
+/// Pixel sizes of rows and columns. Built once for all drawings on a sheet; lookups do not depend on the number
+/// of rows, so a file full of hidden rows does not cost a million steps for every comment.
 class Grid {
 public:
     explicit Grid(const Worksheet& sheet, const RowHeights* automatic = nullptr);
 
     int columnWidth(std::uint32_t column) const { return columns_.size(column); }
     int rowHeight(std::uint32_t row) const { return rows_.size(row); }
-    /// Bir noktadan sağa ve aşağıya verilen kadar ilerler.
+    /// Moves right and down from a point by the given amounts.
     GridPoint advance(GridPoint from, int width, int height) const;
-    /// İki nokta arasındaki piksel uzaklığı.
+    /// Pixel distance between two points.
     void distance(const GridPoint& a, const GridPoint& b, int& width, int& height) const;
 
 private:
     class Axis {
     public:
         void reset(int normal, std::uint32_t count) { normal_ = normal, count_ = count; }
-        /// Boyu olağandan farklı satır/sütun; artan sırada eklenir.
+        /// A row/column of unusual size; added in increasing order.
         void add(std::uint32_t index, int size);
         int size(std::uint32_t index) const;
         std::int64_t start(std::uint32_t index) const;
-        /// Pikseli içeren satır/sütun; offset kendi başlangıcından uzaklığa çevrilir.
+        /// The row/column that contains the pixel; offset becomes the distance from its start.
         std::uint32_t locate(std::int64_t& offset) const;
 
     private:
@@ -62,8 +61,8 @@ private:
     Axis columns_, rows_;
 };
 
-/// HTML gibi her hücrenin yazıldığı çıktılar için: tek hücresi XFD1048576'da olan küçücük bir
-/// dosya milyarlarca boş hücre üretmesin. Alan çok büyük ve neredeyse boşsa WriterException.
+/// For outputs that write every cell, such as HTML: a tiny file whose only cell is at XFD1048576 must not
+/// produce billions of empty cells. WriterException if the area is very large and almost empty.
 void requireDenseArea(const Worksheet& sheet, std::uint64_t rows, std::uint64_t columns, std::uint64_t allowance);
 
 }  // namespace sharpexcel::io

@@ -1,24 +1,24 @@
 --TEST--
-Formül hesabı
+Calculating formulas
 --SKIPIF--
-<?php if (!extension_loaded('sharpexcel')) die('skip sharpexcel yüklü değil'); ?>
+<?php if (!extension_loaded('sharpexcel')) die('skip sharpexcel is not loaded'); ?>
 --FILE--
 <?php
-require __DIR__ . '/yardimci.inc';
-$kitap = new SharpExcel\Workbook();
-$s = $kitap->getSheet(0);
-$s->fromArray([['Ürün', 'Adet', 'Fiyat', 'Tutar'], ['Çay', 120, 45.5, '=B2*C2'], ['Fındık', 80, 310, '=B3*C3'], ['Toplam', null, null, '=SUM(D2:D3)']]);
+require __DIR__ . '/helpers.inc';
+$workbook = new SharpExcel\Workbook();
+$s = $workbook->getSheet(0);
+$s->fromArray([['Product', 'Quantity', 'Price', 'Amount'], ['Tea', 120, 45.5, '=B2*C2'], ['Jalapeño', 80, 310, '=B3*C3'], ['Total', null, null, '=SUM(D2:D3)']]);
 echo $s->getCalculatedValue('D4'), ' ', $s->getValue('D4'), ' ', $s->getType('D4'), "\n";
 $s->setValue('B2', 100);
 echo $s->getCalculatedValue('D4'), "\n";
-echo goster($kitap->calculate('=B2:C3*2', $s, 'A1', true)), "\n";
-echo $kitap->calculate('=VLOOKUP("Fındık",A2:C3,3,FALSE)', $s), "\n";
-var_dump($kitap->calculate('=1/0'), $kitap->calculate('=1=1'));
-foreach (['=1+', '=YOK(1)', '=SUM()', '=A1:'] as $formul) {
+echo show($workbook->calculate('=B2:C3*2', $s, 'A1', true)), "\n";
+echo $workbook->calculate('=VLOOKUP("Jalapeño",A2:C3,3,FALSE)', $s), "\n";
+var_dump($workbook->calculate('=1/0'), $workbook->calculate('=1=1'));
+foreach (['=1+', '=NOSUCH(1)', '=SUM()', '=A1:'] as $formula) {
     try {
-        var_dump($kitap->calculate($formul, $s));
+        var_dump($workbook->calculate($formula, $s));
     } catch (SharpExcel\CalculationException $e) {
-        echo $formul, ' => ', $e->getMessage(), "\n";
+        echo $formula, ' => ', $e->getMessage(), "\n";
     }
 }
 $s->setValue('F1', '=F2');
@@ -29,7 +29,7 @@ try {
     echo $e->getMessage(), "\n";
 }
 echo SharpExcel\Workbook::translateFormula('=IF(A1>0,SUM(B1:B5),0.5)'), ' ', SharpExcel\Workbook::translateFormula('=EĞER(A1>0;TOPLA(B1:B5);0,5)', false), "\n";
-echo goster(SharpExcel\Workbook::getFunctionArguments('vlookup')), ' ', goster(SharpExcel\Workbook::getFunctionArguments('SUM')), ' ', goster(SharpExcel\Workbook::getFunctionArguments('YOK')), "\n";
+echo show(SharpExcel\Workbook::getFunctionArguments('vlookup')), ' ', show(SharpExcel\Workbook::getFunctionArguments('SUM')), ' ', show(SharpExcel\Workbook::getFunctionArguments('NOSUCH')), "\n";
 ?>
 --EXPECT--
 30260 =SUM(D2:D3) f

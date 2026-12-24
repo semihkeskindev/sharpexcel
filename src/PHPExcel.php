@@ -3,8 +3,7 @@
 use SharpExcel\Compat\Book;
 
 /**
- * Çalışma kitabı. Hücreler, stiller ve formüller C++ motorunda durur; bu sınıf PHPExcel'in
- * arayüzünü ona bağlar.
+ * Workbook. Cells, styles and formulas live in the C++ engine; this class connects PHPExcel's interface to it.
  */
 class PHPExcel
 {
@@ -13,10 +12,13 @@ class PHPExcel
     /** @var Book */
     private $book;
 
-    /** @var PHPExcel_Worksheet[] motordaki sayfalarla aynı sırada */
+    /** @var PHPExcel_Worksheet[] in the same order as the sheets in the engine */
     private $worksheets = [];
 
-    /** @var bool hiç sayfa yok; motor sayfasız kitap tutamadığı için orada geçici boş bir sayfa duruyor */
+    /**
+     * @var bool there are no sheets; the engine cannot keep a workbook without one, so it has a temporary empty
+     *     sheet
+     */
     private $empty = false;
 
     /** @var int */
@@ -34,7 +36,7 @@ class PHPExcel
     /** @var string */
     private $id;
 
-    /** @var array makro ve şerit verileri: yalnızca saklanır, dosyaya yazılmaz */
+    /** @var array macro and ribbon data: only stored, not written to the file */
     private $macros = ['has' => false, 'code' => null, 'certificate' => null, 'ribbon' => null, 'objects' => null];
 
     public function __construct()
@@ -44,7 +46,7 @@ class PHPExcel
     }
 
     /**
-     * Motordan okunan kitabı sarar.
+     * Wraps a workbook read by the engine.
      *
      * @internal
      */
@@ -73,7 +75,7 @@ class PHPExcel
         return $this->book;
     }
 
-    /** Bekleyen değişiklikleri motora aktarır ve motorun kendi arayüzünü verir. */
+    /** Passes pending changes to the engine and returns the engine's own interface. */
     public function getNativeWorkbook(): SharpExcel\Workbook
     {
         foreach ($this->worksheets as $worksheet) {
@@ -90,9 +92,9 @@ class PHPExcel
     }
 
     /**
-     * Kitabı dosya içeriği olarak verir: "Excel2007", "Excel5", "OpenDocument", "CSV" ya da "HTML".
+     * Returns the workbook as file content: "Excel2007", "Excel5", "OpenDocument", "CSV" or "HTML".
      *
-     * @param array $options SharpExcel\Workbook::toString seçenekleri
+     * @param array $options options of SharpExcel\Workbook::toString
      */
     public function toString(string $format = 'Excel2007', array $options = []): string
     {
@@ -103,7 +105,7 @@ class PHPExcel
         return $this->getNativeWorkbook()->toString($format, $options);
     }
 
-    // --- Sayfalar ---------------------------------------------------------------------------------
+    // --- Sheets -----------------------------------------------------------------------------------
 
     public function getActiveSheet()
     {
@@ -123,7 +125,7 @@ class PHPExcel
         return $this->getSheetByName($pSheetName) !== null;
     }
 
-    /** Sayfayı motordaki kitaba taşır; $pSheet nesnesi aynı kalır. */
+    /** Moves the sheet to the workbook in the engine; the $pSheet object stays the same. */
     public function addSheet(PHPExcel_Worksheet $pSheet, $iSheetIndex = null)
     {
         $title = $pSheet->getTitle();
@@ -138,7 +140,7 @@ class PHPExcel
         return $pSheet;
     }
 
-    /** Başka bir kitabın sayfasını stilleriyle birlikte bu kitaba taşır. */
+    /** Moves a sheet of another workbook to this one together with its styles. */
     public function addExternalSheet(PHPExcel_Worksheet $pSheet, $iSheetIndex = null)
     {
         $title = $pSheet->getTitle();
@@ -186,7 +188,8 @@ class PHPExcel
         if (!isset($this->worksheets[$pIndex])) {
             throw new PHPExcel_Exception("You tried to remove a sheet by the out of bounds index: {$pIndex}. The actual number of sheets is {$count}.");
         }
-        // Sayfayı elinde tutan başka biri varsa içeriğini korumak gerekir (ör. başka sıraya yeniden eklemek için).
+        // If someone else holds on to the sheet, its content has to be kept (to add it again at another
+        // position, for example).
         $worksheet = $this->worksheets[$pIndex];
         $worksheet->sync();
         $alive = WeakReference::create($worksheet);
@@ -198,7 +201,7 @@ class PHPExcel
         $this->discard((int) $pIndex);
     }
 
-    /** Sayfayı motordan ve listeden çıkarır. */
+    /** Removes the sheet from the engine and from the list. */
     private function discard(int $index): void
     {
         if (count($this->worksheets) === 1) {
@@ -325,7 +328,7 @@ class PHPExcel
         return new PHPExcel_WorksheetIterator($this);
     }
 
-    /** Sayfaları bırakır; kitap bir daha kullanılmayacaksa belleği hemen geri verir. */
+    /** Lets go of the sheets; gives memory back immediately if the workbook is not going to be used again. */
     public function disconnectWorksheets()
     {
         $this->worksheets = [];
@@ -336,9 +339,12 @@ class PHPExcel
         $this->activeSheetIndex = 0;
     }
 
-    // --- Tanımlı adlar ----------------------------------------------------------------------------------
+    // --- Defined names ----------------------------------------------------------------------------------
 
-    /** Hücre aralığı gösteren adlar. Sabit ve formül içeren adlar motorda durur, burada görünmez. */
+    /**
+     * Names that refer to a range of cells. Names that contain constants or formulas stay in the engine and are
+     * not visible here.
+     */
     public function getNamedRanges()
     {
         $ranges = [];
@@ -392,9 +398,9 @@ class PHPExcel
         return $this;
     }
 
-    // --- Stiller -------------------------------------------------------------------------------------------
+    // --- Styles --------------------------------------------------------------------------------------------
 
-    /** Biçimlendirilmemiş bütün hücreleri etkileyen stil. */
+    /** The style that affects all cells without formatting of their own. */
     public function getDefaultStyle()
     {
         return PHPExcel_Style::ofDefault($this->book);
@@ -436,7 +442,7 @@ class PHPExcel
         $style->setIndex($this->book->addStyle($style->export()));
     }
 
-    /** Stil numaraları motorda değişmez; kullanılmayanlar dosyaya zaten yazılmaz. */
+    /** Style numbers do not change in the engine; unused ones are not written to the file anyway. */
     public function removeCellXfByIndex($pIndex = 0)
     {
         $this->getCellXfByIndex($pIndex);
@@ -471,12 +477,13 @@ class PHPExcel
     {
     }
 
-    /** Motor kullanılmayan stilleri dosyaya yazmaz; ayrıca temizlik gerekmez. */
+    /** The engine does not write unused styles to the file; no separate cleanup is needed. */
     public function garbageCollect()
     {
     }
 
-    // --- Belge bilgileri ----------------------------------------------------------------------------------------
+    // --- Document information
+    // -----------------------------------------------------------------------------------
 
     public function getProperties()
     {
@@ -518,7 +525,7 @@ class PHPExcel
         return $this->id;
     }
 
-    /** Kitabın sayfalarıyla birlikte bağımsız bir kopyası. */
+    /** An independent copy of the workbook with its sheets. */
     public function copy()
     {
         return clone $this;
@@ -548,8 +555,9 @@ class PHPExcel
         }
     }
 
-    // --- Makro ve şerit ---------------------------------------------------------------------------------------------
-    // Veriler yalnızca saklanır. Makro içeren dosyalar makrosuz yazılır.
+    // --- Macros and ribbon
+    // ------------------------------------------------------------------------------------------
+    // The data is only stored. Files with macros are written without them.
 
     public function hasMacros()
     {

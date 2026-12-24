@@ -3,7 +3,7 @@
 namespace SharpExcel\Compat;
 
 /**
- * Kitabın varsayılan stili.
+ * Default style of the workbook.
  *
  * @internal
  */

@@ -1,4 +1,4 @@
-// Çalışma sayfası: hücreler, stiller, birleştirme, sayfa yapısı ve sayfaya bağlı nesneler.
+// Worksheet: cells, styles, merges, page setup and the objects attached to the sheet.
 #pragma once
 
 #include <algorithm>
@@ -24,19 +24,19 @@ namespace sharpexcel {
 
 class Workbook;
 
-// --- Satır ve sütun özellikleri ----------------------------------------------------
+// --- Row and column properties -----------------------------------------------------
 
 class ColumnDimension {
 public:
-    /// Excel genişlik birimi (varsayılan yazı tipinde "0" karakteri sayısı).
+    /// Excel width units (number of "0" characters in the default font).
     ColumnDimension& setWidth(double value) { width = value; autoSize = false; return *this; }
-    /// Genişlik, dosya yazılırken içeriğe göre hesaplanır.
+    /// The width is calculated from the content when the file is written.
     ColumnDimension& setAutoSize(bool on = true) { autoSize = on; return *this; }
     ColumnDimension& setVisible(bool on) { visible = on; return *this; }
     ColumnDimension& setOutlineLevel(int level);
     ColumnDimension& setCollapsed(bool on = true) { collapsed = on; return *this; }
 
-    double width = -1;  ///< -1: varsayılan genişlik
+    double width = -1;  ///< -1: default width
     std::uint32_t styleIndex = 0;
     int outlineLevel = 0;
     bool autoSize = false;
@@ -46,24 +46,24 @@ public:
 
 class RowDimension {
 public:
-    /// Punto cinsinden yükseklik.
+    /// Height in points.
     RowDimension& setRowHeight(double value) { height = value; return *this; }
     RowDimension& setVisible(bool on) { visible = on; return *this; }
     RowDimension& setOutlineLevel(int level);
     RowDimension& setCollapsed(bool on = true) { collapsed = on; return *this; }
 
-    double height = -1;  ///< -1: otomatik
+    double height = -1;  ///< -1: automatic
     std::uint32_t styleIndex = 0;
     int outlineLevel = 0;
     bool visible = true;
     bool collapsed = false;
 };
 
-// --- Sayfa yapısı ------------------------------------------------------------------
+// --- Page setup --------------------------------------------------------------------
 
 enum class Orientation : std::uint8_t { Default, Portrait, Landscape };
 
-/// Sık kullanılan kâğıt kodları; setPaperSize herhangi bir Excel kodunu kabul eder.
+/// Common paper codes; setPaperSize accepts any Excel code.
 struct PaperSize {
     static constexpr int Letter = 1, Legal = 5, A3 = 8, A4 = 9, A5 = 11, B4 = 12, B5 = 13;
 };
@@ -73,13 +73,13 @@ public:
     PageSetup& setOrientation(Orientation value) { orientation = value; return *this; }
     PageSetup& setPaperSize(int code) { paperSize = code; return *this; }
     PageSetup& setScale(int percent) { scale = percent; fitToPage = false; return *this; }
-    /// 0: o yönde sınırsız sayfa. Örnek: setFitToWidth(1).setFitToHeight(0)
+    /// 0: no page limit in that direction. Example: setFitToWidth(1).setFitToHeight(0)
     PageSetup& setFitToWidth(int pages) { fitToWidth = pages; fitToPage = true; return *this; }
     PageSetup& setFitToHeight(int pages) { fitToHeight = pages; fitToPage = true; return *this; }
     PageSetup& setHorizontalCentered(bool on = true) { horizontalCentered = on; return *this; }
     PageSetup& setVerticalCentered(bool on = true) { verticalCentered = on; return *this; }
     PageSetup& setPrintArea(std::string_view ranges) { printArea = parseRangeList(ranges); return *this; }
-    /// Her sayfanın başında yinelenen satırlar / sütunlar.
+    /// Rows / columns repeated at the start of every page.
     PageSetup& setRowsToRepeatAtTop(std::uint32_t first, std::uint32_t last) { repeatRows = {{first, last}}; return *this; }
     PageSetup& setColumnsToRepeatAtLeft(std::string_view first, std::string_view last) {
         repeatColumns = {{columnIndex(first), columnIndex(last)}};
@@ -90,7 +90,7 @@ public:
     PageSetup& setFirstPageNumber(int number) { firstPageNumber = number; return *this; }
 
     Orientation orientation = Orientation::Default;
-    int paperSize = 0;  ///< 0: belirtilmemiş
+    int paperSize = 0;  ///< 0: not specified
     int scale = 100;
     bool fitToPage = false;
     int fitToWidth = 1;
@@ -105,7 +105,7 @@ public:
     std::optional<std::pair<std::uint32_t, std::uint32_t>> repeatColumns;
 };
 
-/// İnç cinsinden kenar boşlukları.
+/// Margins in inches.
 struct PageMargins {
     double left = 0.7;
     double right = 0.7;
@@ -115,7 +115,7 @@ struct PageMargins {
     double footer = 0.3;
 };
 
-/// Excel kodlarıyla: &L sol, &C orta, &R sağ, &P sayfa no, &N toplam sayfa, &D tarih, &A sayfa adı
+/// With Excel codes: &L left, &C center, &R right, &P page number, &N page count, &D date, &A sheet name
 class HeaderFooter {
 public:
     HeaderFooter& setOddHeader(std::string text) { oddHeader = std::move(text); return *this; }
@@ -134,13 +134,13 @@ public:
     bool differentFirst = false;
 };
 
-/// Sayfa koruması. Şifre yalnızca düzenlemeyi engeller; içeriği şifrelemez.
+/// Sheet protection. The password only prevents editing; it does not encrypt the content.
 class SheetProtection {
 public:
     SheetProtection& setSheet(bool on = true) { enabled = on; return *this; }
     SheetProtection& setPassword(std::string_view password);
 
-    // true: koruma açıkken kullanıcı bu işlemi yapabilir.
+    // true: the user may do this while protection is on.
     bool allowFormatCells = false;
     bool allowFormatColumns = false;
     bool allowFormatRows = false;
@@ -158,19 +158,19 @@ public:
     bool protectScenarios = false;
 
     bool enabled = false;
-    std::string passwordHash;  ///< 16 bitlik eski özet, onaltılık
-    /// SHA tabanlı yeni özet; dosyadan okunursa aynen geri yazılır.
+    std::string passwordHash;  ///< old 16-bit hash, in hexadecimal
+    /// New SHA-based hash; if read from a file it is written back unchanged.
     std::string algorithmName, hashValue, saltValue;
     int spinCount = 0;
 };
 
-/// Excel'in 16 bitlik şifre özeti ("83AF" biçiminde).
+/// Excel's 16-bit password hash (such as "83AF").
 std::string hashPassword(std::string_view password);
 
-// --- Hücreye bağlı nesneler ------------------------------------------------------------
+// --- Objects attached to cells ---------------------------------------------------------
 
 struct Hyperlink {
-    std::string url;       ///< "https://...", "mailto:..." ya da "sheet://'Sayfa 2'!A1"
+    std::string url;       ///< "https://...", "mailto:..." or "sheet://'Sheet 2'!A1"
     std::string tooltip = {};
     bool isInternal() const noexcept { return url.compare(0, 8, "sheet://") == 0; }
 };
@@ -178,7 +178,7 @@ struct Hyperlink {
 struct Comment {
     std::string author;
     RichText text;
-    int width = 144;   ///< piksel
+    int width = 144;   ///< pixels
     int height = 79;
     bool visible = false;
     Color fillColor = Color::rgb(255, 255, 225);
@@ -197,7 +197,7 @@ struct DataValidation {
     Type type = Type::None;
     Operator op = Operator::Between;
     ErrorStyle errorStyle = ErrorStyle::Stop;
-    std::string formula1;  ///< liste için "\"Evet,Hayır\"" ya da "$A$1:$A$5"
+    std::string formula1;  ///< for a list: "\"Yes,No\"" or "$A$1:$A$5"
     std::string formula2;
     bool allowBlank = true;
     bool showDropDown = true;
@@ -208,9 +208,9 @@ struct DataValidation {
     std::string promptTitle;
     std::string prompt;
 
-    /// Açılır liste: DataValidation::list({"Evet", "Hayır"})
+    /// Drop-down list: DataValidation::list({"Yes", "No"})
     static DataValidation list(const std::vector<std::string>& items);
-    /// Seçenekleri hücrelerden alan liste: listFromRange("Ayarlar!$A$1:$A$20")
+    /// List that takes its options from cells: listFromRange("Settings!$A$1:$A$20")
     static DataValidation listFromRange(std::string range);
     static DataValidation whole(long long from, long long to);
     static DataValidation decimal(double from, double to);
@@ -224,7 +224,8 @@ struct ConditionalRule {
     };
     using Operator = DataValidation::Operator;
 
-    /// Renk ölçeği, veri çubuğu ve simge kümesindeki eşik: "min", "max", "num", "percent", "percentile", "formula"
+    /// Threshold of a color scale, data bar or icon set: "min", "max", "num", "percent", "percentile",
+    /// "formula"
     struct Threshold {
         std::string type;
         std::string value = {};
@@ -236,7 +237,7 @@ struct ConditionalRule {
     std::string text;
     DifferentialStyle style;
     bool stopIfTrue = false;
-    int priority = 0;  ///< 0: eklenme sırası
+    int priority = 0;  ///< 0: insertion order
     // Top10 / AboveAverage
     int rank = 10;
     bool percent = false;
@@ -269,25 +270,25 @@ class AutoFilter {
 public:
     struct Condition {
         DataValidation::Operator op = DataValidation::Operator::Equal;
-        std::string value;  ///< eşitlikte * ve ? joker karakter olarak kullanılabilir
+        std::string value;  ///< * and ? can be used as wildcards when testing for equality
     };
-    /// Bir yılın, ayın, günün... tüm değerleri. Verilmeyen (-1) alanlar serbesttir.
+    /// All values of a year, month, day... Fields that are not given (-1) match anything.
     struct DateGroup {
         int year = 0, month = -1, day = -1, hour = -1, minute = -1, second = -1;
     };
-    /// Sıralamadaki ilk ya da son N satır (ya da yüzde N).
+    /// First or last N rows of the ranking (or N percent).
     struct Top {
         double count = 10;
         bool percent = false;
         bool bottom = false;
     };
-    /// Aynı anda yalnızca biri geçerlidir: top, dynamic, conditions ya da değer listesi.
+    /// Only one of these is in effect at a time: top, dynamic, conditions or the list of values.
     struct Column {
-        std::vector<std::string> values;    ///< görünen değerler listesi
-        std::vector<DateGroup> dateGroups;  ///< değer listesine ek olarak tarih grupları
+        std::vector<std::string> values;    ///< list of visible values
+        std::vector<DateGroup> dateGroups;  ///< date groups in addition to the list of values
         bool includeBlank = false;
-        std::vector<Condition> conditions;  ///< en çok iki koşul
-        bool matchAll = false;              ///< iki koşul VE ile bağlanır
+        std::vector<Condition> conditions;  ///< at most two conditions
+        bool matchAll = false;              ///< the two conditions are combined with AND
         /// "today", "thisMonth", "lastYear", "M3", "Q1", "aboveAverage"... (ECMA-376 ST_DynamicFilterType)
         std::string dynamic;
         std::optional<Top> top;
@@ -297,7 +298,7 @@ public:
     };
 
     CellRange range;
-    std::map<std::uint32_t, Column> columns;  ///< anahtar: sayfadaki sütun numarası
+    std::map<std::uint32_t, Column> columns;  ///< key: column number on the sheet
 
     Column& column(std::string_view letters) { return columns[columnIndex(letters)]; }
 };
@@ -311,21 +312,21 @@ struct ProtectedRange {
 enum class SheetState : std::uint8_t { Visible, Hidden, VeryHidden };
 enum class SheetViewMode : std::uint8_t { Normal, PageBreakPreview, PageLayout };
 
-// --- Sayfa ----------------------------------------------------------------------------------
+// --- Worksheet ------------------------------------------------------------------------------
 
 class Worksheet {
 public:
-    /// Doğrudan kurmayın; Workbook::createSheet kullanın.
+    /// Do not construct directly; use Workbook::createSheet.
     Worksheet(Workbook& workbook, std::string title);
     Worksheet(const Worksheet&) = delete;
     Worksheet& operator=(const Worksheet&) = delete;
 
     Workbook& getWorkbook() const noexcept { return *workbook_; }
     const std::string& getTitle() const noexcept { return title_; }
-    /// En çok 31 karakter; \ / ? * : [ ] içeremez. Formüllerdeki başvurular da güncellenir.
+    /// At most 31 characters; must not contain \ / ? * : [ ]. References in formulas are updated too.
     Worksheet& setTitle(const std::string& title);
 
-    // Hücreler. getCell olmayan hücreyi oluşturur, findCell oluşturmaz.
+    // Cells. getCell creates the cell if it does not exist, findCell does not.
     Cell& getCell(std::string_view coordinate) { return getCell(CellAddress::parse(coordinate)); }
     Cell& getCell(std::uint32_t column, std::uint32_t row) { return getCell(CellAddress{column, row}); }
     Cell& getCell(CellAddress address);
@@ -337,66 +338,66 @@ public:
     Worksheet& setCellValue(std::string_view coordinate, CellValue value);
     Worksheet& setCellValue(std::uint32_t column, std::uint32_t row, CellValue value);
     Worksheet& setCellValueExplicit(std::string_view coordinate, const CellValue& value, DataType type);
-    /// Sonucu birden çok hücreye yayılan dizi formülü: setArrayFormula("C1:C3", "=A1:A3*B1:B3")
+    /// Array formula whose result spreads over several cells: setArrayFormula("C1:C3", "=A1:A3*B1:B3")
     Worksheet& setArrayFormula(std::string_view range, std::string formula);
 
-    /// İki boyutlu veriyi start hücresinden başlayarak yazar. Boş (null) değerler atlanır.
+    /// Writes two-dimensional data starting at the start cell. Null values are skipped.
     Worksheet& fromArray(const std::vector<std::vector<CellValue>>& rows, std::string_view start = "A1");
-    /// calculate: formüllerin sonucu; format: hücrelerin ekranda görünen metni
+    /// calculate: results of formulas; format: text of the cells as shown on screen
     CellArray rangeToArray(std::string_view range, bool calculate = true, bool format = false) const;
     CellArray toArray(bool calculate = true, bool format = false) const;
 
-    /// Dolu satırları, satır içinde dolu hücreleri sırayla gezer:
+    /// Visits non-empty rows in order, and the non-empty cells within each row:
     /// for (const auto& row : sheet.rows()) for (const Cell& cell : row) ...
     class RowView;
     class RowRange;
     RowRange rows() const;
-    /// Yalnızca verilen satırlar arası (ikisi de dahil).
+    /// Only the rows between the given ones (both included).
     RowRange rows(std::uint32_t first, std::uint32_t last) const;
     std::size_t getCellCount() const noexcept { return cells_.size(); }
 
     std::uint32_t getHighestRow() const noexcept;
     std::uint32_t getHighestColumnIndex() const noexcept;
     std::string getHighestColumn() const { return columnLetter(getHighestColumnIndex()); }
-    /// İçeriği kapsayan aralık; sayfa boşsa "A1".
+    /// Range that covers the content; "A1" if the sheet is empty.
     CellRange calculateWorksheetDimension() const;
 
-    // Stiller
+    // Styles
     StyleEditor getStyle(std::string_view ranges);
     StyleEditor getStyle(std::uint32_t column, std::uint32_t row);
     StyleEditor getStyle(std::vector<CellRange> ranges);
     Worksheet& duplicateStyle(const Style& style, std::string_view ranges);
-    /// Hücre yoksa satırın, o da yoksa sütunun stiline düşer.
+    /// Falls back to the row's style if there is no cell, and then to the column's.
     std::uint32_t getEffectiveStyleIndex(CellAddress address) const;
 
-    // Satır ve sütunlar
+    // Rows and columns
     ColumnDimension& getColumnDimension(std::string_view letters) { return columnDimensions_[columnIndex(letters)]; }
     ColumnDimension& getColumnDimension(std::uint32_t column);
     RowDimension& getRowDimension(std::uint32_t row);
     const std::map<std::uint32_t, ColumnDimension>& getColumnDimensions() const noexcept { return columnDimensions_; }
     const std::map<std::uint32_t, RowDimension>& getRowDimensions() const noexcept { return rowDimensions_; }
-    /// autoSize işaretli sütunların genişliğini içerikten tahmin eder (yazıcılar kendisi çağırır).
+    /// Estimates the width of autoSize columns from their content (writers call this themselves).
     void calculateColumnWidths();
     double defaultColumnWidth = -1;
     double defaultRowHeight = -1;
 
-    // Yapı değişiklikleri: formüller, birleştirmeler, adlar ve nesneler birlikte kayar.
+    // Structural changes: formulas, merges, names and objects move together.
     Worksheet& insertNewRowBefore(std::uint32_t row, std::uint32_t count = 1);
     Worksheet& insertNewColumnBefore(std::string_view column, std::uint32_t count = 1);
     Worksheet& removeRow(std::uint32_t row, std::uint32_t count = 1);
     Worksheet& removeColumn(std::string_view column, std::uint32_t count = 1);
 
-    /// Sol üst dışındaki hücrelerin değeri silinir (Excel'deki gibi).
+    /// The values of all cells but the top left one are removed (as in Excel).
     Worksheet& mergeCells(std::string_view range);
     Worksheet& unmergeCells(std::string_view range);
     const std::vector<CellRange>& getMergedCells() const noexcept { return merges_; }
 
-    /// Verilen hücrenin üstündeki satırları ve solundaki sütunları dondurur.
+    /// Freezes the rows above and the columns to the left of the given cell.
     Worksheet& freezePane(std::string_view topLeftCell);
     Worksheet& unfreezePane() { freezePane_.reset(); return *this; }
     const std::optional<CellAddress>& getFreezePane() const noexcept { return freezePane_; }
 
-    // Bağlı nesneler
+    // Attached objects
     Worksheet& setHyperlink(std::string_view coordinate, Hyperlink link);
     const std::map<CellAddress, Hyperlink>& getHyperlinks() const noexcept { return hyperlinks_; }
     Comment& getComment(std::string_view coordinate) { return comments_[CellAddress::parse(coordinate)]; }
@@ -415,7 +416,7 @@ public:
     AutoFilter& setAutoFilter(std::string_view range);
     std::optional<AutoFilter>& getAutoFilter() noexcept { return autoFilter_; }
     const std::optional<AutoFilter>& getAutoFilter() const noexcept { return autoFilter_; }
-    /// Süzgece uymayan satırları gizler (Excel bunu dosyayı açınca kendisi yapmaz).
+    /// Hides the rows that do not match the filter (Excel does not do this by itself on opening).
     void applyAutoFilter();
 
     Drawing& addDrawing(Drawing drawing);
@@ -437,7 +438,7 @@ public:
     SheetProtection& getProtection() noexcept { return protection_; }
     const SheetProtection& getProtection() const noexcept { return protection_; }
 
-    // Görünüm
+    // View
     Worksheet& setSheetState(SheetState state);
     SheetState getSheetState() const noexcept { return state_; }
     Worksheet& setSelectedCells(std::string_view range) { selection = CellRange::parse(range); return *this; }
@@ -451,15 +452,15 @@ public:
     bool rightToLeft = false;
     int zoomScale = 100;
     SheetViewMode viewMode = SheetViewMode::Normal;
-    bool summaryBelow = true;  ///< gruplamada özet satırı altta mı
+    bool summaryBelow = true;  ///< is the summary row of a group below its details
     bool summaryRight = true;
     std::vector<ProtectedRange> protectedRanges;
     std::vector<std::uint32_t> rowBreaks;
     std::vector<std::uint32_t> columnBreaks;
 
-    /// Sonucu birden çok hücreye yayılan dizi formüllerinin alanları.
+    /// Areas of the array formulas whose results spread over several cells.
     const std::vector<CellRange>& getArrayFormulaRanges() const noexcept { return arrayRanges_.items(); }
-    /// Hücre böyle bir alanın içindeyse o alan, değilse nullptr.
+    /// The area the cell belongs to, or nullptr.
     const CellRange* getArrayFormulaRange(CellAddress address) const noexcept;
 
 private:
@@ -482,7 +483,7 @@ private:
     std::map<std::uint32_t, ColumnDimension> columnDimensions_;
     std::map<std::uint32_t, RowDimension> rowDimensions_;
     std::vector<CellRange> merges_;
-    detail::RangeSet mergeIndex_;     ///< mergeCells'in çakışma denetimi için; merges_ başka yoldan değişince boşaltılır
+    detail::RangeSet mergeIndex_;     ///< for the overlap check in mergeCells; cleared when merges_ is changed in any other way
     bool mergeIndexReady_ = false;
     detail::RangeSet arrayRanges_;
     std::optional<CellAddress> freezePane_;
@@ -499,7 +500,7 @@ private:
     SheetProtection protection_;
 };
 
-/// Bir satırın dolu hücreleri.
+/// The non-empty cells of a row.
 class Worksheet::RowView {
 public:
     class iterator {
@@ -520,7 +521,7 @@ public:
     std::size_t size() const noexcept { return row_->size(); }
     iterator begin() const noexcept { return iterator(row_->data()); }
     iterator end() const noexcept { return iterator(row_->data() + row_->size()); }
-    /// Verilen sütundan başlayan ilk dolu hücre.
+    /// The first non-empty cell starting at the given column.
     iterator from(std::uint32_t column) const noexcept {
         const auto slot = std::lower_bound(row_->begin(), row_->end(), column,
                                            [](const auto& s, std::uint32_t c) { return s.column < c; });

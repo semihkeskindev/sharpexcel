@@ -1,4 +1,4 @@
-// Çalışma kitabı: sayfalar, stil havuzu, tanımlı adlar ve belge özellikleri.
+// Workbook: sheets, style pool, defined names and document properties.
 #pragma once
 
 #include <cstdint>
@@ -21,7 +21,7 @@ namespace sharpexcel {
 
 class Calculation;
 
-/// Tarih türündeki özel belge özelliği (UTC zaman damgası).
+/// Custom document property of date type (UTC timestamp).
 struct DateProperty {
     std::time_t timestamp = 0;
 };
@@ -50,11 +50,11 @@ public:
     std::map<std::string, CustomValue> custom;
 };
 
-/// Tanımlı ad: tek hücre, aralık, sabit ya da formül olabilir.
+/// Defined name: can be a single cell, a range, a constant or a formula.
 struct DefinedName {
     std::string name;
-    std::string formula;               ///< "Veri!$A$1:$A$10" ya da "0.2" ("=" olmadan)
-    const Worksheet* scope = nullptr;  ///< nullptr: tüm kitapta geçerli
+    std::string formula;               ///< "Data!$A$1:$A$10" or "0.2" (without "=")
+    const Worksheet* scope = nullptr;  ///< nullptr: valid in the whole workbook
     bool hidden = false;
     std::string comment = {};
 };
@@ -67,7 +67,7 @@ struct WorkbookSecurity {
     WorkbookSecurity& setPassword(std::string_view password) { passwordHash = hashPassword(password); return *this; }
 };
 
-/// Dosyadan okunan tema. xml boşsa yazarken varsayılan Office renkleri kullanılır.
+/// Theme read from the file. If xml is empty, the default Office colors are written.
 struct Theme {
     std::string xml;
     std::array<std::uint32_t, 12> colors;
@@ -75,7 +75,8 @@ struct Theme {
 };
 
 namespace detail {
-/// Başka bir kitaba bağlantı (xl/externalLinks). İçeriği yorumlanmaz, xlsx'e aynen geri yazılır.
+/// Link to another workbook (xl/externalLinks). Its content is not interpreted; it is written back to xlsx
+/// unchanged.
 struct ExternalLink {
     std::string xml, relations;
 };
@@ -83,20 +84,20 @@ struct ExternalLink {
 
 class Workbook {
 public:
-    /// Tek boş sayfayla başlar ("Sheet1").
+    /// Starts with one empty sheet ("Sheet1").
     Workbook();
     ~Workbook();
     Workbook(const Workbook&) = delete;
     Workbook& operator=(const Workbook&) = delete;
 
-    // Sayfalar (dizinler 0'dan başlar)
+    // Sheets (indexes start at 0)
     Worksheet& getActiveSheet();
     std::size_t getActiveSheetIndex() const noexcept { return active_; }
     Worksheet& setActiveSheetIndex(std::size_t index);
     Worksheet& setActiveSheetIndexByName(std::string_view title);
-    /// title boşsa sıradaki "SheetN" adı, index -1 ise sona eklenir.
+    /// If title is empty the next "SheetN" name is used; if index is -1 the sheet goes to the end.
     Worksheet& createSheet(std::string title = {}, int index = -1);
-    /// Aynı kitap içinde ya da başka kitaptan sayfa kopyalar; stiller taşınır.
+    /// Copies a sheet within the workbook or from another one, styles included.
     Worksheet& copySheet(const Worksheet& source, std::string title = {}, int index = -1);
     void removeSheetByIndex(std::size_t index);
     void moveSheet(std::size_t from, std::size_t to);
@@ -113,25 +114,25 @@ public:
     WorkbookSecurity& getSecurity() noexcept { return security_; }
     const WorkbookSecurity& getSecurity() const noexcept { return security_; }
 
-    /// addNamedRange("KDV", sheet, "B1"): formüllerde =A1*KDV olarak kullanılır.
+    /// addNamedRange("VAT", sheet, "B1"): used in formulas as =A1*VAT.
     void addNamedRange(const std::string& name, const Worksheet& sheet, std::string_view range, bool sheetScope = false);
     void addDefinedName(DefinedName name);
-    /// scope verilirse önce o sayfaya özel adlara, sonra genel adlara bakar.
+    /// If scope is given, names local to that sheet are searched first, then the global ones.
     const DefinedName* getDefinedName(std::string_view name, const Worksheet* scope = nullptr) const;
     void removeDefinedName(std::string_view name, const Worksheet* scope = nullptr);
     const std::vector<DefinedName>& getDefinedNames() const noexcept { return names_; }
 
-    /// Stili verilmemiş tüm hücreleri etkiler: getDefaultStyle().getFont().setName("Arial")
+    /// Affects every cell without a style of its own: getDefaultStyle().getFont().setName("Arial")
     StyleEditor getDefaultStyle();
-    /// Stili havuza ekler, aynısı varsa onun numarasını döndürür.
+    /// Adds the style to the pool; if the same style exists, returns its number.
     std::uint32_t addStyle(const Style& style);
     const Style& getStyleByIndex(std::uint32_t index) const;
     std::size_t getStyleCount() const noexcept { return styles_.size(); }
 
     Calculation& getCalculation() noexcept { return *calculation_; }
 
-    /// getFormattedValue, TEXT(), CSV ve HTML çıktısındaki ayraçlar, ay adları, DOĞRU/YANLIŞ
-    /// ve hata adları: "tr", "en", "de", "fr", "es", "it". Dosyada saklanan değerler değişmez.
+    /// Separators, month names, TRUE/FALSE and error names used by getFormattedValue, TEXT(), CSV and HTML
+    /// output: "en", "de", "fr", "es", "it", "tr". Values stored in files do not change.
     Workbook& setLocale(std::string_view language);
     FormatOptions& getFormatOptions() noexcept { return formatOptions_; }
     const FormatOptions& getFormatOptions() const noexcept { return formatOptions_; }
@@ -143,7 +144,7 @@ public:
 
     Theme theme;
 
-    /// Her değişiklikte artar; hesaplama önbelleğinin geçerliliğini belirler.
+    /// Grows with every change; decides whether the calculation cache is still valid.
     std::uint64_t revision() const noexcept { return revision_; }
     void touch() noexcept { ++revision_; }
 
@@ -162,12 +163,12 @@ private:
     void eraseNames(F&& unwanted);
 
     std::vector<std::unique_ptr<Worksheet>> sheets_;
-    std::map<std::string, Worksheet*> titles_;  ///< harf duyarsız ad → sayfa
+    std::map<std::string, Worksheet*> titles_;  ///< case-insensitive name → sheet
     std::size_t active_ = 0;
     std::deque<Style> styles_;
     std::unordered_multimap<std::size_t, std::uint32_t> styleIndex_;
     std::vector<DefinedName> names_;
-    std::multimap<std::string, std::size_t> nameIndex_;  ///< küçük harfli ad → names_ içindeki yeri
+    std::multimap<std::string, std::size_t> nameIndex_;  ///< lowercase name → position in names_
     std::vector<detail::ExternalLink> externalLinks_;
     DocumentProperties properties_;
     WorkbookSecurity security_;

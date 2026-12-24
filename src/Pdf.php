@@ -3,13 +3,13 @@
 use SharpExcel\Compat\Files;
 
 /**
- * PDF, HTML çıktısını Composer ile kurulmuş bir PDF kitaplığına vererek üretilir: mpdf/mpdf,
- * tecnickcom/tcpdf ya da dompdf/dompdf. PHPExcel_Settings::setPdfRendererName() ile seçilir;
- * seçilmezse kurulu olan ilki kullanılır.
+ * PDF is produced by passing the HTML output to a PDF library installed with Composer: mpdf/mpdf,
+ * tecnickcom/tcpdf or dompdf/dompdf. Chosen with PHPExcel_Settings::setPdfRendererName(); otherwise the first
+ * one installed is used.
  */
 class PHPExcel_Writer_PDF implements PHPExcel_Writer_IWriter
 {
-    /** Kitaplık adı → sınıfı */
+    /** Name of the library → its class */
     private const RENDERERS = [
         PHPExcel_Settings::PDF_RENDERER_MPDF => 'Mpdf\Mpdf',
         PHPExcel_Settings::PDF_RENDERER_TCPDF => 'TCPDF',
@@ -37,7 +37,7 @@ class PHPExcel_Writer_PDF implements PHPExcel_Writer_IWriter
         $this->renderer = new $writer($phpExcel);
     }
 
-    /** Ayarlar seçilen kitaplığın yazıcısına iletilir. */
+    /** Settings are passed on to the writer of the chosen library. */
     public function __call($name, $arguments)
     {
         if (!is_callable([$this->renderer, $name])) {
@@ -56,7 +56,7 @@ class PHPExcel_Writer_PDF implements PHPExcel_Writer_IWriter
 
 abstract class PHPExcel_Writer_PDF_Core extends PHPExcel_Writer_HTML
 {
-    /** Kâğıt kodu → milimetre olarak en ve boy (dikey) */
+    /** Paper code → width and height in millimeters (portrait) */
     private const PAPER = [
         1 => [215.9, 279.4], 3 => [279.4, 431.8], 5 => [215.9, 355.6], 7 => [184.2, 266.7], 8 => [297, 420], 9 => [210, 297], 11 => [148, 210],
         12 => [250, 353], 13 => [176, 250], 14 => [215.9, 330.2], 27 => [110, 220], 28 => [162, 229], 34 => [176, 250], 66 => [420, 594],
@@ -77,10 +77,11 @@ abstract class PHPExcel_Writer_PDF_Core extends PHPExcel_Writer_HTML
     abstract protected function render(string $html, float $width, float $height): string;
 
     /**
-     * Calibri, Arial gibi yazı tipleri PDF kitaplıklarında yoktur; yerlerine geçen Helvetica'da ise ğ, ş, ı, İ
-     * bulunmaz ve "?" basılır. Kurulu olmayanlar, kitaplıkla gelen geniş kapsamlı bir yazı tipine çevrilir.
+     * PDF libraries do not come with fonts such as Calibri and Arial, and the Helvetica used in their place
+     * only covers Western European letters; "?" is printed for the rest (ğ, ł, ж...). Fonts that are not
+     * installed are replaced with a font of wide coverage that comes with the library.
      *
-     * @param string[] $substitutes düz, tırnaklı ve eş aralıklı yazı tipinin yerine geçecek adlar
+     * @param string[] $substitutes names to use instead of a sans-serif, a serif and a monospaced font
      * @param callable $isInstalled function (string $family): bool
      */
     protected function substituteFonts(string $html, array $substitutes, callable $isInstalled): string
@@ -96,7 +97,7 @@ abstract class PHPExcel_Writer_PDF_Core extends PHPExcel_Writer_HTML
             return "font-family:'" . $substitutes[$kind] . "'";
         };
 
-        // Yalnızca biçim bölümüne ve etiketlere bakılır; hücre metnine dokunulmaz.
+        // Only looks at the style section and at tags; the text of cells is not touched.
         return (string) preg_replace_callback('~<style\b.*?</style>|<[^>]+>~s', static function (array $part) use ($choose) {
             return preg_replace_callback("/font-family:'([^']*)',sans-serif/", $choose, $part[0]);
         }, $html);
@@ -119,7 +120,7 @@ abstract class PHPExcel_Writer_PDF_Core extends PHPExcel_Writer_HTML
         return $this->paperSize;
     }
 
-    /** Verilmezse sayfanın kendi ayarı, o da yoksa A4 kullanılır. */
+    /** If not given, the sheet's own setting is used, or A4 if it has none. */
     public function setPaperSize($pValue = PHPExcel_Worksheet_PageSetup::PAPERSIZE_LETTER)
     {
         $this->paperSize = (int) $pValue;

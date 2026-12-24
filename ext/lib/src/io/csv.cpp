@@ -1,4 +1,4 @@
-// CSV okuma ve yazma.
+// Reading and writing CSV.
 #include <algorithm>
 #include <array>
 
@@ -14,14 +14,14 @@ namespace sharpexcel {
 
 namespace {
 
-/// Alanları akıştan sırayla okur; tırnak içindeki ayraç ve satır sonları alanın parçasıdır.
+/// Reads fields from the stream in order; delimiters and line breaks inside quotes are part of the field.
 class Tokenizer {
 public:
     Tokenizer(std::string_view data, char delimiter, char enclosure) : data_(data), delimiter_(delimiter), enclosure_(enclosure) {}
 
     bool finished() const noexcept { return at_ >= data_.size(); }
 
-    /// Bir alan okur; satır bu alanla bittiyse true döner.
+    /// Reads a field; returns true if the row ended with it.
     bool next(std::string& field, bool& quoted) {
         field.clear();
         quoted = false;
@@ -30,7 +30,7 @@ public:
             ++at_;
             while (true) {
                 const std::size_t end = data_.find(enclosure_, at_);
-                if (end == std::string_view::npos) {  // kapanmamış tırnak: dosya sonuna kadar al
+                if (end == std::string_view::npos) {  // unclosed quote: take everything up to the end of the file
                     field += data_.substr(at_);
                     at_ = data_.size();
                     break;
@@ -42,7 +42,7 @@ public:
                 ++at_;
             }
         }
-        // Tırnaksız alan ya da kapanan tırnaktan sonra kalan metin
+        // An unquoted field, or the text left after the closing quote
         const std::size_t start = at_;
         while (at_ < data_.size() && data_[at_] != delimiter_ && data_[at_] != '\n' && data_[at_] != '\r') ++at_;
         field += data_.substr(start, at_ - start);
@@ -62,7 +62,7 @@ private:
     std::size_t at_ = 0;
 };
 
-/// İlk satırlarda en tutarlı görünen ayraç.
+/// The delimiter that looks most consistent in the first lines.
 char detectDelimiter(std::string_view data, char enclosure) {
     static constexpr std::array<char, 4> kCandidates = {',', ';', '\t', '|'};
     std::array<std::vector<int>, 4> counts;
@@ -94,7 +94,8 @@ char detectDelimiter(std::string_view data, char enclosure) {
         const auto [low, high] = std::minmax_element(counts[k].begin(), counts[k].end());
         double total = 0;
         for (int n : counts[k]) total += n;
-        // Her satırda aynı sayıda görünmek güçlü işarettir ("1,5;2,5" satırlarında ';' kazanır).
+        // Appearing the same number of times on every line is a strong sign (in lines such as "1,5;2,5", ';'
+        // wins).
         double score = total / static_cast<double>(counts[k].size());
         if (*low == *high) score *= 10;
         else if (*low > 0) score *= 3;
@@ -124,7 +125,7 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
         converted = text::decode(data.substr(2), data[0] == '\xFF' ? 1200 : 1201);
         data = converted;
     } else {
-        if (codepage == 0) codepage = text::isValidUtf8(data) ? 65001 : 1254;
+        if (codepage == 0) codepage = text::isValidUtf8(data) ? 65001 : 1252;
         if (codepage != 65001) {
             converted = text::decode(data, codepage);
             data = converted;
@@ -132,7 +133,7 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
     }
 
     char delimiter = delimiter_;
-    // Excel'in "sep=;" satırı
+    // Excel's "sep=;" line
     if (data.size() >= 5 && text::iequals(data.substr(0, 4), "sep=")) {
         if (delimiter == '\0') delimiter = data[4];
         const std::size_t end = data.find('\n');
@@ -186,7 +187,8 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
                     }
                 }
             }
-            // "=" ile başlayan alanlar bilerek formül yapılmaz: CSV güvenilmeyen kaynaktan gelebilir.
+            // Fields starting with "=" are deliberately not turned into formulas: a CSV may come from an
+            // untrusted source.
             if (!done) cell.setValueExplicit(CellValue(text::replaceAll(field, "\r\n", "\n")), DataType::String);
         }
         if (last) {
@@ -199,7 +201,7 @@ std::unique_ptr<Workbook> CsvReader::loadFromMemory(std::string_view data) {
     return workbook;
 }
 
-// --- Yazıcı ------------------------------------------------------------------------------
+// --- Writer ------------------------------------------------------------------------------
 
 CsvWriter& CsvWriter::setTurkishExcel() {
     delimiter_ = ';';
@@ -239,7 +241,7 @@ std::string CsvWriter::saveToMemory() {
     std::string out;
     if (separatorLine_) out = std::string("sep=") + delimiter_ + lineEnding_;
     const std::string blank = encloseAll_ && enclosure_ != '\0' ? std::string(2, enclosure_) : std::string();
-    // Satırdaki dolu hücrelerin arasındaki ve sonrasındaki boş alanlar
+    // Empty fields between and after the non-empty cells of the row
     const auto skipTo = [&](std::uint32_t& column, std::uint32_t target) {
         for (; column < target; ++column) {
             out += blank;
@@ -258,7 +260,7 @@ std::string CsvWriter::saveToMemory() {
             out += lineEnding_;
         }
         std::uint32_t column = 1;
-        bool written = false;  // column'daki alan yazıldı
+        bool written = false;  // the field at column has been written
         for (const Cell& cell : row) {
             poll();
             if (written) {

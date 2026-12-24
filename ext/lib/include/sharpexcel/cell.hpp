@@ -1,4 +1,4 @@
-// Hücre ve hücre deposu.
+// Cell and cell storage.
 #pragma once
 
 #include <cstdint>
@@ -22,8 +22,8 @@ class CellStore;
 struct Access;
 }
 
-/// Bir sayfanın hücresi. Kopyalanamaz; `Cell& c = sheet.getCell("A1")` olarak tutun.
-/// Hücre silinmedikçe referans geçerli kalır (araya satır eklenmesi dahil).
+/// A cell of a worksheet. Not copyable; keep it as `Cell& c = sheet.getCell("A1")`.
+/// The reference stays valid until the cell is deleted (even when rows are inserted).
 class Cell {
 public:
     Cell(Worksheet& sheet, std::uint32_t column, std::uint32_t row, std::uint32_t style) noexcept
@@ -41,19 +41,19 @@ public:
     DataType getDataType() const noexcept { return value_.type(); }
     bool isFormula() const noexcept { return value_.isFormula(); }
 
-    /// "=" ile başlayan metin formül olur; diğer değerler türünü korur. Sayı içeren
-    /// metinler ("00123") metin kalır; otomatik dönüşüm için AdvancedValueBinder kullanın.
+    /// Text starting with "=" becomes a formula; other values keep their type. Text that contains a number
+    /// ("00123") stays text; use AdvancedValueBinder for automatic conversion.
     Cell& setValue(CellValue value);
-    /// Değeri verilen türde saklar: setValueExplicit("=x", DataType::String)
+    /// Stores the value with the given type: setValueExplicit("=x", DataType::String)
     Cell& setValueExplicit(const CellValue& value, DataType type);
 
-    /// Formülse hesaplar, değilse değerin kendisini döndürür.
+    /// Calculates formulas; returns any other value as it is.
     CellValue getCalculatedValue() const;
-    /// Formülün dosyada kayıtlı (yeniden hesaplanmamış) son sonucu.
+    /// The last result of the formula as stored in the file (not recalculated).
     CellValue getOldCalculatedValue() const;
-    /// Kayıtlı sonucu değiştirir; hücre formül içermiyorsa istisna fırlatır.
+    /// Replaces the stored result; throws if the cell does not contain a formula.
     Cell& setOldCalculatedValue(Formula::Result result);
-    /// Hücrenin sayı biçimiyle, ekranda görünen metni.
+    /// The text shown on screen, using the cell's number format.
     std::string getFormattedValue() const;
 
     const Style& getStyle() const;
@@ -71,18 +71,18 @@ private:
     CellValue value_;
 };
 
-/// Kullanıcı girdisini hücre değerine çeviren kural. Workbook::setValueBinder ile değiştirilir.
+/// Rule that turns user input into a cell value. Replaced with Workbook::setValueBinder.
 class ValueBinder {
 public:
     virtual ~ValueBinder() = default;
     virtual void bind(Cell& cell, CellValue value) const;
 };
 
-/// Metinleri Excel'e elle yazılmış gibi yorumlar: "12,5%", "₺1.250,00", "23.12.2026",
-/// "14:30", "TRUE" sayıya/tarihe/mantıksala çevrilir ve uygun sayı biçimi atanır.
+/// Interprets text as if it had been typed into Excel: "12.5%", "$1,250.00", "2026-12-23", "14:30" and "TRUE"
+/// become numbers, dates or booleans, and a matching number format is assigned.
 class AdvancedValueBinder : public ValueBinder {
 public:
-    /// language: ondalık ve binlik ayraçları ile tarih sırasını belirler ("tr": 1.250,00)
+    /// language: sets the decimal and thousands separators and the date order ("de": 1.250,00)
     explicit AdvancedValueBinder(std::string language = "en") : language_(std::move(language)) {}
     void bind(Cell& cell, CellValue value) const override;
 
@@ -92,7 +92,7 @@ private:
 
 namespace detail {
 
-/// Hücreleri satır sıralı tutar; adresleri sabittir.
+/// Keeps cells in row order; their addresses are stable.
 class CellStore {
 public:
     struct Slot {
@@ -109,10 +109,10 @@ public:
 
     const Rows& rows() const noexcept { return rows_; }
     std::size_t size() const noexcept { return count_; }
-    /// Dolu ilk ve son sütun; hücre yoksa {1, 1}. Satır sayısından bağımsız hızdadır.
+    /// First and last used column; {1, 1} if there are no cells. Speed does not depend on the number of rows.
     std::pair<std::uint32_t, std::uint32_t> columnBounds() const noexcept;
 
-    /// Konumları toplu değiştirir; move nullopt dönerse hücre silinir.
+    /// Moves cells in bulk; a cell is deleted if move returns nullopt.
     template <class F>
     void relocate(F&& move) {
         Rows moved;
@@ -130,7 +130,7 @@ public:
             }
         }
         free_.reserve(free_.size() + dropped.size());
-        // Buradan sonrası istisna fırlatmaz: ya hepsi taşınır ya hiçbiri.
+        // Nothing from here on throws: either all cells move or none do.
         for (auto& [index, row] : moved) {
             for (Slot& slot : row) {
                 slot.cell->column_ = slot.column;
@@ -149,9 +149,9 @@ private:
     Rows rows_;
     std::deque<Cell> pool_;
     std::vector<Cell*> free_;
-    std::vector<std::uint32_t> columns_;  ///< sütun başına hücre sayısı; sondaki sıfırlar tutulmaz
+    std::vector<std::uint32_t> columns_;  ///< number of cells per column; trailing zeros are not kept
     std::size_t count_ = 0;
-    // Ardışık erişimler çoğunlukla aynı satırdadır; son satırı hatırla.
+    // Consecutive accesses are mostly to the same row; remember the last one.
     mutable Row* last_ = nullptr;
     mutable std::uint32_t lastRow_ = 0;
 };

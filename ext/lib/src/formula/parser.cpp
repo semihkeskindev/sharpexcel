@@ -17,8 +17,8 @@ public:
     Node run() {
         if (tokens_.empty()) fail("empty formula");
         Node root = expression(0);
-        // "Liste" adı "A1:B2,D4:E5" gibi birden çok alanı gösterebilir. Sayılar arasındaki
-        // virgül ise çoğunlukla yanlış yazılmış ondalık ayraçtır; o yine hata verir.
+        // A name such as "List" may refer to several areas ("A1:B2,D4:E5"). A comma between numbers, on the
+        // other hand, is mostly a misplaced decimal separator and still gives an error.
         if (peek(TokenType::Comma) && isReferenceLike(root)) {
             root = wrap(Kind::Union, std::move(root));
             while (peek(TokenType::Comma)) {
@@ -84,12 +84,12 @@ private:
     }
 
     static constexpr int kMaxDepth = 200;
-    /// "5%%%%..." ve "A1:B2:C3..." gibi zincirler her adımda bir düzey derinleşir.
+    /// Chains such as "5%%%%..." and "A1:B2:C3..." get one level deeper at every step.
     void extend(int& links) const {
         if (++links > kMaxDepth) fail("nested too deeply");
     }
 
-    /// Kötü niyetli derinlikte iç içe formüller yığını taşırmasın.
+    /// Keeps maliciously deep nesting from overflowing the stack.
     struct Depth {
         explicit Depth(Parser& p) : parser(p) {
             if (++parser.depth_ > kMaxDepth) parser.fail("nested too deeply");
@@ -107,7 +107,7 @@ private:
         while (i_ < tokens_.size() && binaryOperator(tokens_[i_], op, precedence) && precedence >= minimum) {
             const BinaryOp current = op;
             ++i_;
-            Node right = expression(precedence + 1);  // tüm işleçler soldan birleşir; 2^3^2 = 64
+            Node right = expression(precedence + 1);  // all operators are left-associative; 2^3^2 = 64
             right.op = current;
             if (chain) left.children.push_back(std::move(right));
             else left = wrap(Kind::Binary, std::move(left), std::move(right));
@@ -116,7 +116,7 @@ private:
         return left;
     }
 
-    /// Excel'de tekli eksi, üsten önce gelir: -2^2 = 4
+    /// in Excel the unary minus binds tighter than the exponent: -2^2 = 4
     Node unary() {
         if (peekOperator("-") || peekOperator("+")) {
             const Depth guard(*this);
@@ -229,7 +229,7 @@ private:
             return node;
         }
         while (true) {
-            if (peek(TokenType::Comma) || peek(TokenType::CloseParen)) node.children.emplace_back();  // boş argüman
+            if (peek(TokenType::Comma) || peek(TokenType::CloseParen)) node.children.emplace_back();  // empty argument
             else node.children.push_back(expression(0));
             if (peek(TokenType::Comma)) {
                 ++i_;

@@ -11,7 +11,7 @@ namespace {
 bool isLetter(char c) noexcept { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
 bool isDigit(char c) noexcept { return c >= '0' && c <= '9'; }
 
-/// "$AB$12" parçasını okur. Harf ya da rakam kısmı eksikse ilgili alan 0 kalır.
+/// Reads a part such as "$AB$12". If the letters or the digits are missing, the field stays 0.
 bool parsePart(std::string_view text, std::uint32_t& column, std::uint32_t& row) noexcept {
     std::size_t i = 0;
     column = row = 0;
@@ -30,7 +30,7 @@ bool parsePart(std::string_view text, std::uint32_t& column, std::uint32_t& row)
     }
     if (i != text.size() || text.empty()) return false;
     if (text.back() == '$') return false;
-    // "A0" ya da "0" geçersizdir; harf varsa ve rakam varsa satır en az 1 olmalı.
+    // "A0" and "0" are invalid; if digits are present the row has to be at least 1.
     if (isDigit(text.back()) && row == 0) return false;
     return column != 0 || row != 0;
 }
@@ -178,7 +178,7 @@ std::string quoteSheetName(std::string_view name) {
     for (char c : name) {
         if (!isLetter(c) && !isDigit(c) && c != '_' && c != '.') plain = false;
     }
-    // "A1", "R1C1" ya da "RC" gibi başvuruya benzeyen adlar tırnak ister.
+    // Names that look like references, such as "A1", "R1C1" or "RC", need quotes.
     if (plain && CellAddress::tryParse(name)) plain = false;
     if (plain && (name.front() == 'R' || name.front() == 'r' || name.front() == 'C' || name.front() == 'c')) {
         bool looksR1C1 = true;

@@ -1,11 +1,11 @@
 <?php
 
 /**
- * SharpExcel eklentisinin PHP arayüzü. arginfo dosyaları buradan üretilir:
+ * PHP interface of the SharpExcel extension. The arginfo files are generated from this file:
  *   php php-src/build/gen_stub.php sharpexcel.stub.php
  *
- * Eklenti dosya sistemine hiç dokunmaz: dosyalar bayt dizisi olarak girer ve çıkar. Hücreler
- * "B7" gibi adreslerle, aralıklar "A1:C5" ya da boşlukla ayrılmış listelerle verilir.
+ * The extension never touches the file system: files go in and out as byte strings. Cells are given by
+ * addresses such as "B7", ranges as "A1:C5" or as lists separated by spaces.
  *
  * @generate-class-entries
  * @generate-legacy-arginfo 70000
@@ -24,10 +24,10 @@ namespace SharpExcel {
     class ReaderException extends Exception {}
     class WriterException extends Exception {}
     class CalculationException extends Exception {}
-    /** İşlem memory_limit sınırına takıldı. Yarıda kalan kitap kullanılmamalıdır. */
+    /** The operation hit the memory_limit. A workbook left half finished must not be used. */
     class MemoryException extends Exception {}
 
-    /** Eklentinin C++ tarafında tuttuğu bellek (bayt); memory_get_usage() bunu içermez. */
+    /** Memory held by the C++ side of the extension (bytes); not included in memory_get_usage(). */
     function memory_usage(): int {}
 
     /**
@@ -39,44 +39,51 @@ namespace SharpExcel {
         public function __construct() {}
 
         /**
-         * Bu kitabın ve sayfalarının fırlatacağı istisna sınıflarını değiştirir.
+         * Changes the exception classes that this workbook and its sheets throw.
          *
-         * @param array $classes "general", "reader", "writer", "calculation", "memory" => SharpExcel\Exception'dan türeyen sınıf adı
+         * @param array $classes "general", "reader", "writer", "calculation", "memory" => name of a class
+         *     derived from SharpExcel\Exception
          */
         public function setExceptionClasses(array $classes): void {}
 
         /**
-         * @param array $options dataOnly, emptyCells, sheets, filter, maxExpandedSize; csv: delimiter, enclosure, encoding,
-         *                       locale, convert (true: sayı ve mantıksal değerler, "data": yalnızca sayılar, false: hepsi metin)
+         * @param array $options dataOnly, emptyCells, sheets, filter, maxExpandedSize; csv: delimiter,
+         *     enclosure, encoding,
+         *                       locale, convert (true: numbers and booleans, "data": numbers only, false:
+         *                       everything is text)
          */
         public static function fromString(string $data, string $format = "", array $options = []): Workbook {}
 
-        /** @param array $options calculate; csv: delimiter, enclosure, encloseAll, separatorLine, lineEnding, bom, encoding, decimalSeparator, formatted, escapeFormulas, turkish; csv, html: sheet; html: fragment */
+        /**
+         * @param array $options calculate; csv: delimiter, enclosure, encloseAll, separatorLine, lineEnding,
+         *     bom, encoding, decimalSeparator, formatted, escapeFormulas, turkish; csv, html: sheet; html:
+         *     fragment
+         */
         public function toString(string $format, array $options = []): string {}
 
-        /** "Xlsx", "Xls", "Ods", "Csv", "Html" ya da tanınmıyorsa "". */
+        /** "Xlsx", "Xls", "Ods", "Csv", "Html", or "" if not recognized. */
         public static function identify(string $data): string {}
 
-        /** Hücreleri okumadan sayfa adları. */
+        /** Sheet names, without reading the cells. */
         public static function sheetNames(string $data, string $format = ""): array {}
 
         public function getSheetCount(): int {}
         public function getSheet(int $index): Worksheet {}
         public function findSheet(string $title): ?Worksheet {}
         public function createSheet(string $title = "", int $index = -1): Worksheet {}
-        /** Başka bir kitabın sayfasını da kopyalar. */
+        /** Can copy a sheet of another workbook too. */
         public function copySheet(Worksheet $source, string $title = "", int $index = -1): Worksheet {}
         public function removeSheet(int $index): void {}
         public function moveSheet(int $from, int $to): void {}
         public function getActiveSheetIndex(): int {}
         public function setActiveSheetIndex(int $index): void {}
 
-        /** Tanımlı adlar: [["name", "formula", "scope" (sayfa sırası ya da null), "hidden", "comment"], ...] */
+        /** Defined names: [["name", "formula", "scope" (sheet index or null), "hidden", "comment"], ...] */
         public function getNames(): array {}
         public function setName(string $name, string $formula, ?Worksheet $scope = null, bool $hidden = false, string $comment = ""): void {}
         public function removeName(string $name, ?Worksheet $scope = null): void {}
 
-        /** @param string $group "properties", "security" ya da "format" */
+        /** @param string $group "properties", "security" or "format" */
         public function get(string $group): array {}
         public function set(string $group, array $values): void {}
 
@@ -85,15 +92,18 @@ namespace SharpExcel {
         public function getStyleCount(): int {}
         public function getStyleByIndex(int $index): array {}
 
-        /** @return mixed sonuç; $asArray ise satır satır dizi */
+        /** @return mixed the result; an array of rows if $asArray */
         public function calculate(string $formula, ?Worksheet $sheet = null, string $cell = "A1", bool $asArray = false) {}
         public function clearCalculationCache(): void {}
         public function registerFunction(string $name, callable $function, int $minArguments = 0, int $maxArguments = -1): void {}
 
         public static function getFunctionNames(): array {}
-        /** En az ve en çok argüman sayısı, sınırsızsa ikincisi -1; işlev yoksa null. */
+        /**
+         * Minimum and maximum number of arguments, the second is -1 if unlimited; null if there is no such
+         * function.
+         */
         public static function getFunctionArguments(string $name): ?array {}
-        /** Formülü Türkçe Excel yazımına (TOPLA, noktalı virgül) ya da oradan İngilizceye çevirir. */
+        /** Translates a formula to the notation of Turkish Excel (TOPLA, semicolons) or from there to English. */
         public static function translateFormula(string $formula, bool $toTurkish = true): string {}
         /** @param mixed $value */
         public static function formatValue($value, string $code, array $options = []): string {}
@@ -102,7 +112,7 @@ namespace SharpExcel {
     }
 
     /**
-     * Kitaptaki bir sayfanın tutamağı. Sayfa silinirse tutamak geçersizleşir ve istisna fırlatır.
+     * Handle of a sheet in the workbook. If the sheet is deleted, the handle becomes invalid and throws.
      *
      * @strict-properties
      * @not-serializable
@@ -117,20 +127,23 @@ namespace SharpExcel {
         public function getTitle(): string {}
         public function setTitle(string $title): void {}
 
-        // Hücreler. Türler: "s" metin, "n" sayı, "b" mantıksal, "f" formül, "e" hata, "null", "inlineStr" zengin metin.
-        // Zengin metin, ["text" => ..., "font" => [...] ya da null] parçalarının listesidir.
+        // Cells. Types: "s" text, "n" number, "b" boolean, "f" formula, "e" error, "null", "inlineStr" rich
+        // text.
+        // Rich text is a list of runs: ["text" => ..., "font" => [...] or null].
 
         /**
          * @param mixed $value
-         * @param string $type boşsa değerden çıkarılır: "=..." formül, "12.5" sayı, "007" metin olur;
-         *                     "auto" tarih, yüzde ve DOĞRU/YANLIŞ da tanır; "data" sayıları tanır ama formül yapmaz
+         * @param string $type if empty, derived from the value: "=..." becomes a formula, "12.5" a number,
+         *     "007" text;
+         *                     "auto" also recognizes dates, percentages and TRUE/FALSE; "data" recognizes
+         *                     numbers but never creates formulas
          */
         public function setValue(string $cell, $value, string $type = ""): void {}
         /** @return mixed */
         public function getValue(string $cell) {}
         /** @return mixed */
         public function getCalculatedValue(string $cell) {}
-        /** @return mixed dosyadan gelen ya da en son hesaplanan sonuç */
+        /** @return mixed the result from the file or of the last calculation */
         public function getCachedValue(string $cell) {}
         /** @param mixed $value */
         public function setCachedValue(string $cell, $value): void {}
@@ -139,26 +152,26 @@ namespace SharpExcel {
         public function hasCell(string $cell): bool {}
         public function removeCell(string $cell): void {}
         public function setArrayFormula(string $range, string $formula): void {}
-        /** Hücrenin ait olduğu dizi formülünün aralığı ya da "". */
+        /** Range of the array formula the cell belongs to, or "". */
         public function getArrayRange(string $cell): string {}
 
-        /** @return array dolu hücrelerin adresleri; $row ya da $column verilirse yalnızca oradakiler */
+        /** @return array addresses of the non-empty cells; only those in $row or $column if given */
         public function getCells(int $row = 0, int $column = 0): array {}
-        /** [ilk sütun, ilk satır, son sütun, son satır]; sayfa boşsa [1, 1, 1, 1] */
+        /** [first column, first row, last column, last row]; [1, 1, 1, 1] if the sheet is empty */
         public function getDimension(): array {}
         /**
-         * Skaler olmayan (nesne) öğeler atlanır ve [adres, öğe] listesi olarak geri verilir.
+         * Elements that are not scalars (objects) are skipped and returned as a list of [address, element].
          *
-         * @param mixed $nullValue bu değere eşit öğeler yazılmaz
+         * @param mixed $nullValue elements equal to this value are not written
          */
         public function fromArray(array $rows, string $cell = "A1", $nullValue = null, bool $strict = false, string $type = ""): array {}
-        /** @param mixed $nullValue boş hücrelerin yerine konacak değer */
+        /** @param mixed $nullValue value to use for empty cells */
         public function toArray(string $range, $nullValue = null, bool $calculate = true, bool $format = true, bool $cellKeys = false): array {}
 
-        // Stil dizileri PHPExcel'in applyFromArray biçimindedir.
+        // Style arrays have the format of PHPExcel's applyFromArray.
         public function getStyle(string $cell): array {}
         public function applyStyle(string $ranges, array $style): void {}
-        /** Var olan stili tamamen değiştirir; verilmeyen özellikler varsayılana döner. */
+        /** Replaces the existing style entirely; properties that are not given return to their defaults. */
         public function setStyle(string $ranges, array $style): void {}
         public function getStyleIndex(string $cell): int {}
         public function setStyleIndex(string $ranges, int $index): void {}
@@ -169,21 +182,24 @@ namespace SharpExcel {
         public function getColumns(): array {}
         public function getColumn(int $column): array {}
         public function setColumn(int $column, array $values): void {}
-        /** autoSize sütunların genişliğini hesaplar. */
+        /** Calculates the width of autoSize columns. */
         public function calculateColumnWidths(): void {}
 
         public function getMerges(): array {}
         public function merge(string $range): void {}
         public function unmerge(string $range): void {}
 
-        /** @param string $group "sheet", "page", "margins", "headerFooter", "protection", "breaks" ya da "protectedRanges" */
+        /**
+         * @param string $group "sheet", "page", "margins", "headerFooter", "protection", "breaks" or
+         *     "protectedRanges"
+         */
         public function get(string $group): array {}
         public function set(string $group, array $values): void {}
 
         public function getHyperlinks(): array {}
         public function setHyperlink(string $cell, string $url, string $tooltip = ""): void {}
         public function getComments(): array {}
-        /** null: notu siler. */
+        /** null: deletes the comment. */
         public function setComment(string $cell, ?array $comment): void {}
         public function getValidations(): array {}
         public function setValidations(array $validations): void {}

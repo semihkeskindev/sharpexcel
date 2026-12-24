@@ -1,4 +1,4 @@
-// Tanımlayıcı istatistik, sıralama, regresyon ve hipotez testleri.
+// Descriptive statistics, ranking, regression and hypothesis tests.
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -13,7 +13,7 @@ using namespace numeric;
 
 namespace {
 
-/// AVERAGEA, MAXA, VARA...: metin 0, mantıksal 0/1 sayılır.
+/// AVERAGEA, MAXA, VARA...: text counts as 0, booleans as 0/1.
 std::vector<double> numbersA(const Call& c) {
     std::vector<double> out;
     for (std::size_t i = 0; i < c.size(); ++i) {
@@ -102,7 +102,7 @@ Value nth(Call& c, bool largest) {
     return v[static_cast<std::size_t>(at)];
 }
 
-/// En sık görülen değerler; ilk görülme sırasıyla.
+/// The most frequent values, in order of first appearance.
 std::vector<double> modes(const std::vector<double>& v) {
     std::map<double, std::size_t> counts;
     std::size_t best = 1;
@@ -112,7 +112,7 @@ std::vector<double> modes(const std::vector<double>& v) {
     for (double x : v) {
         std::size_t& count = counts[x];
         if (count == best) out.push_back(x);
-        count = 0;  // aynı değer ikinci kez eklenmesin
+        count = 0;  // do not add the same value twice
     }
     return out;
 }
@@ -128,12 +128,12 @@ double skewness(const std::vector<double>& v, bool population) {
     return population ? total / n : total * n / ((n - 1) * (n - 2));
 }
 
-/// LINEST ailesinin girdileri. X verilmezse 1, 2, 3... kullanılır.
+/// Input of the LINEST family. If X is not given, 1, 2, 3... is used.
 struct Observations {
     std::vector<double> y;
-    std::vector<double> x;  ///< satır öncelikli n×k
+    std::vector<double> x;  ///< row-major n×k
     std::size_t k = 1;
-    bool vertical = true;   ///< gözlemler satırlarda
+    bool vertical = true;   ///< observations are in rows
 };
 
 Observations observations(const Call& c, bool logarithmic) {
@@ -181,7 +181,7 @@ Value fit(Call& c, bool logarithmic) {
     const auto width = static_cast<std::uint32_t>(o.k + 1);
     Array out(statistics ? 5 : 1, width);
     for (Value& v : out.items) v = ErrorCode::NA;
-    // Excel katsayıları ters sırada verir: xk ... x1, sabit
+    // Excel returns the coefficients in reverse order: xk ... x1, constant
     for (std::uint32_t j = 0; j < width; ++j) {
         const std::size_t source = j + 1 == width ? o.k : o.k - 1 - j;
         const double b = r.coefficients[source];
@@ -207,7 +207,7 @@ Value predict(Call& c, bool logarithmic) {
     if (c.has(2)) {
         x = c.matrix(2, rows, columns);
         if (o.k > 1 && !o.vertical) {
-            // Değişkenler satırlarda: devrik al.
+            // Variables are in rows: transpose.
             if (rows != o.k) return ErrorCode::Ref;
             std::vector<double> t(x.size());
             for (std::size_t i = 0; i < columns; ++i) {
@@ -479,7 +479,7 @@ std::vector<FunctionInfo> statisticalFunctions() {
              Array out(static_cast<std::uint32_t>(bins.size()) + 1, 1);
              for (std::size_t i = 0; i < bins.size(); ++i) {
                  out.items[i] = counts[bins[i]];
-                 counts[bins[i]] = 0;  // yinelenen sınır ikinci kez sayılmaz
+                 counts[bins[i]] = 0;  // a repeated bin is not counted twice
              }
              out.items[bins.size()] = above;
              return out;
@@ -501,7 +501,7 @@ std::vector<FunctionInfo> statisticalFunctions() {
              return s <= 0 ? Value(ErrorCode::Num) : Value((c.number(0) - c.number(1)) / s);
          }},
 
-        // --- İki değişken ---
+        // --- Two variables ---
         {"CORREL", 2, 2, "R", kCorrelation},
         {"PEARSON", 2, 2, "R", kCorrelation},
         {"RSQ", 2, 2, "R", [](Call& c) -> Value {
@@ -534,7 +534,7 @@ std::vector<FunctionInfo> statisticalFunctions() {
         {"TREND", 1, 4, "RRRV", [](Call& c) -> Value { return predict(c, false); }},
         {"GROWTH", 1, 4, "RRRV", [](Call& c) -> Value { return predict(c, true); }},
 
-        // --- Testler ---
+        // --- Tests -----
         {"TTEST", 4, 4, "RRVV", tTest},
         {"T.TEST", 4, 4, "RRVV", tTest},
         {"FTEST", 2, 2, "R", fTest},

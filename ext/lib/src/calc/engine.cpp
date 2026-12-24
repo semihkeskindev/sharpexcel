@@ -14,11 +14,11 @@ namespace {
 using formula::BinaryOp;
 using Kind = formula::Node::Kind;
 
-/// İç içe hesaplanan hücre sayısı bu sınırı geçerse kalan zincir yığın yerine
-/// açık bir listeyle yürütülür; 100.000 hücrelik zincirler de yığını taşırmaz.
+/// Once more cells than this are being calculated inside one another, the rest of the chain is processed with
+/// an explicit list instead of the stack; even chains of 100,000 cells do not overflow it.
 constexpr int kMaxNesting = 60;
-/// Değerlendirmenin kullanabileceği yığın. Dolaylı başvurularla (INDIRECT) birbirini çağıran,
-/// her biri derin iç içe formüller hücre sayısı sınırına gelmeden yığını tüketebilirdi.
+/// Stack available to the evaluation. Deeply nested formulas that call each other through indirect references
+/// (INDIRECT) could otherwise use up the stack before reaching the limit on the number of cells.
 #if defined(__SANITIZE_ADDRESS__)
 #define SHARPEXCEL_LARGE_FRAMES 1
 #elif defined(__has_feature)
@@ -32,8 +32,8 @@ constexpr std::size_t kMaxStack = 4u << 20;
 constexpr std::size_t kMaxStack = 640u << 10;
 #endif
 constexpr std::size_t kMaxCachedItems = 4000000;
-/// Bir hücrenin hesabında adların açılabileceği toplam sayı: her biri ötekini yüz kez kullanan
-/// birkaç ad, tek hücreyi sonsuza dek hesaplatabilirdi.
+/// Total number of times names may be expanded while one cell is calculated: a few names that each use the next
+/// one a hundred times could otherwise keep a single cell busy forever.
 constexpr int kMaxNameUses = 100000;
 constexpr std::size_t kMaxAreas = 1u << 20;
 
@@ -57,13 +57,13 @@ std::string locationOf(const Cell& cell) {
     return quoteSheetName(cell.getWorksheet().getTitle()) + "!" + cell.getCoordinate();
 }
 
-/// Matris işlemlerinde ∞ − ∞ gibi sonuçlar çıkabilir. NaN sıralanamaz: KÜÇÜK ya da ORTANCA'ya ulaşırsa
-/// std::sort'un davranışı tanımsızdır.
+/// Matrix operations can produce results such as ∞ − ∞. NaN cannot be ordered: if it reached SMALL or MEDIAN,
+/// the behavior of std::sort would be undefined.
 bool hasNonFinite(const Array& a) noexcept {
     return std::any_of(a.items.begin(), a.items.end(), [](const Value& v) { return v.isNumber() && !std::isfinite(v.number()); });
 }
 
-/// Yayınlama kuralı: tek satır/sütun tekrarlanır, taşan konumlar #N/A olur.
+/// Broadcasting rule: a single row/column is repeated, positions beyond the end become #N/A.
 const Value& broadcast(const Array& a, std::uint32_t r, std::uint32_t c, const Value& outside) {
     if (a.rows == 1) r = 0;
     if (a.columns == 1) c = 0;
@@ -72,7 +72,7 @@ const Value& broadcast(const Array& a, std::uint32_t r, std::uint32_t c, const V
 
 }  // namespace
 
-// --- Arama dizini --------------------------------------------------------------------
+// --- Lookup index --------------------------------------------------------------------
 
 void LookupIndex::add(const Value& v, std::uint32_t position) {
     if (v.isNumber()) numbers_.emplace(v.number() == 0 ? 0.0 : v.number(), position);
@@ -92,7 +92,7 @@ std::int64_t LookupIndex::find(const Value& v) const {
     return v.isBoolean() ? boolean_[v.boolean()] : -1;
 }
 
-// --- Önbellek ----------------------------------------------------------------------------
+// --- Cache -------------------------------------------------------------------------------
 
 Engine::Engine(Workbook& workbook) : workbook_(workbook), random_(std::random_device{}()) {}
 
@@ -127,10 +127,10 @@ void Engine::registerFunction(std::string name, int minimum, int maximum, Calcul
     clearCache();
 }
 
-// --- Hücre hesaplama ------------------------------------------------------------------------
+// --- Calculating cells ----------------------------------------------------------------------
 
 namespace {
-/// En dıştaki çağrının yığın konumunu işaretler.
+/// Marks the stack position of the outermost call.
 class StackMark {
 public:
     explicit StackMark(std::uintptr_t& base) : base_(base), outer_(base == 0) {
@@ -177,7 +177,7 @@ Value Engine::calculateText(std::string_view formula, const Worksheet& sheet, Ce
         } catch (const FormulaError& e) {
             return arrayMode ? Value(toArray(Value(e.code))) : Value(e.code);
         } catch (const NeedCell& need) {
-            // Derin bir yerden istenen hücre önce, yığın boşken hesaplanır; sonra baştan başlanır.
+            // A cell requested from deep inside is calculated first, with an empty stack; then we start over.
             if (nesting_ > 0) throw;
             resolve(*need.cell);
         }
@@ -186,14 +186,14 @@ Value Engine::calculateText(std::string_view formula, const Worksheet& sheet, Ce
 
 Value Engine::cellValue(const Worksheet& sheet, CellAddress address) {
     if (const CellRange* range = sheet.getArrayFormulaRange(address); range && address != range->first) {
-        // Dizi formülünün yayıldığı hücre: değeri ana hücrenin sonucundan gelir.
+        // A cell an array formula spills into: its value comes from the result of the main cell.
         const Cell* master = sheet.findCell(range->first);
         if (master && master->isFormula()) {
             formulaValue(*master);
             static const Value kOutside(ErrorCode::NA);
             if (const auto it = arrayResults_.find(master); it != arrayResults_.end()) {
                 const Value v = broadcast(*it->second, address.row - range->first.row, address.column - range->first.column, kOutside);
-                return v.isEmpty() ? Value(0) : v;  // boş hücreye giden formül 0 gösterir
+                return v.isEmpty() ? Value(0) : v;  // a formula that refers to an empty cell shows 0
             }
         }
     }
@@ -224,13 +224,13 @@ Value Engine::formulaValue(const Cell& cell) {
     throw CalculationException("The workbook was changed while it was being calculated");
 }
 
-/// Hücreyi ve bağlı olduklarını hesaplar; sonuç results_ ya da failures_ içindedir.
+/// Calculates the cell and everything it depends on; the outcome is in results_ or failures_.
 void Engine::resolve(const Cell& target) {
     struct Frame {
         const Cell* cell;
         std::unique_ptr<Node> root;
         bool unsupported = false;
-        bool requested = false;  ///< NeedCell ile öne alındı
+        bool requested = false;  ///< moved forward by NeedCell
     };
     struct Nesting {
         explicit Nesting(int& n) : counter(n) { ++counter; }
@@ -252,7 +252,7 @@ void Engine::resolve(const Cell& target) {
             continue;
         }
         if (!stack.back().root) {
-            // İlk ziyaret: önce formülün görünen bağımlılıklarını sıraya koy.
+            // First visit: queue the visible dependencies of the formula first.
             auto root = std::make_unique<Node>();
             try {
                 *root = formula::parse(cell->getValue().formula().text);
@@ -272,7 +272,7 @@ void Engine::resolve(const Cell& target) {
         try {
             compute(*cell, *stack.back().root, stack.back().unsupported);
         } catch (const NeedCell& need) {
-            // Yalnızca en dıştaki çağrı zinciri devralır; içtekiler geri sarılır.
+            // Only the outermost call takes over the chain; the inner ones are unwound.
             if (nesting_ > 1) throw;
             if (requested.insert(need.cell).second) stack.push_back({need.cell, nullptr, false, true});
             else failures_[cell] = {std::make_shared<const std::string>("Circular reference at " + locationOf(*need.cell))};
@@ -280,11 +280,11 @@ void Engine::resolve(const Cell& target) {
     }
 }
 
-/// Sonucu results_ içine, hesaplanamazsa nedenini failures_ içine koyar.
+/// Puts the result in results_ or, if it cannot be calculated, the reason in failures_.
 void Engine::compute(const Cell& cell, const Node& root, bool unsupported) {
     const Formula& formula = cell.getValue().formula();
     if (unsupported && formula.cached.index() != 0) {
-        // Başka dosyaya başvuru ya da bilinmeyen fonksiyon: dosyadaki son sonuca güven.
+        // Reference to another file or unknown function: trust the last result stored in the file.
         results_[&cell] = fromCellValue(CellValue(formula.cached));
         return;
     }
@@ -321,7 +321,7 @@ void Engine::compute(const Cell& cell, const Node& root, bool unsupported) {
             if (formula.arrayRange) array = std::make_shared<Array>(toArray(result));
             else result = toScalar(result, context);
         } catch (const FormulaError& e) {
-            result = e.code;  // işleçlerin açtığı aralık bellek sınırını aşıyor
+            result = e.code;  // a range opened by operators exceeds the memory limit
             if (formula.arrayRange) array = std::make_shared<Array>(toArray(result));
         }
         if (array) {
@@ -341,8 +341,9 @@ void Engine::compute(const Cell& cell, const Node& root, bool unsupported) {
     }
 }
 
-/// Hesabı biten hücrede kapanan döngüler: hücre de hesaplanamadıysa hatalar onunkine bağlanır,
-/// hesaplandıysa (ya da yarıda bırakıldıysa) unutulur ve o hücreler gerekince yeniden hesaplanır.
+/// Loops that were closed on the cell that has just finished: if the cell itself failed, the errors are tied to
+/// its own; if it was calculated (or abandoned), they are forgotten and those cells are recalculated when
+/// needed.
 void Engine::settle(std::size_t mark, int order, bool failed, int pending) noexcept {
     std::size_t kept = mark;
     for (std::size_t i = mark; i < pending_.size(); ++i) {
@@ -381,7 +382,8 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
             node.reference->sheet.empty() ? &sheet : workbook_.getSheetByName(node.reference->sheet);
         if (target) {
             const CellRange range = node.reference->range();
-            // Binlerce formülün baktığı aynı büyük alanı (A:B gibi) her seferinde yeniden tarama.
+            // Do not scan the same large area (such as A:B) again for each of the thousands of formulas that
+            // use it.
             const std::string key = range.cellCount() > 64 ? areaKey({target, range}) : std::string();
             if (key.empty() || !settledAreas_.count(key)) {
                 const std::size_t before = found.cells.size();
@@ -407,7 +409,7 @@ void Engine::collect(const Node& node, const Worksheet& sheet, Dependencies& fou
     for (const Node& child : node.children) collect(child, sheet, found, depth);
 }
 
-// --- Başvurular ---------------------------------------------------------------------------------
+// --- References ---------------------------------------------------------------------------------
 
 CellRange Engine::clamp(const CellRange& range) {
     CellRange r = range;
@@ -520,12 +522,12 @@ Areas Engine::areasOf(const Node& node, Context& context) {
     return v.areas();
 }
 
-// --- Değerlendirme ----------------------------------------------------------------------------------
+// --- Evaluation -------------------------------------------------------------------------------------
 
 Value Engine::evaluate(const Node& node, Context& context) {
     poll_();
     if (stackUsed() > kMaxStack) {
-        if (nesting_ > 1) throw NeedCell{current_};  // yığının yarısı başka hücrelerde: boşken yeniden dene
+        if (nesting_ > 1) throw NeedCell{current_};  // half of the stack is taken by other cells: try again once it is empty
         throw CalculationException("Formula is nested too deeply");
     }
     switch (node.kind) {
@@ -585,7 +587,7 @@ Value Engine::evaluate(const Node& node, Context& context) {
     }
 }
 
-/// İşleç operandı: dizi kipinde aralık matris olur, aksi halde tek değere iner.
+/// Operand of an operator: in array mode a range becomes a matrix, otherwise it is reduced to a single value.
 Value Engine::operand(const Node& node, Context& context) {
     Value v = evaluate(node, context);
     if (v.isArray()) return v;
@@ -635,7 +637,7 @@ Value Engine::applyBinary(BinaryOp op, const Value& a, const Value& b) {
             case BinaryOp::Add:
             case BinaryOp::Subtract:
                 r = op == BinaryOp::Add ? x + y : x - y;
-                // Birbirini götüren terimlerden kalan yuvarlama artığını sıfırla (0,1+0,2-0,3).
+                // Zero the rounding residue left by terms that cancel out (0.1+0.2-0.3).
                 if (r != 0 && std::fabs(r) < std::fabs(x) * 4e-15 && std::fabs(r) < std::fabs(y) * 4e-15) r = 0;
                 break;
             case BinaryOp::Multiply: r = x * y; break;
@@ -681,7 +683,7 @@ Value Engine::combine(BinaryOp op, const Value& a, const Value& b) {
     return out;
 }
 
-// --- Fonksiyon çağrısı ----------------------------------------------------------------------------------
+// --- Function calls -------------------------------------------------------------------------------------
 
 Value Engine::userFunction(const UserFunction& f, const Node& node, Context& context) {
     const int given = static_cast<int>(node.children.size());
@@ -761,14 +763,14 @@ Value Engine::function(const Node& node, Context& context) {
     }
     if (!lifted) return invoke(call);
 
-    // Tek değer bekleyen parametreye dizi verildi: fonksiyonu her öğe için ayrı çağır.
+    // An array was given to a parameter that expects a single value: call the function for each element.
     static const Value kOutside(ErrorCode::NA);
     const std::vector<Value> arguments = call.args;
     Array out(rows, columns);
     for (std::uint32_t r = 0; r < rows; ++r) {
         for (std::uint32_t c = 0; c < columns; ++c) {
             Value error;
-            poll_(256);  // öğe başına ne kadar süreceği işleve bağlıdır; sık yokla
+            poll_(256);  // how long an element takes depends on the function; check often
             for (std::size_t i = 0; i < arguments.size(); ++i) {
                 if (info->classOf(i) != 'V' || !arguments[i].isArray()) {
                     call.args[i] = arguments[i];

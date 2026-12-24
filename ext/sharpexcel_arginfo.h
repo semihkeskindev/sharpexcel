@@ -1,5 +1,5 @@
 /* This is a generated file, edit sharpexcel.stub.php instead.
- * Stub hash: 2399ecb5bc6a8efc6e32ad91c941b8fbe368c747 */
+ * Stub hash: 567041ffedbc88baeec8ffd473e9c387effc969d */
 
 #include "zend_constants.h"
 

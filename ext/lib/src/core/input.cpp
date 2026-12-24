@@ -18,13 +18,13 @@ struct PlainNumber {
     bool scientific;
 };
 
-/// Verilen ayraçlarla yazılmış işaretsiz sayı. Binlik grupları üçer basamak olmalıdır.
+/// Unsigned number written with the given separators. Thousands groups must have three digits.
 std::optional<PlainNumber> parseGrouped(std::string_view s, const FormatOptions& options) {
     if (s.empty()) return std::nullopt;
     std::string plain;
     PlainNumber result{0, 0, false, false};
     std::size_t i = 0;
-    int run = 0;  // son ayraçtan beri okunan basamak
+    int run = 0;  // digits read since the last separator
     bool point = false;
     while (i < s.size()) {
         const char c = s[i];
@@ -82,7 +82,7 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
     std::string_view s = text::trim(input);
     if (s.empty() || s.size() > 100) return std::nullopt;
 
-    // En sık durum: düz sayı.
+    // The most common case: a plain number.
     const bool pointDecimal = options.decimalSeparator == ".";
     if (pointDecimal) {
         if (const auto value = text::parseNumber(s)) {
@@ -174,7 +174,7 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
             return ParsedInput{*serial, format};
         }
     }
-    // Türkçe ayarda "1.5": binlik ayracı olamaz, ondalık olarak yorumla.
+    // "1.5" with a decimal comma: cannot be a thousands separator, so take it as a decimal.
     if (!pointDecimal) {
         if (const auto value = text::parseNumber(s)) return ParsedInput{*value, ""};
     }
@@ -182,7 +182,7 @@ std::optional<ParsedInput> parseInput(std::string_view input, const FormatOption
 }
 
 bool looksLikeCode(std::string_view text) noexcept {
-    // "01.02.2026" ve "09:30" da sıfırla başlar; yalnızca rakamlardan oluşanlar numaradır.
+    // "01.02.2026" and "09:30" start with zero too; only those made up entirely of digits are identifiers.
     if (!std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; })) return false;
     return text.size() > 15 || (text.size() > 1 && text[0] == '0');
 }
@@ -233,7 +233,8 @@ bool Wildcard::matches(std::string_view value) const {
     const std::u32string& first = parts_.front();
     const std::u32string& last = parts_.back();
     if (parts_.size() == 1) return first.size() == text.size() && fits(first, text, 0);
-    // Baş ve son parça yerine sabittir; aradakiler sırayla, bulunabildikleri ilk yere oturur.
+    // The first and last parts are fixed in place; the ones in between take the first position where they are
+    // found, in order.
     if (text.size() < first.size() + last.size() || !fits(first, text, 0) || !fits(last, text, text.size() - last.size())) return false;
     std::size_t at = first.size();
     for (std::size_t i = 1; i + 1 < parts_.size(); ++i) {
@@ -250,7 +251,7 @@ std::size_t Wildcard::search(std::string_view value, std::size_t from) const {
     const std::size_t start = locate(parts_.front(), text, from);
     std::size_t at = start;
     for (std::size_t i = 1; i < parts_.size() && at != npos; ++i) {
-        // Kalan parçalar burada yoksa daha sağdan başlayınca da bulunamaz.
+        // If the remaining parts are not found from here, they will not be found further to the right either.
         at = locate(parts_[i], text, at + parts_[i - 1].size());
     }
     return at == npos ? npos : start;

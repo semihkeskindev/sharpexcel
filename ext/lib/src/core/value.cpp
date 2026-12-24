@@ -23,7 +23,7 @@ std::optional<ErrorCode> parseErrorText(std::string_view text) noexcept {
 
 RichText& RichText::addText(std::string text) {
     if (text.empty()) return *this;
-    if (!runs_.empty() && !runs_.back().font) runs_.back().text += text;  // biçimsiz parçalar birleşir
+    if (!runs_.empty() && !runs_.back().font) runs_.back().text += text;  // unformatted runs are merged
     else runs_.push_back({std::move(text), std::nullopt});
     return *this;
 }
@@ -48,7 +48,7 @@ bool operator==(const RichText& a, const RichText& b) noexcept {
 }
 
 CellValue::CellValue(double number, NumberTag) {
-    // Excel hücresi NaN ya da sonsuz tutamaz.
+    // An Excel cell cannot hold NaN or infinity.
     if (std::isfinite(number)) data_ = number;
     else data_ = ErrorCode::Num;
 }
@@ -74,7 +74,7 @@ bool CellValue::boolean() const {
 
 const SharedText& CellValue::sharedText() const {
     static const SharedText kEmpty = std::make_shared<const std::string>();
-    if (const SharedText* v = std::get_if<SharedText>(&data_)) return *v ? *v : kEmpty;  // boşsa içeriği taşınmıştır
+    if (const SharedText* v = std::get_if<SharedText>(&data_)) return *v ? *v : kEmpty;  // empty if its content has been moved out
     throw Exception("Cell value is not a string");
 }
 const std::string& CellValue::string() const { return *sharedText(); }

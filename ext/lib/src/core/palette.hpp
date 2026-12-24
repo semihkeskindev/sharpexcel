@@ -1,16 +1,16 @@
-// Dosya biçimlerinin tanımladığı sabit renk tabloları.
+// Fixed color tables defined by the file formats.
 #pragma once
 
 #include <cstdint>
 
 namespace sharpexcel::detail {
 
-/// Tema renk sırası: lt1, dk1, lt2, dk2, accent1..6, hlink, folHlink
+/// Order of the theme colors: lt1, dk1, lt2, dk2, accent1..6, hlink, folHlink
 inline constexpr std::uint32_t kOfficeTheme[12] = {
     0xFFFFFFFF, 0xFF000000, 0xFFEEECE1, 0xFF1F497D, 0xFF4F81BD, 0xFFC0504D,
     0xFF9BBB59, 0xFF8064A2, 0xFF4BACC6, 0xFFF79646, 0xFF0000FF, 0xFF800080};
 
-/// BIFF8 / OOXML varsayılan renk paleti (0-63). İlk sekizi 8-15 ile aynıdır.
+/// Default BIFF8 / OOXML color palette (0-63). The first eight are the same as 8-15.
 inline constexpr std::uint32_t kIndexedColors[64] = {
     0xFF000000, 0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFFFF00FF, 0xFF00FFFF,
     0xFF000000, 0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFFFF00FF, 0xFF00FFFF,

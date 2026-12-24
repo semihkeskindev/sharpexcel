@@ -1,4 +1,4 @@
-// Arama ve başvuru fonksiyonları.
+// Lookup and reference functions.
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -17,7 +17,7 @@ namespace {
 
 bool sameType(const Value& a, const Value& b) noexcept { return a.type() == b.type(); }
 
-/// Tek boyutlu veri: aralığın ya da dizinin bir satırı/sütunu.
+/// One-dimensional data: one row/column of a range or array.
 class Vector {
 public:
     Vector(Engine& engine, const Value& source, bool vertical, std::uint32_t line)
@@ -44,7 +44,7 @@ private:
     std::uint32_t line_;
 };
 
-/// Tam eşleşme; bulunamazsa -1.
+/// Exact match; -1 if not found.
 std::int64_t findExact(Engine& engine, const Vector& v, const Value& key, bool wildcards) {
     if (wildcards && key.isString() && detail::hasWildcard(key.string())) {
         const detail::Wildcard pattern(key.string());
@@ -63,12 +63,12 @@ std::int64_t findExact(Engine& engine, const Vector& v, const Value& key, bool w
     return -1;
 }
 
-/// Sıralı veride yaklaşık eşleşme (ikili arama). ascending: key'den büyük olmayan son öğe.
+/// Approximate match in sorted data (binary search). ascending: the last item not greater than key.
 std::int64_t findSorted(const Vector& v, const Value& key, bool ascending) {
     std::int64_t low = 0, high = static_cast<std::int64_t>(v.size()) - 1, best = -1;
     while (low <= high) {
         const std::int64_t middle = (low + high) / 2;
-        // Farklı türdeki ya da boş hücreleri, aralık içinde ileri kayarak atla.
+        // Skip empty cells and cells of another type by moving forward within the range.
         std::int64_t probe = middle;
         while (probe <= high && !sameType(v[static_cast<std::uint32_t>(probe)], key)) ++probe;
         if (probe > high) {
@@ -91,7 +91,7 @@ Value lookupTable(Call& c, bool vertical) {
     const int offset = c.integer(2);
     Engine& engine = c.context.engine;
     const Vector keys(engine, c[1], vertical, 0);
-    const Array table = c[1].isReference() ? Array() : c.array(1);  // tek değer, 1×1'lik tablodur
+    const Array table = c[1].isReference() ? Array() : c.array(1);  // a single value is a 1×1 table
     std::uint32_t width = vertical ? table.columns : table.rows;
     if (c[1].isReference()) {
         const CellRange& r = c[1].areas()[0].range;
@@ -100,7 +100,7 @@ Value lookupTable(Call& c, bool vertical) {
     const bool approximate = !c.given(3) || c.boolean(3);
     const Value wanted = key.isEmpty() ? Value(0) : key;
     const std::int64_t at = approximate ? findSorted(keys, wanted, true) : findExact(engine, keys, wanted, true);
-    // Excel önce arar: bulunamayan değerde sütun numarası yanlış olsa bile #N/A döner.
+    // Excel searches first: a value that is not found gives #N/A even if the column number is wrong.
     if (at < 0) return ErrorCode::NA;
     if (offset < 1) return ErrorCode::Value;
     if (static_cast<std::uint32_t>(offset) > width) return ErrorCode::Ref;
@@ -116,7 +116,7 @@ Value lookupTable(Call& c, bool vertical) {
     return vertical ? table.at(position, line) : table.at(line, position);
 }
 
-/// Tek satır ya da sütun olmalı; hangisi olduğunu döndürür.
+/// Has to be a single row or column; returns which one it is.
 bool isVertical(const Value& v) {
     std::uint32_t rows = 1, columns = 1;
     if (v.isReference()) {
@@ -140,7 +140,7 @@ Value match(Call& c) {
     return at < 0 ? Value(ErrorCode::NA) : Value(static_cast<double>(at + 1));
 }
 
-/// XLOOKUP/XMATCH: sırasız veride de çalışan arama.
+/// XLOOKUP/XMATCH: a lookup that also works on unsorted data.
 std::int64_t findExtended(Engine& engine, const Vector& v, const Value& key, int mode, int direction) {
     if (mode < -1 || mode > 2 || direction == 0 || std::abs(direction) > 2) fail(ErrorCode::Value);
     if (mode == 0 && direction > 0) return findExact(engine, v, key, false);
@@ -195,7 +195,7 @@ Value lookup(Call& c) {
     const Value key = c.scalar(0);
     Engine& engine = c.context.engine;
     const Array table = c.array(1);
-    // İki argümanlı biçim: uzun kenarda ara, son satır/sütundan döndür.
+    // Two-argument form: search along the longer side, return from the last row/column.
     const bool vertical = c.size() > 2 ? table.columns == 1 || table.rows > 1 : table.rows >= table.columns;
     const Vector keys(engine, c[1], vertical, 0);
     const std::int64_t at = findSorted(keys, key.isEmpty() ? Value(0) : key, true);
@@ -222,7 +222,7 @@ Value index(Call& c) {
         rows = c[0].array().rows;
         columns = c[0].array().columns;
     }
-    // INDEX(A1:E1, 3): tek satırda ikinci argüman sütundur.
+    // INDEX(A1:E1, 3): in a single row the second argument is the column.
     if (c.size() == 2 && rows == 1 && columns > 1) std::swap(row, column);
     const auto r = static_cast<std::uint32_t>(row), k = static_cast<std::uint32_t>(column);
     if (r > rows || k > columns) return ErrorCode::Ref;
@@ -242,7 +242,7 @@ Value index(Call& c) {
     return out;
 }
 
-/// "R2C3", "R[-1]C", "RC[2]" → adres
+/// "R2C3", "R[-1]C", "RC[2]" → address
 std::optional<CellAddress> parseR1C1(std::string_view s, CellAddress base) {
     std::size_t i = 0;
     std::int64_t position[2] = {base.row, base.column};
@@ -304,7 +304,7 @@ Value offset(Call& c) {
     const std::int64_t height = c.has(3) ? c.integer(3) : r.rowCount();
     const std::int64_t width = c.has(4) ? c.integer(4) : r.columnCount();
     if (height == 0 || width == 0) return ErrorCode::Ref;
-    // Negatif yükseklik/genişlik yukarı ve sola doğru uzanır.
+    // A negative height/width extends up and to the left.
     const std::int64_t row2 = row + height + (height > 0 ? -1 : 1), column2 = column + width + (width > 0 ? -1 : 1);
     if (std::min(row, row2) < 1 || std::min(column, column2) < 1 || std::max(row, row2) > kMaxRow || std::max(column, column2) > kMaxColumn)
         return ErrorCode::Ref;
@@ -313,7 +313,7 @@ Value offset(Call& c) {
                                   static_cast<std::uint32_t>(column2), static_cast<std::uint32_t>(row2))}});
 }
 
-/// ROW ve COLUMN: aralıkta dizi, tek hücrede sayı.
+/// ROW and COLUMN: an array for a range, a number for a single cell.
 Value position(Call& c, bool rows) {
     CellRange r(c.context.cell, c.context.cell);
     if (c.has(0)) r = c.areas(0).at(0).range;

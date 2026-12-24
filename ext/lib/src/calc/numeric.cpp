@@ -34,7 +34,7 @@ double cutDecimal(double v, int places, bool up) {
     const int keep = d.exponent + places;
     if (keep >= static_cast<int>(d.digits.size())) return v;
     if (up) {
-        // Atılan kısım her zaman sıfırdan farklı; son tutulan basamağı bir artır.
+        // The dropped part is always nonzero; round the last kept digit up.
         const double unit = std::pow(10.0, places);
         text::Decimal kept = d;
         kept.digits.resize(static_cast<std::size_t>(std::max(keep, 0)));
@@ -73,7 +73,7 @@ double combinations(double n, double k) {
 
 double logFactorial(double n) { return std::lgamma(n + 1); }
 
-// --- Dağılımlar --------------------------------------------------------------------
+// --- Distributions -----------------------------------------------------------------
 
 double normalPdf(double z) noexcept { return std::exp(-z * z / 2) / std::sqrt(2 * kPi); }
 double normalCdf(double z) noexcept { return std::erfc(-z / std::sqrt(2.0)) / 2; }
@@ -81,12 +81,12 @@ double normalCdf(double z) noexcept { return std::erfc(-z / std::sqrt(2.0)) / 2;
 double normalInverse(double p) {
     if (!(p > 0 && p < 1)) fail(ErrorCode::Num);
     if (p == 0.5) return 0;
-    // Kaba rasyonel tahmin, ardından Halley adımlarıyla makine duyarlılığına yaklaştırma.
+    // A rough rational estimate, brought close to machine precision with Halley steps.
     const double tail = std::min(p, 1 - p);
     const double t = std::sqrt(-2 * std::log(tail));
     double z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) /
                        (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
-    z = -z;  // alt kuyruk
+    z = -z;  // lower tail
     for (int i = 0; i < 4; ++i) {
         const double error = normalCdf(z) - tail;
         const double u = error / normalPdf(z);
@@ -98,7 +98,8 @@ double normalInverse(double p) {
 namespace {
 
 constexpr double kEpsilon = 1e-16;
-/// Parametreler 1e6 iken bile birkaç yüz adım yeter. Yakınsamayan hesap yanlış bir sayı yerine #NUM! verir.
+/// A few hundred steps are enough even when the parameters are 1e6. A calculation that does not converge gives
+/// #NUM! rather than a wrong number.
 constexpr int kMaxSteps = 100000;
 
 double gammaSeries(double a, double x) {
@@ -112,7 +113,7 @@ double gammaSeries(double a, double x) {
     fail(ErrorCode::Num);
 }
 
-/// Lentz yöntemiyle sürekli kesir (üst kuyruk).
+/// Continued fraction by Lentz's method (upper tail).
 double gammaFraction(double a, double x) {
     constexpr double tiny = 1e-300;
     double b = x + 1 - a;
@@ -208,7 +209,7 @@ double invert(const std::function<double(double)>& f, double target, double low,
     return low + (high - low) / 2;
 }
 
-// --- Tanımlayıcı istatistik ------------------------------------------------------------
+// --- Descriptive statistics ------------------------------------------------------------
 
 double sum(const std::vector<double>& v) noexcept {
     double total = 0;
@@ -273,7 +274,7 @@ double solve(const std::function<double(double)>& f, double guess, double lowest
         x = next;
     }
     if (std::fabs(f(x)) < 1e-9) return x;
-    // Newton yakınsamadıysa işaret değişen bir aralık ara.
+    // If Newton did not converge, look for an interval where the sign changes.
     double previous = lowest + 1e-9;
     double previousValue = f(previous);
     for (double step = 1e-3; previous < 1e6; step *= 1.1) {
@@ -296,9 +297,9 @@ double solve(const std::function<double(double)>& f, double guess, double lowest
     fail(ErrorCode::Num);
 }
 
-// --- Doğrusal cebir ------------------------------------------------------------------------
+// --- Linear algebra ------------------------------------------------------------------------
 
-/// Küp maliyetli işlemler için en büyük matris derecesi.
+/// Largest matrix order for operations of cubic cost.
 constexpr std::size_t kMaxOrder = 2000;
 
 bool invertMatrix(std::vector<double>& m, std::size_t n) {
@@ -363,11 +364,12 @@ double determinant(std::vector<double> m, std::size_t n) {
     return result;
 }
 
-/// Diğerlerinin doğrusal bileşimi olmayan sütunlar. Excel fazlalıkları modelden çıkarır, katsayıları 0 olur.
+/// Columns that are not a linear combination of the others. Excel drops the redundant ones from the model and
+/// their coefficients become 0.
 static std::vector<std::size_t> independentColumns(const std::vector<double>& normal, const std::vector<double>& x,
                                                    std::size_t n, std::size_t k) {
     std::vector<std::size_t> used;
-    std::vector<double> lower(k * k);  // kullanılan sütunların Cholesky çarpanı
+    std::vector<double> lower(k * k);  // Cholesky factor of the columns in use
     detail::Poll poll;
     for (std::size_t j = 0; j < k; ++j) {
         poll(k * (j + 1));
@@ -392,7 +394,7 @@ Regression regress(const std::vector<double>& y, const std::vector<double>& x, s
     if (n == 0 || x.size() != n * k) fail(ErrorCode::Ref);
     if (k > kMaxOrder) fail(ErrorCode::Value);
     detail::Poll poll;
-    // Sütunları ortalamaya göre kaydırmak normal denklemleri iyi koşullu yapar.
+    // Shifting the columns by their mean makes the normal equations well conditioned.
     std::vector<double> xMean(k);
     double yMean = 0;
     if (constant) {
@@ -421,7 +423,7 @@ Regression regress(const std::vector<double>& y, const std::vector<double>& x, s
         for (std::size_t b = 0; b < u; ++b) reduced[a * u + b] = normal[used[a] * k + used[b]];
     }
     if (u > 0 && !invertMatrix(reduced, u)) fail(ErrorCode::Num);
-    std::vector<double> inverse(k * k);  // ayıklanan değişkenlerin satır ve sütunu sıfır kalır
+    std::vector<double> inverse(k * k);  // rows and columns of the dropped variables stay zero
     for (std::size_t a = 0; a < u; ++a) {
         for (std::size_t b = 0; b < u; ++b) inverse[used[a] * k + used[b]] = reduced[a * u + b];
     }
@@ -457,8 +459,8 @@ Regression regress(const std::vector<double>& y, const std::vector<double>& x, s
 }
 
 // --- Bessel ------------------------------------------------------------------------------------
-// Tam mertebeli Bessel fonksiyonları integral gösterimlerinden hesaplanır. Yamuk kuralı,
-// periyodik ya da hızla sönen integrandlarda üstel yakınsar.
+// Bessel functions of integer order are calculated from their integral representations. The trapezoidal rule
+// converges exponentially for periodic or rapidly decaying integrands.
 
 namespace {
 
@@ -476,7 +478,7 @@ double trapezoid(F f, double from, double to, int steps) {
     return total * h;
 }
 
-/// Uç noktaları düzgün olmayan sonlu aralık için tanh-sinh dönüşümü.
+/// Tanh-sinh transformation for a finite interval whose end points are not smooth.
 template <class F>
 double tanhSinh(F f, double from, double to) {
     const double middle = (from + to) / 2;
@@ -518,7 +520,7 @@ double besselK(int n, double x) {
 
 double besselY(int n, double x) {
     if (x <= 0 || x > 1e4 || n > kMaxBesselOrder) fail(ErrorCode::Num);
-    // Büyük n'de doğrudan integral sadeleşme yüzünden duyarlık yitirir; Y0 ve Y1'den ileri özyinele.
+    // For large n the direct integral loses precision to cancellation; recur upwards from Y0 and Y1.
     const auto base = [&](int m) {
         const int pieces = 1 + static_cast<int>(x / 20);
         double oscillating = 0;
@@ -543,7 +545,7 @@ double besselY(int n, double x) {
     return current;
 }
 
-// --- Tarih ----------------------------------------------------------------------------------------
+// --- Dates ----------------------------------------------------------------------------------------
 
 double requireDay(double serial) {
     const double day = std::floor(serial);
@@ -577,7 +579,7 @@ double yearFraction(double start, double end, int basis) {
     const DateTime b = Date::fromSerial(end);
     switch (basis) {
         case 0: {
-            // ABD 30/360: şubat sonu 30 sayılır.
+            // US 30/360: the end of February counts as 30.
             int d1 = a.day, d2 = b.day;
             const bool firstFebruaryEnd = a.month == 2 && a.day == Date::daysInMonth(a.year, 2);
             const bool secondFebruaryEnd = b.month == 2 && b.day == Date::daysInMonth(b.year, 2);
@@ -595,7 +597,7 @@ double yearFraction(double start, double end, int basis) {
                 if (a.year == b.year) {
                     leap = Date::isLeapYear(a.year);
                 } else {
-                    // Aralığın içinde 29 Şubat var mı?
+                    // Is there a 29 February within the interval?
                     for (int y : {a.year, b.year}) {
                         if (!Date::isLeapYear(y)) continue;
                         const double leapDay = Date::toSerial(y, 2, 29);

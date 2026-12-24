@@ -10,7 +10,7 @@ interface PHPExcel_Reader_IReader
     public function load($pFilename);
 }
 
-/** Büyük dosyanın bir bölümünü okumak için: false dönen hücreler atlanır. */
+/** For reading part of a large file: cells for which it returns false are skipped. */
 interface PHPExcel_Reader_IReadFilter
 {
     public function readCell($column, $row, $worksheetName = '');
@@ -24,10 +24,10 @@ class PHPExcel_Reader_DefaultReadFilter implements PHPExcel_Reader_IReadFilter
     }
 }
 
-/** Okuyucuların ortak ayarları. */
+/** Settings shared by the readers. */
 abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
-    /** Motordaki biçim adı */
+    /** Name of the format in the engine */
     protected const FORMAT = '';
 
     /** @var bool */
@@ -58,7 +58,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->readDataOnly;
     }
 
-    /** true: yalnızca değerler ve formüller; stil, resim, not okunmaz. */
+    /** true: values and formulas only; styles, pictures and comments are not read. */
     public function setReadDataOnly($pValue = false)
     {
         $this->readDataOnly = (bool) $pValue;
@@ -71,7 +71,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->readEmptyCells;
     }
 
-    /** false: yalnızca biçimi olan boş hücreler atlanır. */
+    /** false: empty cells that only have formatting are skipped. */
     public function setReadEmptyCells($pValue = true)
     {
         $this->readEmptyCells = (bool) $pValue;
@@ -84,7 +84,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->includeCharts;
     }
 
-    /** Grafikler her durumda okunur ve kaybolmadan geri yazılır; bu ayar yalnızca saklanır. */
+    /** Charts are always read and written back without loss; this setting is only stored. */
     public function setIncludeCharts($pValue = false)
     {
         $this->includeCharts = (bool) $pValue;
@@ -97,7 +97,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->loadSheetsOnly;
     }
 
-    /** @param string|string[]|null $value okunacak sayfa adları */
+    /** @param string|string[]|null $value names of the sheets to read */
     public function setLoadSheetsOnly($value = null)
     {
         if ($value === null) {
@@ -128,9 +128,9 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
     }
 
     /**
-     * Dosyanın bellekte açılabileceği en büyük boy (bayt). Küçücük ama açılınca gigabaytlar tutan
-     * dosyalara karşıdır; aşılırsa PHPExcel_Reader_Exception fırlatılır. Varsayılan 2 GB'dir, ayrıca
-     * memory_limit her zaman geçerlidir.
+     * Largest size the file may take up in memory once expanded (bytes). Protects against tiny files that hold
+     * gigabytes; PHPExcel_Reader_Exception is thrown when it is exceeded. The default is 2 GB, and memory_limit
+     * always applies as well.
      */
     public function setMaxExpandedSize(?int $bytes): self
     {
@@ -139,7 +139,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this;
     }
 
-    /** Motorun okuma seçenekleri. */
+    /** Read options for the engine. */
     protected function options(): array
     {
         $options = ['dataOnly' => $this->readDataOnly, 'emptyCells' => $this->readEmptyCells];
@@ -159,7 +159,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $options;
     }
 
-    /** Uzantıya değil içeriğe bakar. */
+    /** Looks at the content, not at the extension. */
     public function canRead($pFilename)
     {
         if (!Files::exists((string) $pFilename)) {
@@ -174,7 +174,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->loadString(Files::read((string) $pFilename));
     }
 
-    /** Dosya yerine içeriğinden okur (yüklenen dosya, veritabanı alanı...). */
+    /** Reads from the content instead of a file (an uploaded file, a database field...). */
     public function loadString(string $data): PHPExcel
     {
         $book = Book::open($data, static::FORMAT, $this->options());
@@ -185,7 +185,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return PHPExcel::wrap($book);
     }
 
-    /** @return string[] hücreler okunmadan sayfa adları */
+    /** @return string[] sheet names, without reading the cells */
     public function listWorksheetNames($pFilename)
     {
         $data = Files::read((string) $pFilename);
@@ -204,7 +204,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         foreach ($reader->load($pFilename)->getAllSheets() as $sheet) {
             [, , $columns, $rows] = $sheet->native()->getDimension();
             if ($columns === 1 && $rows === 1 && !$sheet->cellExists('A1')) {
-                $rows = 0;  // boş sayfa
+                $rows = 0;  // empty sheet
             }
             $info[] = [
                 'worksheetName' => $sheet->getTitle(),
@@ -218,7 +218,10 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $info;
     }
 
-    /** XML'de belge türü tanımı (DOCTYPE) varsa istisna fırlatır; dış varlık saldırıları buradan gelir. */
+    /**
+     * Throws if the XML contains a document type definition (DOCTYPE); that is where external entity attacks
+     * come from.
+     */
     public function securityScan($xml)
     {
         if (preg_match('/<\0?!\0?D\0?O\0?C\0?T\0?Y\0?P\0?E/i', $xml)) {
@@ -233,7 +236,7 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
         return $this->securityScan(Files::read((string) $filestream));
     }
 
-    /** Okunan sayfayı, verilen kitabın $sheetIndex sırasındaki sayfasına yazar. */
+    /** Writes the sheet that was read to the sheet at position $sheetIndex of the given workbook. */
     protected function copyValues(PHPExcel_Worksheet $from, PHPExcel $into, int $sheetIndex, int $rowOffset = 0): PHPExcel
     {
         while ($into->getSheetCount() <= $sheetIndex) {
@@ -249,13 +252,13 @@ abstract class PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
     }
 }
 
-/** .xlsx ve .xlsm */
+/** .xlsx and .xlsm */
 class PHPExcel_Reader_Excel2007 extends PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
     protected const FORMAT = 'Xlsx';
 }
 
-/** .xls (Excel 97-2003; Excel 5/95 dosyaları değerleriyle açılır) */
+/** .xls (Excel 97-2003; Excel 5/95 files open with their values) */
 class PHPExcel_Reader_Excel5 extends PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
     protected const FORMAT = 'Xls';
@@ -266,7 +269,7 @@ class PHPExcel_Reader_OOCalc extends PHPExcel_Reader_Abstract implements PHPExce
 {
     protected const FORMAT = 'Ods';
 
-    /** Sayfaların yalnızca değerlerini, var olan kitabın aynı sıradaki sayfalarına yazar. */
+    /** Writes only the values of the sheets, to the sheets at the same positions in an existing workbook. */
     public function loadIntoExisting($pFilename, PHPExcel $objPHPExcel)
     {
         foreach ($this->load($pFilename)->getAllSheets() as $index => $sheet) {
@@ -280,8 +283,8 @@ class PHPExcel_Reader_OOCalc extends PHPExcel_Reader_Abstract implements PHPExce
 /**
  * .csv
  *
- * PHPExcel'den farkı: "=" ile başlayan alanlar formül olmaz, metin kalır (CSV çoğunlukla dışarıdan
- * gelir) ve kodlama belirtilmezse UTF-8 olmayan dosyalar Türkçe Windows (1254) sayılır.
+ * Differs from PHPExcel in that fields starting with "=" stay text instead of becoming formulas (a CSV mostly
+ * comes from outside), and files that are not UTF-8 are read as windows-1252 if no encoding is given.
  */
 class PHPExcel_Reader_CSV extends PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
@@ -322,7 +325,7 @@ class PHPExcel_Reader_CSV extends PHPExcel_Reader_Abstract implements PHPExcel_R
         return $this->delimiter;
     }
 
-    /** null: içerikten bulunur (virgül, noktalı virgül, sekme ya da dikey çizgi). */
+    /** null: detected from the content (comma, semicolon, tab or vertical bar). */
     public function setDelimiter($pValue = ',')
     {
         $this->delimiter = $pValue;
@@ -354,7 +357,7 @@ class PHPExcel_Reader_CSV extends PHPExcel_Reader_Abstract implements PHPExcel_R
         return $this;
     }
 
-    /** true: art arda yüklenen dosyalar birbirinin altına eklenir. */
+    /** true: files loaded one after another are appended below each other. */
     public function setContiguous($contiguous = false)
     {
         $this->contiguous = (bool) $contiguous;
@@ -380,14 +383,14 @@ class PHPExcel_Reader_CSV extends PHPExcel_Reader_Abstract implements PHPExcel_R
         if ($this->inputEncoding !== null && !preg_match('/^UTF-?8$/i', $this->inputEncoding)) {
             $data = PHPExcel_Shared_String::ConvertEncoding($data, 'UTF-8', $this->inputEncoding);
         }
-        // Ayracı dosyanın kendisi bildiriyorsa ("sep=;") motor onu kullanır.
+        // If the file itself states its delimiter ("sep=;"), the engine uses that.
         $declared = preg_match('/^(?:\xEF\xBB\xBF)?sep=[^\r\n]\r?\n/i', $data) === 1;
         $options = ['delimiter' => $declared ? '' : (string) $this->delimiter, 'enclosure' => $this->enclosure, 'convert' => 'data'] + $this->options();
         $book = Book::open($data, self::FORMAT, $options);
         $book->native->getSheet(0)->setTitle('Worksheet');
         $excel = PHPExcel::wrap($book);
         if (PHPExcel_Cell::engineType() !== '') {
-            // Özel değer bağlayıcı: her alan ona sorulur.
+            // Custom value binder: it is asked about every field.
             $sheet = $excel->getActiveSheet();
             foreach ($sheet->native()->getCells() as $coordinate) {
                 $cell = $sheet->getCell($coordinate);
@@ -423,7 +426,7 @@ class PHPExcel_Reader_CSV extends PHPExcel_Reader_Abstract implements PHPExcel_R
     }
 }
 
-/** Yeni sürümü olmayan eski biçimler: sınıf adları durur, dosya açılmaz. */
+/** Old formats without a newer version: the class names exist but the files are not opened. */
 abstract class PHPExcel_Reader_Unsupported extends PHPExcel_Reader_Abstract
 {
     public function canRead($pFilename)
@@ -442,12 +445,12 @@ abstract class PHPExcel_Reader_Unsupported extends PHPExcel_Reader_Abstract
     }
 }
 
-/** @internal desteklenmiyor */
+/** @internal not supported */
 class PHPExcel_Reader_SYLK extends PHPExcel_Reader_Unsupported implements PHPExcel_Reader_IReader
 {
 }
 
-/** @internal desteklenmiyor */
+/** @internal not supported */
 class PHPExcel_Reader_Gnumeric extends PHPExcel_Reader_Unsupported implements PHPExcel_Reader_IReader
 {
 }

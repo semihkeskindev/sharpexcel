@@ -1,5 +1,5 @@
-// Bozuk ve kötü niyetli dosyalar: okuyucu ya açmalı ya da sharpexcel::Exception fırlatmalı;
-// çökmemeli, asılı kalmamalı, aşırı bellek istememeli.
+// Damaged and malicious files: the reader has to open them or throw sharpexcel::Exception;
+// it must not crash, hang or ask for excessive memory.
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -20,7 +20,7 @@ namespace {
 std::string sample(FileFormat format) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t r = 1; r <= 30; ++r) s.setCellValue(1, r, "metin " + std::to_string(r)).setCellValue(2, r, r * 1.5).setCellValue(3, r, "=B" + std::to_string(r) + "*2");
+    for (std::uint32_t r = 1; r <= 30; ++r) s.setCellValue(1, r, "text " + std::to_string(r)).setCellValue(2, r, r * 1.5).setCellValue(3, r, "=B" + std::to_string(r) + "*2");
     s.getStyle("A1:C1").getFont().setBold();
     s.mergeCells("E1:F2");
     s.getComment("A1") = Comment("not");
@@ -33,7 +33,7 @@ std::string sample(FileFormat format) {
     return IOFactory::createWriter(wb, format)->saveToMemory();
 }
 
-/// true: okundu, false: anlaşılır istisna. Başka her sonuç test hatasıdır.
+/// true: it was read, false: an understandable exception. Anything else is a test failure.
 bool survives(FileFormat format, const std::string& data) {
     try {
         const auto wb = IOFactory::createReader(format)->loadFromMemory(data);
@@ -61,8 +61,8 @@ void mutate(std::string& data, std::mt19937& random) {
     }
 }
 
-/// Zip içindeki XML'leri açıp bozar ve yeniden paketler; böylece CRC denetimi değil,
-/// biçim okuyucusunun kendisi sınanır.
+/// Unpacks the XML files in a zip, damages them and packs them again, so that the format reader itself is
+/// tested and not the CRC check.
 std::string mutatePackage(const std::string& archive, std::mt19937& random) {
     const zip::ZipReader reader(archive);
     const std::size_t target = random() % reader.names().size();
@@ -77,7 +77,7 @@ std::string mutatePackage(const std::string& archive, std::mt19937& random) {
 
 }  // namespace
 
-TEST(bozuk_paketler) {
+TEST(damaged_packages) {
     std::mt19937 random(42);
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Ods}) {
         const std::string original = sample(format);
@@ -93,7 +93,7 @@ TEST(bozuk_paketler) {
     }
 }
 
-TEST(bozuk_xls) {
+TEST(damaged_xls) {
     std::mt19937 random(43);
     const std::string original = sample(FileFormat::Xls);
     const std::string workbook = ole::Reader(original).read("Workbook");
@@ -111,20 +111,20 @@ TEST(bozuk_xls) {
     CHECK(opened > 0 && opened < 1500);
 }
 
-TEST(kesik_dosyalar) {
+TEST(truncated_files) {
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods}) {
         const std::string original = sample(format);
         for (std::size_t n = 0; n < original.size(); n += 1 + original.size() / 60) survives(format, original.substr(0, n));
         THROWS(IOFactory::createReader(format)->loadFromMemory(""), Exception);
-        THROWS(IOFactory::createReader(format)->loadFromMemory("bu bir tablo değil"), Exception);
+        THROWS(IOFactory::createReader(format)->loadFromMemory("this is not a spreadsheet"), Exception);
     }
 }
 
-TEST(yanlis_bicim) {
+TEST(wrong_format) {
     THROWS(XlsxReader().loadFromMemory(sample(FileFormat::Xls)), ReaderException);
     THROWS(XlsReader().loadFromMemory(sample(FileFormat::Xlsx)), ReaderException);
     THROWS(OdsReader().loadFromMemory(sample(FileFormat::Xlsx)), ReaderException);
-    // Şifreli xlsx, OLE kabı içindedir; hata bunu söylemeli.
+    // An encrypted xlsx is inside an OLE container; the error has to say so.
     try {
         XlsxReader().loadFromMemory(ole::write({{"EncryptedPackage", std::string(5000, 'x')}, {"EncryptionInfo", "x"}}));
         CHECK(false);
@@ -133,8 +133,8 @@ TEST(yanlis_bicim) {
     }
 }
 
-TEST(kotu_niyetli_icerik) {
-    // Küçük dosyada devasa tekrar sayıları belleği tüketmemeli.
+TEST(malicious_content) {
+    // Huge repeat counts in a small file must not use up the memory.
     zip::ZipWriter ods;
     ods.add("mimetype", "application/vnd.oasis.opendocument.spreadsheet", false);
     ods.add("content.xml",
@@ -144,12 +144,12 @@ TEST(kotu_niyetli_icerik) {
             "<text:p>1</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>");
     THROWS(OdsReader().loadFromMemory(ods.finish()), ReaderException);
 
-    // İç içe varlık tanımları (billion laughs) açılmaz.
+    // Nested entity definitions (billion laughs) are not expanded.
     zip::ZipWriter xlsx;
     xlsx.add("xl/workbook.xml", "<!DOCTYPE a [<!ENTITY b \"xxxxxxxxxx\"><!ENTITY c \"&b;&b;&b;&b;&b;&b;\">]><workbook><sheets><sheet name=\"&c;\" sheetId=\"1\"/></sheets></workbook>");
     survives(FileFormat::Xlsx, xlsx.finish());
 
-    // Derin iç içe formül yığını taşırmaz.
+    // A deeply nested formula does not overflow the stack.
     Workbook wb;
     std::string deep = "=1";
     for (int i = 0; i < 20000; ++i) deep = "=(" + deep.substr(1) + ")";
@@ -165,7 +165,8 @@ double seconds(const std::function<void()>& work) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-/// Tek hesabın en uzun süresi (sn); aşılması bitmeyen ya da karesel bir döngü demektir. SHARPEXCEL_SABIR ile değişir.
+/// Longest time for a single calculation (s); exceeding it means an endless or quadratic loop. Can be changed
+/// with SHARPEXCEL_PATIENCE.
 #if defined(__SANITIZE_ADDRESS__)
 constexpr double kSlowdown = 10;
 #elif defined(__has_feature)
@@ -173,20 +174,21 @@ constexpr double kSlowdown = __has_feature(address_sanitizer) ? 10 : 1;
 #else
 constexpr double kSlowdown = 1;
 #endif
-const double kPatience = (std::getenv("SHARPEXCEL_SABIR") ? std::atof(std::getenv("SHARPEXCEL_SABIR")) : 20) * kSlowdown;
+const double kPatience = (std::getenv("SHARPEXCEL_PATIENCE") ? std::atof(std::getenv("SHARPEXCEL_PATIENCE")) : 20) * kSlowdown;
 
 }  // namespace
 
-// Bütün işlevler, her tür bağımsız değişkenle. Uzun koşu için: SHARPEXCEL_TARAMA=3000 ./sharpexcel_tests her_islev
-TEST(her_islev_her_degerle) {
+// Every function with every kind of argument. For a long run: SHARPEXCEL_ROUNDS=3000 ./sharpexcel_tests
+// every_function
+TEST(every_function_with_every_value) {
     static constexpr const char* kValues[] = {
         "1", "0", "-1", "2.5", "3", "10", "1E+300", "-1E+300", "1E-300", "9007199254740993", "2147483647", "-2147483648", "4294967296", "1E+9",
         "32768", "0.5", "1%", "\"\"", "\"a\"", "\"5\"", "\" 1 \"", "\"A1\"", "\"*\"", "\"R1C1\"", "\"dd.mm.yyyy\"", "\"2026-12-24\"", "\"1+2i\"",
         "\"FF\"", "\"<>\"", "TRUE", "FALSE", "NA()", "1/0", "#REF!", "", "A1", "B3", "E9", "F1", "A1:C4", "A1:A4", "A2:C2", "A:A", "1:1", "A1:XFD1048576",
-        "E5:F9", "{1,2;3,4}", "{1}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)", "S2!A1", "Yok!A1", "Sheet1:S2!A1", "A1:C4 B2:B9", "A1 C9",
-        "ALAN", "SABIT", "YOKAD", "YOKFN(1)", "BENIM(1,A1:B2)", "INDIRECT(\"A1:B2\")", "OFFSET(A1,1,1,2,2)", "ROW(A1:A3)", "A1:A3*2",
+        "E5:F9", "{1,2;3,4}", "{1}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)", "S2!A1", "Missing!A1", "Sheet1:S2!A1", "A1:C4 B2:B9", "A1 C9",
+        "AREA", "CONSTANT", "NOSUCHNAME", "NOSUCHFN(1)", "MINE(1,A1:B2)", "INDIRECT(\"A1:B2\")", "OFFSET(A1,1,1,2,2)", "ROW(A1:A3)", "A1:A3*2",
         "TRANSPOSE(A1:C2)", "IF({1,0},A1:A2,B1:B2)", "MMULT(A1:B2,{1E+300,-1E+300;1E+300,1E+300})", "46015", "2958465", "2958466", "-46015", "-A1:A3"};
-    const char* const request = std::getenv("SHARPEXCEL_TARAMA");
+    const char* const request = std::getenv("SHARPEXCEL_ROUNDS");
     const int rounds = request ? std::max(1, std::atoi(request)) : 12;
     std::mt19937 random(static_cast<std::mt19937::result_type>(rounds));
 
@@ -195,10 +197,10 @@ TEST(her_islev_her_degerle) {
     s.setCellValue("A1", 1).setCellValue("B1", "bir").setCellValue("C1", true).setCellValue("A2", 2).setCellValue("B2", 5).setCellValue("A3", 3);
     s.setCellValue("B3", "=1/0").setCellValue("C3", "=A1+1").setCellValue("A4", "=NA()").setCellValue("B4", -4.5).setCellValue("C4", "1E+300");
     wb.createSheet("S2").setCellValue("A1", 7);
-    wb.addDefinedName({"ALAN", "Sheet1!$A$1:$B$2"});
-    wb.addDefinedName({"SABIT", "5"});
+    wb.addDefinedName({"AREA", "Sheet1!$A$1:$B$2"});
+    wb.addDefinedName({"CONSTANT", "5"});
     Calculation& calculation = wb.getCalculation();
-    calculation.registerFunction("BENIM", 0, -1, [](const std::vector<CellArray>& a) { return CellValue(static_cast<double>(a.size())); });
+    calculation.registerFunction("MINE", 0, -1, [](const std::vector<CellArray>& a) { return CellValue(static_cast<double>(a.size())); });
 
     int done = 0;
     for (const std::string& name : Calculation::getFunctionNames()) {
@@ -209,7 +211,7 @@ TEST(her_islev_her_degerle) {
                 std::string formula = "=" + name + "(";
                 for (int i = 0; i < count; ++i) {
                     if (i) formula += ",";
-                    // Küçük tamsayılar: ALTTOPLAM, TOPLAMA, HAFTANINGÜNÜ gibi işlevlerin kodları
+                    // Small integers: the codes of functions such as SUBTOTAL, AGGREGATE and WEEKDAY
                     if (random() % 4 == 0) formula += std::to_string(random() % 21 + (random() % 5 == 0 ? 100 : 0));
                     else formula += kValues[random() % std::size(kValues)];
                 }
@@ -224,15 +226,16 @@ TEST(her_islev_her_degerle) {
                     }
                 });
                 ++done;
-                if (took > kPatience) check::fail(__FILE__, __LINE__, formula + " " + std::to_string(took) + " sn sürdü");
+                if (took > kPatience) check::fail(__FILE__, __LINE__, formula + " " + std::to_string(took) + " s");
             }
         }
     }
     CHECK(done > 5000);
 }
 
-// Her işlev kendi içine 199 kat gömülünce de yığın taşmaz, iç istisna dışarı sızmaz.
-TEST(derin_formuller) {
+// The stack does not overflow, and no internal exception leaks out, even when a function is nested 199 times in
+// itself.
+TEST(deep_formulas) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", "=1+1").setCellValue("B1", "=A1+1");
@@ -260,14 +263,15 @@ TEST(derin_formuller) {
     wb.getCalculation().clearCache();
     EQUAL(wb.getCalculation().calculate(deep, s), CellValue(6));
     EQUAL(s.setCellValue("C1", deep).getCell("C1").getCalculatedValue(), CellValue(6));
-    // Birbirini INDIRECT ile çağıran derin formüller: görünmeyen zincir de çözülür.
+    // Deep formulas that call each other with INDIRECT: the invisible chain is resolved too.
     for (int r = 1; r <= 300; ++r)
         s.setCellValue(5, static_cast<std::uint32_t>(r), r == 300 ? "=1" : "=" + repeat("IF(TRUE,", 100) + "INDIRECT(\"E" + std::to_string(r + 1) + "\")+1" + repeat(")", 100));
     EQUAL(s.getCell("E1").getCalculatedValue(), CellValue(300));
 }
 
-// Hesaplanamayan hücre bir kez denenir. Saklanmadığında aşağıdakilerin her biri satır sayısının karesiyle uzuyordu.
-TEST(hatali_hucre_zinciri) {
+// A cell that cannot be calculated is tried once. Without remembering it, each of these would take time
+// quadratic in the number of rows.
+TEST(chains_of_broken_cells) {
     const auto chain = [](const std::string& first, std::uint32_t rows) {
         auto wb = std::make_unique<Workbook>();
         Worksheet& s = wb->getActiveSheet();
@@ -278,13 +282,13 @@ TEST(hatali_hucre_zinciri) {
     for (const std::string first : {"=A1", "=A20000", "=1+", "=INDIRECT(\"A20000\")", "=PI(1)"}) {
         const auto wb = chain(first, 20000);
         const double took = seconds([&] { IOFactory::createWriter(*wb, FileFormat::Csv)->saveToMemory(); });
-        if (took > kPatience) check::fail(__FILE__, __LINE__, first + " " + std::to_string(took) + " sn sürdü");
+        if (took > kPatience) check::fail(__FILE__, __LINE__, first + " " + std::to_string(took) + " s");
         THROWS(wb->getActiveSheet().getCell("A20000").getCalculatedValue(), CalculationException);
         THROWS(wb->getActiveSheet().getCell("A1").getCalculatedValue(), CalculationException);
-        wb->getActiveSheet().setCellValue("A1", 1);  // düzeltilince hepsi hesaplanır
+        wb->getActiveSheet().setCellValue("A1", 1);  // once it is fixed, all of them are calculated
         EQUAL(wb->getActiveSheet().getCell("A20000").getCalculatedValue(), CellValue(20000));
     }
-    // Bozuk dizi formülünün kapladığı her hücre, bozuk adı kullanan her hücre
+    // Every cell covered by a broken array formula, every cell that uses a broken name
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     std::string deep = "=";
@@ -292,17 +296,17 @@ TEST(hatali_hucre_zinciri) {
     deep += "1" + std::string(150, ')');
     s.setArrayFormula("A1:A60000", deep);
     for (std::uint32_t r = 1; r <= 60000; ++r) s.getCell(1, r);
-    wb.addDefinedName({"BOZUK", deep.substr(1)});
-    for (std::uint32_t r = 1; r <= 60000; ++r) s.setCellValue(3, r, "=BOZUK+1");
+    wb.addDefinedName({"BROKEN", deep.substr(1)});
+    for (std::uint32_t r = 1; r <= 60000; ++r) s.setCellValue(3, r, "=BROKEN+1");
     CHECK(seconds([&] { IOFactory::createWriter(wb, FileFormat::Ods)->saveToMemory(); }) < kPatience);
 }
 
-// Döngü hatası yalnızca gerçekten döngüde olan hücreye yazılır.
-TEST(dongu_ve_secilmeyen_kol) {
+// A loop error is only reported for cells that really are in a loop.
+TEST(loops_and_branches_not_taken) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     const auto value = [&](const char* cell) { return s.getCell(cell).getCalculatedValue(); };
-    // Seçilmeyen koldaki bozuk ya da döngüsel hücre sonucu etkilemez.
+    // A broken or circular cell in the branch that is not taken does not affect the result.
     s.setCellValue("A1", "=IF(TRUE,1,B1)").setCellValue("B1", "=A1+1");
     EQUAL(value("B1"), CellValue(2));
     EQUAL(value("A1"), CellValue(1));
@@ -311,13 +315,14 @@ TEST(dongu_ve_secilmeyen_kol) {
     THROWS(value("C3"), CalculationException);
     THROWS(value("C2"), CalculationException);
     EQUAL(value("C1"), CellValue(5));
-    // D1, E1'i görünmeden ister; E1'in kullanmadığı E2 ise D1'i. E2 önce döngüde sanılır, sonra hesaplanır.
+    // D1 requests E1 invisibly, and E2, which E1 does not use, requests D1. E2 looks circular at first and is
+    // calculated later.
     for (const auto& order : {std::vector<const char*>{"D1", "E1", "E2"}, {"E2", "D1", "E1"}, {"E1", "E2", "D1"}}) {
         wb.getCalculation().clearCache();
         s.setCellValue("D1", "=INDIRECT(\"E1\")").setCellValue("E1", "=IF(TRUE,1,E2)").setCellValue("E2", "=D1+1");
         for (const char* cell : order) EQUAL(value(cell), CellValue(std::string(cell) == "E2" ? 2 : 1));
     }
-    // Gerçek döngü, nereden bakılırsa bakılsın döngüdür; ona bağlı hücreler de hesaplanmaz.
+    // A real loop is a loop from wherever you look at it; cells that depend on it are not calculated either.
     s.setCellValue("G1", "=G2+1").setCellValue("G2", "=INDIRECT(\"G3\")").setCellValue("G3", "=G1").setCellValue("G4", "=G2").setCellValue("G5", "=IF(FALSE,G4,7)");
     for (const char* cell : {"G4", "G2", "G5", "G1", "G3", "G4"}) {
         if (std::string(cell) == "G5") EQUAL(value(cell), CellValue(7));
@@ -327,23 +332,24 @@ TEST(dongu_ve_secilmeyen_kol) {
     EQUAL(value("G4"), CellValue(4));
 }
 
-// Birbirini yüzlerce kez kullanan birkaç ad ("billion laughs"ın formül hali) sonsuza dek açılmaz.
-TEST(katlanan_adlar) {
+// A few names that use each other hundreds of times (the formula version of "billion laughs") are not expanded
+// forever.
+TEST(multiplying_names) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     for (int i = 0; i < 12; ++i) {
         std::string formula = "1";
-        for (int k = 0; k < 60; ++k) formula += "+KATMAN_" + std::to_string(i + 1);
-        wb.addDefinedName({"KATMAN_" + std::to_string(i), i == 11 ? "1" : formula});
+        for (int k = 0; k < 60; ++k) formula += "+LAYER_" + std::to_string(i + 1);
+        wb.addDefinedName({"LAYER_" + std::to_string(i), i == 11 ? "1" : formula});
     }
-    s.setCellValue("A1", "=KATMAN_0");
-    s.setCellValue("A2", "=KATMAN_10");
+    s.setCellValue("A1", "=LAYER_0");
+    s.setCellValue("A2", "=LAYER_10");
     CHECK(seconds([&] { THROWS(s.getCell("A1").getCalculatedValue(), CalculationException); }) < kPatience);
     EQUAL(s.getCell("A2").getCalculatedValue(), CellValue(61));
 }
 
-// Tekrar eden bulguların kısa hali
-TEST(eksik_ya_da_uygunsuz_arguman) {
+// Short versions of recurring findings
+TEST(missing_or_unsuitable_arguments) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", 3).setCellValue("A2", 1).setCellValue("A3", 2);
@@ -358,13 +364,13 @@ TEST(eksik_ya_da_uygunsuz_arguman) {
     EQUAL(result("=VLOOKUP(5,1,1)"), CellValue(1));
     EQUAL(result("=CELL(3)"), CellValue(ErrorCode::Value));
     EQUAL(result("=REPT(\"\",2147483647)"), CellValue(""));
-    // Taşan ara sonuç NaN olur; sıralamaya ve döngü koşuluna hiç ulaşmamalı.
+    // An intermediate result that overflows becomes NaN; it must never reach a sort or a loop condition.
     EQUAL(result("=SMALL(MMULT({1E+300,1E+300;1E+300,1E+300},{1E+300,1;-1E+300,1}),1)"), CellValue(ErrorCode::Num));
     EQUAL(result("=LCM(1E+300,7)"), CellValue(ErrorCode::Num));
     EQUAL(result("=GCD(1E+300,7)"), CellValue(ErrorCode::Num));
     EQUAL(result("=LCM(4,6)"), CellValue(12));
     EQUAL(result("=ROUND(5,-2147483647)"), CellValue(0));
-    // Excel'in tarih aralığı dışındaki günler
+    // Days outside Excel's date range
     for (const char* formula : {"=ACCRINTM(1,1E+300,0.1,1000,1)", "=ACCRINT(1,2,1E+300,0.1,1000,1,1)", "=PRICEMAT(1,1E+300,1,0.1,0.1,1)", "=YIELDMAT(1,1E+300,1,0.1,100,1)",
                                 "=DISC(1,1E+300,97,100,1)", "=COUPNUM(1,1E+300,4)", "=EDATE(1E+300,1)", "=EOMONTH(2958466,0)", "=DAYS(1E+300,1)", "=YEARFRAC(1,1E+300,1)",
                                 "=BINOM.INV(1E+300,0.5,0.5)", "=CUMIPMT(1,1E+300,1,1E+300,1E+300,0)", "=WORKDAY(1,2147483647)", "=WORKDAY(1000,-5000)"})
@@ -373,8 +379,9 @@ TEST(eksik_ya_da_uygunsuz_arguman) {
 
 namespace {
 
-/// Formüllerin en yalın yorumu: her hücre baştan, saklanan hiçbir şeye bakmadan hesaplanır.
-/// Boş sonuç: bozuk formüle ya da döngüye rastlandı.
+/// The plainest interpretation of formulas: every cell is calculated from scratch without looking at anything
+/// stored.
+/// Empty result: a broken formula or a loop was found.
 struct PlainModel {
     struct Rule {
         enum Kind { Constant, Add, Choose, Hidden, Sum, Broken, Name } kind = Constant;
@@ -434,10 +441,10 @@ struct PlainModel {
 
 }  // namespace
 
-// Motorun sakladığı sonuç ve hatalar, hangi hücreden başlanırsa başlansın yalın yorumla aynı olmalı.
-TEST(rastgele_bagimliliklar) {
+// The results and errors kept by the engine must equal the plain interpretation, whichever cell it starts from.
+TEST(random_dependencies) {
     std::mt19937 random(7);
-    const char* const request = std::getenv("SHARPEXCEL_TARAMA");
+    const char* const request = std::getenv("SHARPEXCEL_ROUNDS");
     const int graphs = request ? 100 * std::max(1, std::atoi(request)) : 3000;
     int failing = 0, computed = 0;
     for (int g = 0; g < graphs; ++g) {
@@ -474,7 +481,7 @@ TEST(rastgele_bagimliliklar) {
                 if (actual == expected) continue;
                 std::string all;
                 for (int k = 0; k < n; ++k) all += " A" + std::to_string(k + 1) + model.formula(k);
-                check::fail(__FILE__, __LINE__, "A" + std::to_string(i + 1) + " → " + (actual ? std::to_string(*actual) : "hata") + ", beklenen " + (expected ? std::to_string(*expected) : "hata") + ":" + all);
+                check::fail(__FILE__, __LINE__, "A" + std::to_string(i + 1) + " → " + (actual ? std::to_string(*actual) : "error") + ", expected " + (expected ? std::to_string(*expected) : "error") + ":" + all);
                 return;
             }
         }

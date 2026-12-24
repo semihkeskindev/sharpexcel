@@ -49,7 +49,7 @@ std::uint32_t crc32(std::string_view data, std::uint32_t crc) noexcept {
     return ~crc;
 }
 
-// --- Ortak tablolar ------------------------------------------------------------
+// --- Shared tables -------------------------------------------------------------
 
 namespace {
 
@@ -76,7 +76,7 @@ constexpr std::uint32_t reverseBits(std::uint32_t code, int length) noexcept {
 
 }  // namespace
 
-// --- Açma ------------------------------------------------------------------------
+// --- Decompression ---------------------------------------------------------------
 
 namespace {
 
@@ -84,7 +84,7 @@ namespace {
     throw ReaderException(std::string("Corrupt deflate stream: ") + reason);
 }
 
-/// Kanonik Huffman çözücü: 10 bite kadar tek tablo bakışı, uzun kodlarda bit bit arama.
+/// Canonical Huffman decoder: a single table lookup for up to 10 bits, a bit-by-bit search for longer codes.
 class Huffman {
 public:
     void build(const std::uint8_t* lengths, int count) {
@@ -117,7 +117,7 @@ public:
         }
     }
 
-    /// Sembolü ve tükettiği bit sayısını verir; geçersiz kodda length = 0.
+    /// Returns the symbol and the number of bits it used; length = 0 for an invalid code.
     int decode(std::uint64_t bits, int& length) const noexcept {
         const std::uint16_t entry = fast_[bits & ((1u << kFastBits) - 1)];
         if (entry != 0) {
@@ -153,7 +153,7 @@ public:
     explicit BitReader(std::string_view data) noexcept
         : p_(reinterpret_cast<const std::uint8_t*>(data.data())), end_(p_ + data.size()) {}
 
-    /// En az 48 bit hazır eder; girdi bittiyse kalan bitler sıfır sayılır.
+    /// Makes at least 48 bits available; bits past the end of the input count as zero.
     void refill() noexcept {
         while (count_ <= 56) {
             if (p_ < end_) {
@@ -183,14 +183,14 @@ private:
     const std::uint8_t* end_;
     std::uint64_t buffer_ = 0;
     int count_ = 0;
-    int padding_ = 0;  ///< tampondaki, gerçekte var olmayan bit sayısı
+    int padding_ = 0;  ///< number of bits in the buffer that do not really exist
 };
 
 }  // namespace
 
 namespace {
 
-/// Sabit Huffman kodları (RFC 1951 §3.2.6); her blokta yeniden kurulmaz.
+/// Fixed Huffman codes (RFC 1951 §3.2.6); not rebuilt for every block.
 struct FixedCodes {
     Huffman literals, distances;
     FixedCodes() {
@@ -209,7 +209,7 @@ const FixedCodes& fixedCodes() {
 }  // namespace
 
 std::string inflate(std::string_view input, std::size_t expectedSize) {
-    // Deflate en fazla ~1032 kat açılabilir; başlıktaki uydurma boyutlara kanmıyoruz.
+    // Deflate can expand at most about 1032 times; do not fall for made-up sizes in the header.
     if (expectedSize / 1032 > input.size() + 1) corrupt("implausible uncompressed size");
     std::string out(expectedSize, '\0');
     char* const dst = out.data();
@@ -235,7 +235,7 @@ std::string inflate(std::string_view input, std::size_t expectedSize) {
         }
         if (type == 3) corrupt("invalid block type");
 
-        poll(64);  // on bitlik boş bloklar bile tablo kurdurur
+        poll(64);  // even empty blocks of ten bits make the decoder build tables
         const bool isFixed = type == 1;
         if (!isFixed) {
             std::uint8_t lengths[320] = {};
@@ -293,7 +293,7 @@ std::string inflate(std::string_view input, std::size_t expectedSize) {
             if (symbol == 256) break;
             symbol -= 257;
             if (symbol >= 29) corrupt("invalid length code");
-            // Uzunluk + mesafe en çok 15+5+15+13 = 48 bit; bir refill yeter.
+            // Length + distance take at most 15+5+15+13 = 48 bits; one refill is enough.
             std::uint64_t bits = in.peek();
             const std::size_t length = kLengthBase[symbol] + (bits & ((1u << kLengthExtra[symbol]) - 1));
             in.skip(kLengthExtra[symbol]);
@@ -323,14 +323,14 @@ std::string inflate(std::string_view input, std::size_t expectedSize) {
     return out;
 }
 
-// --- Sıkıştırma --------------------------------------------------------------------
+// --- Compression -------------------------------------------------------------------
 
 namespace {
 
 constexpr std::size_t kWindow = 32768;
 constexpr std::size_t kBlock = 1 << 17;
 constexpr int kHashBits = 15;
-constexpr int kMinMatch = 4;  // 4 baytlık karma; XML'de 3 baytlık eşleşmeler kazandırmıyor
+constexpr int kMinMatch = 4;  // hash of 4 bytes; matches of 3 bytes do not pay off in XML
 constexpr int kMaxMatch = 258;
 constexpr int kNiceLength = 128;
 constexpr int kLazyLimit = 32;
@@ -365,7 +365,7 @@ inline int distanceCode(std::uint32_t distance) noexcept {
     return 2 * n + static_cast<int>((d >> (n - 1)) & 1);
 }
 
-/// Sıklıklardan en çok maxLength bitlik kod uzunlukları üretir (Kraft eşitliği sağlanır).
+/// Produces code lengths of at most maxLength bits from the frequencies (the Kraft equality holds).
 void buildLengths(const std::uint32_t* frequency, int count, int maxLength, std::uint8_t* lengths) {
     struct Leaf {
         std::uint32_t weight;
@@ -376,7 +376,7 @@ void buildLengths(const std::uint32_t* frequency, int count, int maxLength, std:
     for (int i = 0; i < count; ++i) {
         if (frequency[i] > 0) leaves.push_back({frequency[i], i});
     }
-    // Çözücüler tek sembollü ağaçta da 1 bitlik geçerli kod bekler.
+    // Decoders expect a valid 1-bit code even in a tree with a single symbol.
     for (int i = 0; leaves.size() < 2; ++i) {
         const bool used = !leaves.empty() && leaves.front().symbol == i;
         if (!used) leaves.push_back({1, i});
@@ -385,7 +385,7 @@ void buildLengths(const std::uint32_t* frequency, int count, int maxLength, std:
         return a.weight != b.weight ? a.weight < b.weight : a.symbol < b.symbol;
     });
 
-    // İki kuyruklu Huffman kurulumu.
+    // Huffman construction with two queues.
     const std::size_t n = leaves.size();
     std::vector<std::uint64_t> weight(2 * n - 1);
     std::vector<std::size_t> parent(2 * n - 1);
@@ -408,7 +408,7 @@ void buildLengths(const std::uint32_t* frequency, int count, int maxLength, std:
         depth[i] = depth[parent[i]] + 1;
         if (i < n) ++perLength[static_cast<std::size_t>(std::min(depth[i], maxLength))];
     }
-    // Kırpılan uzunluklar kod uzayını aştıysa daha kısa kodları uzatarak dengele.
+    // If the truncated lengths exceed the code space, restore the balance by lengthening shorter codes.
     std::uint64_t total = 0;
     for (int length = 1; length <= maxLength; ++length)
         total += static_cast<std::uint64_t>(perLength[static_cast<std::size_t>(length)]) << (maxLength - length);
@@ -540,8 +540,8 @@ void Deflater::compressBlock(bool last) {
         }
     };
 
-    // Bir adım ileriye bakan (lazy) eşleştirme: bir sonraki konumda daha uzun bir
-    // eşleşme varsa buradaki baytı düz yazıp onu tercih eder.
+    // Lazy matching, one step ahead: if the next position has a longer match, write this byte as a literal and
+    // prefer that one.
     Match pending;
     bool hasPending = false;
     while (position < end) {
@@ -578,7 +578,7 @@ void Deflater::compressBlock(bool last) {
 
     flushTokens({reinterpret_cast<const char*>(buffer_.data()) + history_, end - history_}, last);
 
-    // Sonraki blok için son 32 KB'yi başa taşı.
+    // Move the last 32 KB to the front for the next block.
     if (end > kWindow) {
         const std::size_t shift = end - kWindow;
         std::memmove(buffer_.data(), buffer_.data() + shift, kWindow);
@@ -603,7 +603,7 @@ void Deflater::flushTokens(std::string_view raw, bool last) {
     std::memcpy(lengths, literalLengths, static_cast<std::size_t>(literalCount));
     std::memcpy(lengths + literalCount, distanceLengths, static_cast<std::size_t>(distanceCount));
 
-    // Kod uzunluklarını 16/17/18 tekrar kodlarıyla sıkıştır.
+    // Compress the code lengths with the repeat codes 16/17/18.
     struct Run {
         std::uint8_t symbol, extra;
     };
@@ -648,7 +648,7 @@ void Deflater::flushTokens(std::string_view raw, bool last) {
     std::uint8_t fixedDistance[30];
     std::memset(fixedDistance, 5, sizeof fixedDistance);
 
-    // Üç blok türünden en küçüğünü seç.
+    // Choose the smallest of the three block types.
     std::uint64_t dynamicBits = 14 + 3u * static_cast<unsigned>(codeCount);
     for (const Run& run : runs)
         dynamicBits += codeLengths[run.symbol] + (run.symbol == 16 ? 2u : run.symbol == 17 ? 3u : run.symbol == 18 ? 7u : 0u);

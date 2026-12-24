@@ -1,4 +1,4 @@
-// Veritabanı fonksiyonları (DSUM, DCOUNT...) ve fonksiyon kayıt tablosu.
+// Database functions (DSUM, DCOUNT...) and the function registry.
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
@@ -12,8 +12,8 @@ namespace sharpexcel::calc {
 
 namespace {
 
-/// Veritabanında ölçüt tablosuna uyan satırların istenen sütundaki değerleri.
-/// Ölçüt tablosunda aynı satırdakiler VE, farklı satırlar VEYA ile bağlanır.
+/// Values in the requested column of the database rows that match the criteria table.
+/// Criteria on the same row are combined with AND, different rows with OR.
 std::vector<Value> select(const Call& c) {
     const Array data = c.array(0);
     const Array criteria = c.array(2);
@@ -44,7 +44,7 @@ std::vector<Value> select(const Call& c) {
         for (std::uint32_t k = 0; k < criteria.columns; ++k) {
             Value v = criteria.at(r, k);
             if (v.isEmpty()) continue;
-            // İşleçsiz metin "ile başlar" anlamına gelir.
+            // Text without an operator means "starts with".
             if (v.isString() && !v.string().empty() && std::string_view("=<>").find(v.string()[0]) == std::string_view::npos &&
                 !text::parseNumber(v.string()))
                 v = v.string() + "*";
@@ -119,7 +119,7 @@ std::vector<FunctionInfo> databaseFunctions() {
     };
 }
 
-// --- Kayıt tablosu ----------------------------------------------------------------------
+// --- Registry ---------------------------------------------------------------------------
 
 namespace {
 

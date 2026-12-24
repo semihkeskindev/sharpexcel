@@ -14,8 +14,8 @@ namespace sharpexcel::ods {
 
 namespace {
 
-/// Excel ve ODF adları farklı olan fonksiyonlar. ODF'te FDIST sol kuyruklu yeni F.DIST'tir;
-/// Excel'in eski FDIST'i LEGACY.FDIST olarak saklanır.
+/// Functions whose Excel and ODF names differ. FDIST in ODF is the new left-tailed F.DIST; Excel's old FDIST is
+/// stored as LEGACY.FDIST.
 constexpr std::pair<std::string_view, std::string_view> kRenamed[] = {
     {"SKEW.P", "SKEWP"}, {"FORMULATEXT", "FORMULA"}, {"BINOM.DIST.RANGE", "B"}, {"F.DIST", "FDIST"}, {"F.INV", "FINV"},
     {"CHISQ.DIST", "CHISQDIST"}, {"CHISQ.INV", "CHISQINV"}, {"FDIST", "LEGACY.FDIST"}, {"FINV", "LEGACY.FINV"},
@@ -52,7 +52,7 @@ std::string referenceText(const formula::Reference& r) {
     };
     const auto cell = [](const formula::CellRef& c, bool end) {
         formula::CellRef full = c;
-        // Tam sütun/satır, ODF'te sınırlarıyla yazılır.
+        // Whole columns/rows are written with their limits in ODF.
         if (full.row == 0) full.row = end ? kMaxRow : 1, full.absoluteRow = true;
         if (full.column == 0) full.column = end ? kMaxColumn : 1, full.absoluteColumn = true;
         return formula::cellRefToString(full);
@@ -62,7 +62,7 @@ std::string referenceText(const formula::Reference& r) {
     return out + "]";
 }
 
-/// "$'Sayfa 1'.A1" → sayfa adı ve hücre
+/// "$'Sheet 1'.A1" → sheet name and cell
 void splitReference(std::string_view s, std::string& sheet, std::string& cell) {
     if (!s.empty() && s.front() == '$' && s.size() > 1 && (s[1] == '\'' || s.find('.') != std::string_view::npos)) s.remove_prefix(1);
     std::size_t dot = std::string_view::npos;
@@ -89,7 +89,7 @@ void splitReference(std::string_view s, std::string& sheet, std::string& cell) {
 
 std::string importReference(std::string_view body) {
     if (body.find("#REF!") != std::string_view::npos) return "#REF!";
-    // Tırnak içindeki ':' ayraç değildir.
+    // A ':' inside quotes is not a separator.
     std::size_t colon = std::string_view::npos;
     bool quoted = false;
     for (std::size_t i = 0; i < body.size(); ++i) {
@@ -120,7 +120,7 @@ std::string toOpenFormula(std::string_view source) {
     std::string out = "of:=";
     std::size_t copied = 0;
     int braces = 0;
-    std::vector<bool> calls;  // açık parantezler: true ise fonksiyon çağrısı
+    std::vector<bool> calls;  // open parentheses: true for a function call
     bool afterName = false;
     std::vector<formula::Token> tokens;
     try {
@@ -143,13 +143,13 @@ std::string toOpenFormula(std::string_view source) {
             case Type::OpenBrace: ++braces; continue;
             case Type::CloseBrace: --braces; continue;
             case Type::Comma:
-                // Çağrı dışındaki virgül başvuru birleşimidir: (A1,B2) → (A1~B2)
+                // A comma outside a call is a union of references: (A1,B2) → (A1~B2)
                 replacement = braces > 0 || (!calls.empty() && calls.back()) ? ";" : "~";
                 break;
             case Type::Semicolon: replacement = "|"; break;
             case Type::Intersection: replacement = "!"; break;
             case Type::Name:
-                // Mantıksal sabitler ODF'te fonksiyondur; dizi içinde ise çıplak yazılır.
+                // Boolean constants are functions in ODF, but are written bare inside arrays.
                 if (braces > 0 || (!text::iequals(token.text, "TRUE") && !text::iequals(token.text, "FALSE"))) continue;
                 replacement = text::asciiUpper(token.text) + "()";
                 break;
@@ -185,7 +185,7 @@ std::string fromOpenFormula(std::string_view s) {
             out += importReference(s.substr(i + 1, end - i - 1));
             i = end + 1;
         } else if (text::startsWith(s.substr(i), "$$")) {
-            i += 2;  // $$Ad: tanımlı ad olduğunu vurgulayan isteğe bağlı ön ek
+            i += 2;  // $$Name: optional prefix that marks a defined name
         } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_') {
             std::size_t end = i;
             while (end < s.size() && (text::isDigit(s[end]) || s[end] == '.' || s[end] == '_' || static_cast<unsigned char>(s[end]) >= 0x80 ||

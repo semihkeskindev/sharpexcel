@@ -10,7 +10,7 @@
 
 namespace sharpexcel::biff {
 
-// --- Metinler --------------------------------------------------------------------------
+// --- Strings ---------------------------------------------------------------------------
 
 Bytes& Bytes::stringBody(std::string_view utf8) {
     const std::u16string wide = text::toUtf16(utf8);
@@ -36,7 +36,7 @@ std::string Cursor::characters(std::size_t count, bool wide) {
     std::u16string out;
     out.reserve(std::min<std::size_t>(count, 32768));
     while (count > 0) {
-        // CONTINUE sınırına gelindiyse yeni parça kendi bayrak baytıyla başlar.
+        // If we are at a CONTINUE boundary, the new part starts with a flag byte of its own.
         std::size_t segmentEnd = data_.size();
         if (breaks_) {
             const auto next = std::lower_bound(breaks_->begin(), breaks_->end(), at_);
@@ -83,7 +83,7 @@ std::string Cursor::string(int lengthBytes, std::vector<std::pair<unsigned, unsi
     return out;
 }
 
-// --- Hatalar -----------------------------------------------------------------------------
+// --- Errors ------------------------------------------------------------------------------
 
 unsigned errorToByte(ErrorCode code) noexcept {
     static constexpr unsigned char kBytes[] = {0x00, 0x07, 0x0F, 0x17, 0x1D, 0x24, 0x2A};
@@ -102,7 +102,7 @@ ErrorCode errorFromByte(unsigned value) noexcept {
     }
 }
 
-// --- Fonksiyon tablosu -----------------------------------------------------------------------
+// --- Function table --------------------------------------------------------------------------
 
 namespace {
 
@@ -160,7 +160,7 @@ constexpr std::string_view kAddIns[] = {
     "OCT2HEX", "PRICE", "PRICEDISC", "PRICEMAT", "QUOTIENT", "RANDBETWEEN", "RECEIVED", "SERIESSUM", "SQRTPI", "TBILLEQ",
     "TBILLPRICE", "TBILLYIELD", "WEEKNUM", "WORKDAY", "XIRR", "XNPV", "YEARFRAC", "YIELD", "YIELDDISC", "YIELDMAT"};
 
-/// Sonucu başvuru olabilen fonksiyonlar (dönüş sınıfı R).
+/// Functions whose result can be a reference (return class R).
 bool returnsReference(std::string_view name) noexcept {
     return name == "INDEX" || name == "OFFSET" || name == "INDIRECT" || name == "CHOOSE" || name == "IF";
 }
@@ -187,14 +187,14 @@ bool isAddInFunction(std::string_view name) noexcept {
     return std::binary_search(std::begin(kAddIns), std::end(kAddIns), name);
 }
 
-// --- Derleme --------------------------------------------------------------------------------------
+// --- Compiling ------------------------------------------------------------------------------------
 
 namespace {
 
 using formula::Node;
 using Kind = Node::Kind;
 
-/// Token sınıfı: R başvuru, V tek değer, A dizi. Operand kodunun 5-6. bitlerinde saklanır.
+/// Token class: R reference, V single value, A array. Stored in bits 5-6 of the operand code.
 enum class Class : unsigned { R = 0x00, V = 0x20, A = 0x40 };
 
 class Compiler {
@@ -215,7 +215,7 @@ private:
     void operand(unsigned code, Class c) { tokens_.u8(code + static_cast<unsigned>(c)); }
 
     void node(const Node& n, Class wanted) {
-        // İşleçler başvuru değil değer üretir.
+        // Operators produce values, not references.
         const Class inner = wanted == Class::A ? Class::A : Class::V;
         switch (n.kind) {
             case Kind::Number:
@@ -305,7 +305,8 @@ private:
         for (const formula::CellRef* c : {&first, &last}) {
             if (c->column > kXlsColumns || c->row > kXlsRows) unsupported("reference beyond IV65536 (" + r.toString() + ")");
         }
-        // Koşullu biçim/doğrulama ve adlarda göreli başvurular taban hücreye göre fark olarak saklanır.
+        // In conditional formats, validation and names, relative references are stored as offsets from the base
+        // cell.
         const bool relative = kind_ == FormulaKind::Rule || kind_ == FormulaKind::Name;
         const auto put = [&](const formula::CellRef& c, unsigned& row, unsigned& column) {
             row = c.row - 1;
@@ -340,7 +341,8 @@ private:
         const Class own = wanted == Class::R && !returnsReference(n.text) ? Class::V : wanted;
         const Function* builtin = functionByName(n.text);
         if (builtin && (count < static_cast<unsigned>(builtin->minimum) || count > static_cast<unsigned>(builtin->maximum))) {
-            // FIXED(1.5) gibi: dosyada zorunlu olan argümanı varsayılanıyla tamamlayamıyorsak vazgeç.
+            // As in FIXED(1.5): give up if an argument that is mandatory in the file cannot be filled in with
+            // its default.
             if (n.text != "FIXED" || count != 1) unsupported(n.text + "() with " + std::to_string(count) + " arguments");
         }
         if (!builtin) {
@@ -390,7 +392,7 @@ Compiled compile(std::string_view formula, const CompileContext& context, Formul
     return Compiler(context, kind, base).run(formula);
 }
 
-// --- Geri çözme -------------------------------------------------------------------------------------
+// --- Decompiling ------------------------------------------------------------------------------------
 
 namespace {
 
@@ -411,7 +413,7 @@ std::string cellText(unsigned row, unsigned column, CellAddress base, bool offse
 std::string areaText(unsigned row1, unsigned row2, unsigned column1, unsigned column2, CellAddress base, bool offsets) {
     const std::string first = cellText(row1, column1, base, offsets), last = cellText(row2, column2, base, offsets);
     const auto absolute = [](unsigned column, unsigned bit) { return (column & bit) == 0 ? "$" : ""; };
-    // Sayfanın tamamını kaplayan alanlar A:C ya da 2:5 olarak yazılır.
+    // Areas that cover the whole sheet are written as A:C or 2:5.
     if (row1 == 0 && row2 == 0xFFFF)
         return absolute(column1, 0x4000) + columnLetter((column1 & 0xFF) + 1) + ":" + absolute(column2, 0x4000) + columnLetter((column2 & 0xFF) + 1);
     if ((column1 & 0xFF) == 0 && (column2 & 0xFF) == 0xFF)
@@ -422,7 +424,8 @@ std::string areaText(unsigned row1, unsigned row2, unsigned column1, unsigned co
 }  // namespace
 
 std::string decompile(std::string_view tokens, std::string_view extraData, const DecompileContext& context, CellAddress base) {
-    // Excel 97-2003 formülü en çok 1800 bayttır; daha uzunu yalnızca bozuk ya da kasıtlı dosyada olur.
+    // A formula has at most 1800 bytes in Excel 97-2003; a longer one only occurs in damaged or malicious
+    // files.
     if (tokens.size() > 4096) throw ReaderException("XLS formula is too long");
     detail::checkInterrupt();
     Cursor c(tokens);
@@ -444,7 +447,7 @@ std::string decompile(std::string_view tokens, std::string_view extraData, const
     static constexpr std::string_view kOperators[] = {"+", "-", "*", "/", "^", "&", "<", "<=", "=", ">=", ">", "<>", " ", ",", ":"};
     while (c.left() > 0) {
         const unsigned raw = c.u8();
-        // Operand token'larında sınıf bitlerini at: 0x44 (V) ve 0x64 (A) → 0x24
+        // Drop the class bits of operand tokens: 0x44 (V) and 0x64 (A) → 0x24
         const unsigned code = raw >= 0x40 ? (raw & 0x1F) | 0x20 : raw;
         if (code >= 0x03 && code <= 0x11) {
             const std::string right = pop();
@@ -463,7 +466,7 @@ std::string decompile(std::string_view tokens, std::string_view extraData, const
             case 0x19: {
                 const unsigned flags = c.u8();
                 const unsigned data = c.u16();
-                if (flags & 0x04) c.skip((data + 1) * 2);  // CHOOSE atlama tablosu
+                if (flags & 0x04) c.skip((data + 1) * 2);  // jump table of CHOOSE
                 else if (flags & 0x10) call("SUM", 1);
                 break;
             }
@@ -504,7 +507,7 @@ std::string decompile(std::string_view tokens, std::string_view extraData, const
                 const unsigned count = c.u8() & 0x7F;
                 const unsigned id = c.u16() & 0x7FFF;
                 if (id == 255) {
-                    // Eklenti ya da kullanıcı fonksiyonu: ilk argüman fonksiyonun adıdır.
+                    // Add-in or user-defined function: the first argument is the name of the function.
                     if (count == 0 || count > stack.size()) throw ReaderException("Corrupt XLS formula");
                     const std::size_t at = stack.size() - count;
                     std::string name = stack[at];
@@ -538,7 +541,7 @@ std::string decompile(std::string_view tokens, std::string_view extraData, const
             }
             case 0x26:
             case 0x27:
-            case 0x28: c.skip(6); break;  // tMemArea...: asıl ifade arkadan gelir
+            case 0x28: c.skip(6); break;  // tMemArea...: the actual expression follows
             case 0x29: c.skip(2); break;
             case 0x2A: c.skip(4); stack.emplace_back("#REF!"); break;
             case 0x2B: c.skip(8); stack.emplace_back("#REF!"); break;

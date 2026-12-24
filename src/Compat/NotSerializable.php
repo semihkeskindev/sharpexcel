@@ -3,7 +3,8 @@
 namespace SharpExcel\Compat;
 
 /**
- * Motordaki veriye tutunan nesneler serileştirilemez; dışarıdan gelen bir metinden de kurulamaz.
+ * Objects that hold on to data in the engine cannot be serialized, nor be created from text that comes from
+ * outside.
  *
  * @internal
  */

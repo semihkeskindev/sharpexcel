@@ -1,4 +1,4 @@
-// Tarih ve saat fonksiyonları.
+// Date and time functions.
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -25,13 +25,13 @@ double serialOf(const Call& c, std::size_t i) {
 
 DateTime dateOf(const Call& c, std::size_t i) { return Date::fromSerial(serialOf(c, i), is1904(c)); }
 
-/// Saat fonksiyonları en yakın saniyeye yuvarlar.
+/// Time functions round to the nearest second.
 DateTime timeOf(const Call& c, std::size_t i) {
     const double v = serialOf(c, i);
     return Date::fromSerial(std::round(v * 86400) / 86400, is1904(c));
 }
 
-/// Hafta sonu günleri: dizin 0 = pazartesi
+/// Weekend days: index 0 = Monday
 std::vector<bool> weekendMask(const Call& c, std::size_t i) {
     std::vector<bool> mask(7);
     if (!c.has(i)) {
@@ -47,7 +47,7 @@ std::vector<bool> weekendMask(const Call& c, std::size_t i) {
     }
     const int code = c.integer(i);
     if (code >= 1 && code <= 7) {
-        // 1: cmt-paz, 2: paz-pzt, 3: pzt-sal ...
+        // 1: Sat-Sun, 2: Sun-Mon, 3: Mon-Tue ...
         mask[static_cast<std::size_t>((code + 4) % 7)] = mask[static_cast<std::size_t>((code + 5) % 7)] = true;
     } else if (code >= 11 && code <= 17) {
         mask[static_cast<std::size_t>((code - 11 + 6) % 7)] = true;
@@ -57,7 +57,7 @@ std::vector<bool> weekendMask(const Call& c, std::size_t i) {
     return mask;
 }
 
-/// "12/2008" (ay/yıl), "5/13" (bu yılın 13 Mayıs'ı) ve "10/32" (Ekim 1932)
+/// "12/2008" (month/year), "5/13" (13 May of this year) and "10/32" (October 1932)
 Value shortDate(std::string_view input, bool dayFirst, bool date1904) {
     const std::string_view s = text::trim(input);
     const std::size_t at = s.find_first_of("/-");
@@ -110,7 +110,7 @@ Value workDay(Call& c, const std::vector<bool>& mask, std::size_t holidayArgumen
     const int step = remaining < 0 ? -1 : 1;
     const std::set<double> free = holidays(c, holidayArgument);
     remaining = std::fabs(remaining);
-    // Tam haftalar tek adımda atlanır; atlanan aralığa düşen tatiller kalan güne eklenir.
+    // Whole weeks are skipped in one step; holidays within the skipped range are added to the remaining days.
     const auto workingDays = static_cast<double>(std::count(mask.begin(), mask.end(), false));
     while (remaining > workingDays) {
         const double weeks = std::floor((remaining - 1) / workingDays);
@@ -131,7 +131,7 @@ Value workDay(Call& c, const std::vector<bool>& mask, std::size_t holidayArgumen
 }
 
 double isoWeek(double serial) {
-    // ISO haftası, haftanın perşembesinin düştüğü yıla aittir.
+    // An ISO week belongs to the year its Thursday falls in.
     const double day = std::floor(serial);
     const int fromMonday = (Date::weekday(day) + 5) % 7;
     const double thursday = day - fromMonday + 3;
@@ -157,8 +157,8 @@ Value dateDifference(Call& c) {
         return Date::daysInMonth(b.month == 1 ? b.year - 1 : b.year, previous) - a.day + b.day;
     }
     if (unit == "yd") {
-        // Bitiş, başlangıçtan sonraki ilk yıl dönümüne taşınır. Araya giren 29 Şubat, verilen iki yıldan
-        // hiçbiri artık yıl değilse Excel'de de sayılmaz.
+        // The end is moved to the first anniversary after the start. As in Excel, a 29 February in between does
+        // not count if neither of the two given years is a leap year.
         const bool passed = b.month > a.month || (b.month == a.month && b.day >= a.day);
         const int year = passed ? a.year : a.year + 1;
         const double days = Date::toSerial(year, b.month, b.day) - from;
@@ -206,7 +206,7 @@ std::vector<FunctionInfo> dateFunctions() {
         {"MINUTE", 1, 1, "V", [](Call& c) -> Value { return timeOf(c, 0).minute; }},
         {"SECOND", 1, 1, "V", [](Call& c) -> Value { return std::round(timeOf(c, 0).second); }},
         {"WEEKDAY", 1, 2, "V", [](Call& c) -> Value {
-             const int sundayFirst = Date::weekday(serialOf(c, 0), is1904(c));  // 1 = pazar
+             const int sundayFirst = Date::weekday(serialOf(c, 0), is1904(c));  // 1 = Sunday
              const int type = c.given(1) ? c.integer(1) : 1;
              if (type == 1) return sundayFirst;
              if (type == 2) return (sundayFirst + 5) % 7 + 1;
@@ -218,7 +218,7 @@ std::vector<FunctionInfo> dateFunctions() {
              const double day = c.day(0);
              const int type = c.given(1) ? c.integer(1) : 1;
              if (type == 21) return isoWeek(day);
-             int firstDay = 0;  // 0 = pazar
+             int firstDay = 0;  // 0 = Sunday
              if (type == 2 || type == 11) firstDay = 1;
              else if (type >= 12 && type <= 17) firstDay = (type - 10) % 7;
              else if (type != 1) return ErrorCode::Num;

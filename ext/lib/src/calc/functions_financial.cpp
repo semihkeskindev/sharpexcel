@@ -1,4 +1,4 @@
-// Finans fonksiyonları: anüite, nakit akışı, amortisman, tahvil ve iskonto hesapları.
+// Financial functions: annuities, cash flows, depreciation, bonds and discounted securities.
 #include <algorithm>
 #include <cmath>
 
@@ -13,18 +13,18 @@ using namespace numeric;
 
 namespace {
 
-/// Dönem dönem hesaplanan fonksiyonlarda üst sınır; Excel de bu büyüklükte sonuç vermez.
+/// Upper limit for functions calculated period by period; Excel gives no result at this size either.
 constexpr double kMaxPeriods = 1e6;
 
 void require(bool ok) {
     if (!ok) fail(ErrorCode::Num);
 }
 
-// --- Anüite -------------------------------------------------------------------------
-// Ortak denklem: pv·q^n + pmt·(1 + r·type)·(q^n − 1)/r + fv = 0,  q = 1 + r
+// --- Annuities ----------------------------------------------------------------------
+// Common equation: pv·q^n + pmt·(1 + r·type)·(q^n − 1)/r + fv = 0,  q = 1 + r
 
 double growth(double rate, double n) { return std::pow(1 + rate, n); }
-/// (q^n − 1)/r; küçük oranlarda da duyarlıdır.
+/// (q^n − 1)/r; precise for small rates too.
 double annuity(double rate, double n) { return rate == 0 ? n : std::expm1(n * std::log1p(rate)) / rate; }
 
 double futureValue(double rate, double n, double pmt, double pv, double type) {
@@ -37,7 +37,7 @@ double payment(double rate, double n, double pv, double fv, double type) {
     require(n != 0);
     return -(pv * growth(rate, n) + fv) / ((1 + rate * type) * annuity(rate, n));
 }
-/// pmt ödemeli kredide bir dönemin faizi
+/// interest of one period of a loan repaid with pmt
 double interestAt(double rate, double period, double pmt, double pv, double type) {
     if (type != 0 && period == 1) return 0;
     const double interest = futureValue(rate, period - 1, pmt, pv, type) * rate;
@@ -63,7 +63,7 @@ double cumulative(const Call& c, bool interest) {
     const double first = std::ceil(c.number(3)), last = std::floor(c.number(4));
     require(rate > 0 && n > 0 && pv > 0 && first >= 1 && last >= first && last <= n && last - first < kMaxPeriods);
     const double pmt = payment(rate, n, pv, 0, type);
-    const int count = static_cast<int>(last - first) + 1;  // 1E+300'den sonra k + 1 == k: sayaç tamsayı olmalı
+    const int count = static_cast<int>(last - first) + 1;  // beyond 1E+300, k + 1 == k: the counter has to be an integer
     detail::Poll poll;
     double total = 0;
     for (int k = 0; k < count; ++k) {
@@ -74,7 +74,7 @@ double cumulative(const Call& c, bool interest) {
     return total;
 }
 
-// --- Nakit akışı ------------------------------------------------------------------------
+// --- Cash flows -------------------------------------------------------------------------
 
 double netPresentValue(double rate, const std::vector<double>& flows, double firstPeriod) {
     double total = 0, discount = std::pow(1 + rate, firstPeriod);
@@ -95,7 +95,7 @@ struct DatedFlows {
     std::vector<double> amounts, years;
 };
 DatedFlows datedFlows(const Call& c, std::size_t values, std::size_t dates, bool ordered) {
-    // Toplama işlevlerinin tersine burada aradaki metin atlanmaz, #DEĞER! verir.
+    // Unlike in the summing functions, text in between is not skipped here; it gives #VALUE!.
     DatedFlows f;
     std::vector<double> days;
     c.forEach(values, [&](const Value& v, bool) { f.amounts.push_back(toNumber(v)); });
@@ -113,7 +113,7 @@ double netPresentValue(double rate, const DatedFlows& f) {
     return total;
 }
 
-// --- Amortisman ----------------------------------------------------------------------------
+// --- Depreciation --------------------------------------------------------------------------
 
 double decliningBalance(double cost, double salvage, double life, double period, double factor) {
     const double rate = factor / life;
@@ -127,8 +127,8 @@ double decliningBalance(double cost, double salvage, double life, double period,
     return std::max(0.0, before - std::max(after, salvage));
 }
 
-/// Azalan bakiye; doğrusal yöntem daha çok ayırdığı anda ona geçer. Excel dönemleri kesirli
-/// başlangıca hizalar: 3,5'ten başlayan hesap [0; 0,5], [0,5; 1,5], [1,5; 2,5]... diye ilerler.
+/// Declining balance; switches to the straight-line method as soon as that gives more. Excel aligns the periods
+/// to a fractional start: a calculation starting at 3.5 goes [0, 0.5], [0.5, 1.5], [1.5, 2.5]...
 double variableDeclining(double cost, double salvage, double life, double from, double to, double factor, bool noSwitch) {
     const double rate = std::min(factor / life, 1.0);
     const double fraction = from - std::floor(from);
@@ -174,7 +174,7 @@ Value amortizationDegressive(Call& c) {
     for (double k = 0; k < period; ++k) {
         require(k < kMaxPeriods);
         amount = std::round(rate * cost);
-        if (amount == 0) return 0;  // kalan değer artık hiç azalmaz
+        if (amount == 0) return 0;  // the remaining value no longer decreases
         rest -= amount;
         if (rest < 0) return period - k <= 1 ? std::round(cost * 0.5) : 0.0;
         cost -= amount;
@@ -182,7 +182,7 @@ Value amortizationDegressive(Call& c) {
     return amount;
 }
 
-// --- Kuponlu tahvil ----------------------------------------------------------------------------
+// --- Coupon bonds ------------------------------------------------------------------------------
 
 struct Coupon {
     double settlement, maturity, previous, next, count;
@@ -198,7 +198,8 @@ struct Coupon {
     double daysAfter() const {
         return basis == 0 || basis == 4 ? daysInPeriod() - daysBefore() : next - settlement;
     }
-    /// Kalan günün dönemdeki payı. Excel fiyat ve süre hesabında gerçek gün sayısını değil E-A farkını kullanır.
+    /// Share of the remaining days in the period. For prices and durations Excel uses the difference E-A, not
+    /// the actual number of days.
     double remainingShare() const { return 1 - daysBefore() / daysInPeriod(); }
 };
 
@@ -213,7 +214,7 @@ Coupon coupon(const Call& c, std::size_t frequencyAt, std::size_t basisAt) {
     const DateTime m = Date::fromSerial(p.maturity);
     const bool monthEnd = m.day == Date::daysInMonth(m.year, m.month);
     const int step = 12 / p.frequency;
-    // Dönemlerin çoğu aylardan bulunur; güne bakan karşılaştırma yalnızca son bir iki dönemde gerekir.
+    // Most periods are found from the months; comparing days is only needed in the last one or two.
     const DateTime s = Date::fromSerial(p.settlement);
     p.count = std::max(0, ((m.year - s.year) * 12 + m.month - s.month) / step - 1);
     p.next = p.count > 0 ? addMonths(p.maturity, -p.count * step, monthEnd) : p.maturity;
@@ -249,7 +250,7 @@ double macaulayDuration(const Coupon& p, double rate, double yield) {
     return weighted / total / p.frequency;
 }
 
-/// İskontolu menkul: vadeye kalan süre (yıl)
+/// Discounted security: time left to maturity (years)
 double term(const Call& c, std::size_t basisAt) {
     const double settlement = c.day(0), maturity = c.day(1);
     require(settlement < maturity);
@@ -345,7 +346,7 @@ std::vector<FunctionInfo> financialFunctions() {
              return netPresentValue(rate, datedFlows(c, 1, 2, true));
          }},
         {"XIRR", 2, 3, "RRV", [](Call& c) -> Value {
-             const DatedFlows f = datedFlows(c, 0, 1, false);  // Excel burada ilk tarihten öncekileri de kabul eder
+             const DatedFlows f = datedFlows(c, 0, 1, false);  // here Excel accepts dates before the first one too
              requireMixedSigns(f.amounts);
              return solve([&](double r) { return netPresentValue(r, f); }, c.number(2, 0.1), -1);
          }},
@@ -403,7 +404,7 @@ std::vector<FunctionInfo> financialFunctions() {
              return tidy(whole + (v - whole) * f / std::pow(10.0, std::ceil(std::log10(f))));
          }},
 
-        // --- İskontolu menkuller ---
+        // --- Discounted securities ---
         {"DISC", 4, 5, "V", [](Call& c) -> Value {
              const double price = c.number(2), redemption = c.number(3);
              require(price > 0 && redemption > 0);
@@ -470,7 +471,7 @@ std::vector<FunctionInfo> financialFunctions() {
              return 2 * (std::sqrt(t * t - (2 * t - 1) * (1 - 1 / price)) - t) / (2 * t - 1);
          }},
 
-        // --- Kuponlu tahviller ---
+        // --- Coupon bonds --------
         {"COUPPCD", 3, 4, "V", [](Call& c) -> Value { return c.fromDay(coupon(c, 2, 3).previous); }},
         {"COUPNCD", 3, 4, "V", [](Call& c) -> Value { return c.fromDay(coupon(c, 2, 3).next); }},
         {"COUPNUM", 3, 4, "V", [](Call& c) -> Value { return coupon(c, 2, 3).count; }},

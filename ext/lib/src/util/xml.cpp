@@ -18,7 +18,7 @@ inline std::string_view localPart(std::string_view name) noexcept {
 
 constexpr int kMaxDepth = 256;
 
-/// XML 1.0 §2.11: ham CRLF ve CR, LF olarak okunur ("&#13;" etkilenmez).
+/// XML 1.0 §2.11: raw CRLF and CR are read as LF ("&#13;" is not affected).
 std::string normalizeNewlines(std::string_view s) {
     std::string out;
     out.reserve(s.size());
@@ -42,7 +42,7 @@ std::string unescape(std::string_view s) {
             break;
         }
         out += s.substr(i, amp - i);
-        // Yalnızca yakına bak: noktalı virgülsüz binlerce '&' sona kadar tekrar tekrar taranmasın.
+        // Look only nearby: thousands of '&' without a semicolon must not cause repeated scans to the end.
         const std::size_t length = s.substr(amp, 13).find(';');
         if (length == std::string_view::npos) {
             out += '&';
@@ -113,7 +113,7 @@ Reader::Event Reader::next() {
             text_ = data_.substr(at_, end - at_);
             textIsCdata_ = false;
             at_ = end;
-            if (stack_.empty()) continue;  // kök dışındaki boşluklar
+            if (stack_.empty()) continue;  // white space outside the root
             return Event::Text;
         }
         const std::string_view rest = data_.substr(at_);
@@ -133,7 +133,7 @@ Reader::Event Reader::next() {
             if (end == std::string_view::npos) fail("unterminated processing instruction");
             at_ = end + 2;
         } else if (text::startsWith(rest, "<!")) {
-            // DOCTYPE: iç alt kümesiyle birlikte atlanır, varlıkları tanımlanmaz.
+            // DOCTYPE: skipped together with its internal subset; its entities are not defined.
             int brackets = 0;
             while (at_ < data_.size()) {
                 const char c = data_[at_++];
@@ -214,7 +214,7 @@ std::optional<std::string> Reader::attr(std::string_view name) const {
     const Attribute* a = find(name);
     if (!a) return std::nullopt;
     if (a->value.find_first_of("&\r\n\t") == std::string_view::npos) return std::string(a->value);
-    // §3.3.3: öznitelikteki ham satır sonu ve sekme boşluğa dönüşür.
+    // §3.3.3: a raw line break or tab in an attribute turns into a space.
     std::string value = normalizeNewlines(a->value);
     std::replace_if(value.begin(), value.end(), [](char c) { return c == '\n' || c == '\t'; }, ' ');
     return unescape(value);
@@ -290,7 +290,7 @@ bool Reader::nextChild(int parentDepth) {
     }
 }
 
-// --- Yazıcı ------------------------------------------------------------------------
+// --- Writer ------------------------------------------------------------------------
 
 Writer& Writer::declaration() {
     out_ += "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
@@ -342,7 +342,7 @@ void Writer::appendEscaped(std::string_view value, bool attribute) {
                 case '\t': out_ += attribute ? "&#9;" : "\t"; break;
                 case '\r': out_ += "&#13;"; break;
                 default:
-                    if (c >= 0x20) out_ += static_cast<char>(c);  // diğer denetim karakterleri XML'de yasak
+                    if (c >= 0x20) out_ += static_cast<char>(c);  // other control characters are forbidden in XML
             }
         } else {
             const char32_t cp = text::decodeUtf8(value, i);

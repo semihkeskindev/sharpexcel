@@ -1,4 +1,4 @@
-// OpenDocument elektronik tablo (.ods) yazıcısı.
+// Writer for OpenDocument spreadsheets (.ods).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -52,15 +52,16 @@ public:
 
     std::string build() {
         zip::ZipWriter zip;
-        // Dosya türünün baştan tanınabilmesi için ilk girdi, sıkıştırılmadan "mimetype" olmalıdır.
+        // The first entry must be "mimetype", uncompressed, so that the file type can be recognized from the
+        // start.
         zip.add("mimetype", "application/vnd.oasis.opendocument.spreadsheet", false);
 
         xml::Writer body;
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) table(body, workbook_.getSheet(i));
         names(body);
 
-        // Stiller gövdeden önce gelmek zorunda ama gövde yazılırken ortaya çıkıyor;
-        // bu yüzden gövde bellekte toplanıp arşive akıtılır.
+        // Styles have to come before the body but only emerge while the body is being written; so the body is
+        // collected in memory and then streamed to the archive.
         zip.begin("content.xml");
         {
             const std::string tables = body.take();
@@ -85,9 +86,9 @@ private:
         return "#" + text::lower(text::hex(c.resolve(workbook_.theme.colors.data(), automatic) & 0xFFFFFF, 6));
     }
 
-    // --- Sayı biçimleri ---
+    // --- Number formats ---
 
-    /// Excel kodu için veri stili üretir ve adını döndürür; "General" için boş.
+    /// Creates a data style for an Excel code and returns its name; empty for "General".
     std::string dataStyle(const std::string& code) {
         if (code.empty() || text::iequals(code, "General")) return "";
         const auto known = dataStyles_.find(code);
@@ -100,7 +101,7 @@ private:
         }
         if (numeric.size() > 3) numeric.resize(3);
         if (numeric.empty()) numeric.push_back(&format->sections.front());
-        // Son bölüm ana stildir; öncekiler koşulla (style:map) ona bağlanır.
+        // The last section is the main style; the earlier ones are attached to it with a condition (style:map).
         std::vector<std::pair<std::string, std::string>> maps;
         for (std::size_t i = 0; i + 1 < numeric.size(); ++i) {
             const std::string part = name + "P" + std::to_string(i);
@@ -225,7 +226,7 @@ private:
         for (std::size_t i = last + 1; i < s.tokens.size(); ++i) literal(s.tokens[i].text);
     }
 
-    // --- Hücre, satır ve sütun stilleri ---
+    // --- Cell, row and column styles ------
 
     std::string cellStyle(std::uint32_t index) {
         if (index == 0) return "Default";
@@ -300,7 +301,7 @@ private:
         w.close();
     }
 
-    /// Aynı özellikteki sütun/satır/metin stilleri tek ad altında birleşir.
+    /// Column/row/text styles with the same properties are merged under one name.
     template <class F>
     std::string shared(std::string_view prefix, std::string_view family, const F& write) {
         xml::Writer w;
@@ -314,7 +315,7 @@ private:
         return it->second;
     }
 
-    // --- Sayfa ---
+    // --- Sheet ---
 
     void table(xml::Writer& w, Worksheet& sheet) {
         sheet.calculateColumnWidths();
@@ -346,7 +347,7 @@ private:
         }
         columns(w, sheet, used.last.column);
 
-        // Yazılması gereken satırlar; aradaki boşluklar tek öğeyle, yineleme sayısıyla geçilir.
+        // Rows that have to be written; the gaps between them take a single element with a repeat count.
         std::uint32_t lastRow = used.last.row;
         if (!sheet.getRowDimensions().empty()) lastRow = std::max(lastRow, sheet.getRowDimensions().rbegin()->first);
         std::vector<bool> needed(static_cast<std::size_t>(lastRow) + 1);
@@ -366,7 +367,7 @@ private:
         for (const auto& row : sheet.rows()) needed[row.getRowIndex()] = true;
 
         const io::Grid grid(sheet);
-        std::map<std::uint32_t, CellRange> active;  // o satırdan geçen birleştirmeler, ilk sütunlarına göre
+        std::map<std::uint32_t, CellRange> active;  // merges that pass through that row, by their first column
         auto merge = merges.begin();
         std::uint32_t emptyFrom = 1;
         for (std::uint32_t row = 1; row <= lastRow; ++row) {
@@ -419,10 +420,10 @@ private:
         w.open("table:table-row").attr("table:style-name", name);
         if (d && !d->visible) w.attr("table:visibility", "collapse");
 
-        // Kendi öğesi olması gereken sütunlar ve birleştirme sınırları. İki sınır arasındaki
-        // hücrelerin hepsi aynıdır; 16.384 sütun tek tek gezilmez.
+        // Columns that need an element of their own, and the edges of merges. All cells between two edges are
+        // the same, so the 16,384 columns are not visited one by one.
         const CellAddress begin{1, row}, end{1, row + 1};
-        std::map<std::uint32_t, bool> stops;  // true: bu sütunda yazılacak bir hücre var
+        std::map<std::uint32_t, bool> stops;  // true: there is a cell to write in this column
         for (const auto& line : sheet.rows(row, row)) {
             for (const Cell& cell : line) stops[cell.getColumn()] = true;
         }
@@ -442,7 +443,7 @@ private:
         const std::uint32_t rowStyle = d ? d->styleIndex : 0;
         const auto fill = [&](std::uint32_t from, std::uint32_t to) {
             if (from > to) return;
-            // Stil yazılmazsa sütunun varsayılan hücre stili geçerlidir.
+            // If no style is written, the default cell style of the column applies.
             w.open(covering(from) ? "table:covered-table-cell" : "table:table-cell");
             if (rowStyle != 0) w.attr("table:style-name", cellStyle(rowStyle));
             if (to > from) w.attr("table:number-columns-repeated", to - from + 1);
@@ -476,10 +477,10 @@ private:
             io::requireBalanced(*cell);
             const Formula& f = cell->getValue().formula();
             const std::string formula = ods::toOpenFormula(f.text);
-            if (!formula.empty()) w.attr("table:formula", formula);  // karşılığı yoksa yalnızca sonucu yazılır
+            if (!formula.empty()) w.attr("table:formula", formula);  // only the result is written if there is no counterpart
             if (f.arrayRange && !formula.empty()) w.attr("table:number-matrix-columns-spanned", f.arrayRange->columnCount()).attr("table:number-matrix-rows-spanned", f.arrayRange->rowCount());
         } else if (value.isError()) {
-            w.attr("table:formula", "of:=" + std::string(errorText(value.error())));  // sabit hata için ayrı bir tür yok
+            w.attr("table:formula", "of:=" + std::string(errorText(value.error())));  // there is no separate type for a constant error
         }
         switch (value.type()) {
             case DataType::Number: numberValue(w, value.number(), code); break;
@@ -523,7 +524,7 @@ private:
                 std::snprintf(buffer, sizeof buffer, "%04d-%02d-%02d", t.year, t.month, t.day);
                 std::string value = buffer;
                 if (time) {
-                    // Ondalıklar tamsayı olarak yazılır; %f yerel ayarın virgülünü kullanırdı.
+                    // Decimals are written as integers; %f would use the comma of the locale.
                     const auto thousandths = static_cast<int>(std::lround(t.second * 1000));
                     std::snprintf(buffer, sizeof buffer, "T%02d:%02d:%02d.%03d", t.hour, t.minute, thousandths / 1000, thousandths % 1000);
                     value += buffer;
@@ -543,7 +544,7 @@ private:
         w.attr("office:value-type", percent ? "percentage" : "float").attr("office:value", v);
     }
 
-    /// Her satır ayrı paragraf; art arda boşluklar text:s ile korunur.
+    /// Each line is a separate paragraph; consecutive spaces are preserved with text:s.
     void paragraphs(xml::Writer& w, const RichText& rich, const std::string& link) {
         w.open("text:p");
         const auto content = [&](std::string_view s) {
@@ -590,7 +591,7 @@ private:
         w.open("draw:image").attr("xlink:href", path).attr("xlink:type", "simple").attr("xlink:show", "embed").attr("xlink:actuate", "onLoad").close().close();
     }
 
-    // --- Kitap düzeyi ---
+    // --- Workbook level ---
 
     static std::string address(const Worksheet& sheet, const CellRange& r) {
         const std::string name = "$" + quoteSheetName(sheet.getTitle()) + ".";
@@ -649,7 +650,7 @@ private:
         return w.take();
     }
 
-    /// Etkin sayfa, dondurulan bölmeler ve ızgara görünürlüğü.
+    /// Active sheet, frozen panes and visibility of the gridlines.
     std::string settingsXml() const {
         xml::Writer w;
         openRoot(w, "office:document-settings").open("office:settings");

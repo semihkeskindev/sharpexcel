@@ -2,16 +2,16 @@
 
 use SharpExcel\Compat\Coordinates;
 
-/** Başlık satırına açılır süzgeç düğmeleri koyar. */
+/** Puts drop-down filter buttons on the header row. */
 class PHPExcel_Worksheet_AutoFilter
 {
     /** @var PHPExcel_Worksheet|null */
     private $worksheet;
 
-    /** @var string "A1:D20" ya da "" */
+    /** @var string "A1:D20" or "" */
     private $range = '';
 
-    /** @var array<string, PHPExcel_Worksheet_AutoFilter_Column> sütun harfi → kuralları */
+    /** @var array<string, PHPExcel_Worksheet_AutoFilter_Column> column letter → its rules */
     private $columns = [];
 
     public function __construct($pRange = '', ?PHPExcel_Worksheet $pSheet = null)
@@ -66,7 +66,7 @@ class PHPExcel_Worksheet_AutoFilter
         return $this->range;
     }
 
-    /** Aralığın dışında kalan sütunların kuralları silinir; "" süzgeci kaldırır. */
+    /** The rules of columns that end up outside the range are deleted; "" removes the filter. */
     public function setRange($pRange = '')
     {
         $range = (string) PHPExcel_Worksheet::extractSheetTitle((string) $pRange, true)[1];
@@ -97,7 +97,7 @@ class PHPExcel_Worksheet_AutoFilter
         return $this->columns;
     }
 
-    /** Sütunun aralıktaki sırası (0'dan başlar); dışındaysa istisna. */
+    /** Position of the column within the range (starting at 0); throws if it is outside. */
     public function testColumnInRange($column)
     {
         if ($this->range === '') {
@@ -175,7 +175,7 @@ class PHPExcel_Worksheet_AutoFilter
         return $this;
     }
 
-    /** Kurallara uymayan satırları gizler. Excel bunu dosyayı açınca kendisi yapmaz. */
+    /** Hides the rows that do not match the rules. Excel does not do this by itself on opening the file. */
     public function showHideRows()
     {
         if ($this->worksheet) {
@@ -533,7 +533,7 @@ class PHPExcel_Worksheet_AutoFilter_Column_Rule
     /** @var string */
     private $ruleType = self::AUTOFILTER_RULETYPE_FILTER;
 
-    /** @var mixed tarih grubunda ["year" => 2026, "month" => 12] */
+    /** @var mixed ["year" => 2026, "month" => 12] for a date group */
     private $value = '';
 
     /** @var string */
@@ -575,7 +575,7 @@ class PHPExcel_Worksheet_AutoFilter_Column_Rule
             if (!$pValue) {
                 throw new PHPExcel_Exception('Invalid rule value for column AutoFilter Rule.');
             }
-            $pValue = array_replace(array_intersect_key($parts, $pValue), $pValue);  // yıl → saniye sırası
+            $pValue = array_replace(array_intersect_key($parts, $pValue), $pValue);  // in the order year → second
             $given = array_filter($pValue, static function ($part) {
                 return $part !== '' && $part !== null;
             });

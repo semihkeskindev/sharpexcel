@@ -1,4 +1,4 @@
-// Güvenilmeyen dosyalara karşı ortak korumalar: iptal yoklaması, açılma bütçesi, tuzlu özet.
+// Shared protection against untrusted files: interrupt checks, expansion budget, salted hash.
 #pragma once
 
 #include <cstddef>
@@ -7,10 +7,10 @@
 
 namespace sharpexcel::detail {
 
-/// setInterruptHandler ile verilen işleyiciyi çağırır.
+/// Calls the handler set with setInterruptHandler.
 void checkInterrupt();
 
-/// Döngüler için ucuz yoklama: işleyici yaklaşık her 1024 birim işte bir çağrılır.
+/// Cheap check for loops: the handler is called about once per 1024 units of work.
 class Poll {
 public:
     void operator()(std::size_t work = 1) {
@@ -25,8 +25,8 @@ private:
     std::size_t work_ = 0;
 };
 
-/// Birkaç kilobaytlık dosya, sıkıştırma ve yinelemeyle belleğin tamamına açılamasın.
-/// Dosyada karşılığı olmayan her büyüme buradan düşülür; bitince LimitException fırlatılır.
+/// A file of a few kilobytes must not be able to fill the whole memory through compression and repetition. Any
+/// growth without a counterpart in the file is deducted from here; LimitException is thrown when it runs out.
 class Budget {
 public:
     explicit Budget(std::uint64_t limit) noexcept : limit_(limit), left_(limit) {}
@@ -41,15 +41,15 @@ private:
     std::uint64_t left_;
 };
 
-/// SipHash-1-3, süreç başına rastgele anahtarla. std::hash'in anahtarı sabittir; dosyaya aynı
-/// özeti veren binlerce metin konarak tablolar kasten yavaşlatılabilirdi.
+/// SipHash-1-3 with a random key per process. The key of std::hash is fixed, so tables could be slowed down on
+/// purpose by putting thousands of strings with the same hash into a file.
 std::uint64_t hashBytes(std::string_view bytes) noexcept;
 
 struct TextHash {
     std::size_t operator()(std::string_view s) const noexcept { return static_cast<std::size_t>(hashBytes(s)); }
 };
 
-/// Yığın adresi: özyinelemeli değerlendirmenin ne kadar yer tükettiğini ölçmek için.
+/// Stack address: to measure how much space recursive evaluation has used.
 inline std::uintptr_t stackPosition() noexcept {
 #if defined(__GNUC__) || defined(__clang__)
     return reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0));

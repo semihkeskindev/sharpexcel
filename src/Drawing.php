@@ -2,7 +2,7 @@
 
 use SharpExcel\Compat\Files;
 
-/** Sayfadaki resimlerin ortak bölümü. Ölçüler pikseldir. */
+/** What all pictures on a sheet have in common. Sizes are in pixels. */
 class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
 {
     /** @var int */
@@ -41,7 +41,7 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
     /** @var int */
     protected $rotation = 0;
 
-    /** @var PHPExcel_Worksheet_Drawing_Shadow yalnızca saklanır, dosyaya yazılmaz */
+    /** @var PHPExcel_Worksheet_Drawing_Shadow only stored, not written to the file */
     protected $shadow;
 
     public function __construct()
@@ -50,7 +50,7 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
         $this->imageIndex = ++self::$imageCounter;
     }
 
-    /** Resmin ham içeriği; boşsa resim dosyaya yazılmaz. */
+    /** Raw content of the picture; if empty, the picture is not written to the file. */
     public function getContents(): string
     {
         return '';
@@ -101,7 +101,7 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
         return $this->worksheet;
     }
 
-    /** Resmi sayfaya koyar; null sayfadan kaldırır. Başka sayfadaysa $pOverrideOld gerekir. */
+    /** Puts the picture on a sheet; null removes it. $pOverrideOld is needed if it is on another sheet. */
     public function setWorksheet(?PHPExcel_Worksheet $pValue = null, $pOverrideOld = false)
     {
         if ($this->worksheet !== null && $this->worksheet !== $pValue) {
@@ -163,7 +163,7 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
         return $this->width;
     }
 
-    /** setResizeProportional(true) iken yükseklik de aynı oranda değişir. */
+    /** With setResizeProportional(true) the height changes in proportion. */
     public function setWidth($pValue = 0)
     {
         if ($this->resizeProportional && $pValue != 0) {
@@ -189,7 +189,7 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Oran korunuyorsa verilen kutuya sığdırır. */
+    /** Fits into the given box if proportions are kept. */
     public function setWidthAndHeight($width = 0, $height = 0)
     {
         if ($this->resizeProportional && $width != 0 && $height != 0 && $this->width > 0 && $this->height > 0) {
@@ -252,16 +252,16 @@ class PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
     }
 }
 
-/** Dosyadan eklenen resim (PNG, JPEG, GIF ya da BMP). */
+/** A picture added from a file (PNG, JPEG, GIF or BMP). */
 class PHPExcel_Worksheet_Drawing extends PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
 {
     /** @var string */
     private $path = '';
 
-    /** @var string|null dosyadan okunmuş ya da kitaptan gelen içerik */
+    /** @var string|null content read from the file or taken from the workbook */
     private $contents;
 
-    /** @internal kitaptan okunan resim */
+    /** @internal a picture read from the workbook */
     public static function wrap(PHPExcel_Worksheet $worksheet, array $values): self
     {
         $drawing = new self();
@@ -314,8 +314,8 @@ class PHPExcel_Worksheet_Drawing extends PHPExcel_Worksheet_BaseDrawing implemen
     }
 
     /**
-     * Resmin yolu. Kitaptan okunan resimler için fopen() ve file_get_contents() ile açılabilen bir
-     * data: adresidir; doğrudan içerik için getContents() daha hızlıdır.
+     * Path of the picture. For pictures read from a workbook it is a data: address that fopen() and
+     * file_get_contents() can open; getContents() is faster if you only need the content.
      */
     public function getPath()
     {
@@ -323,9 +323,9 @@ class PHPExcel_Worksheet_Drawing extends PHPExcel_Worksheet_BaseDrawing implemen
     }
 
     /**
-     * Yerel dosya yolu ya da getPath()'in verdiği data: adresi. Uzak adresler (http://) açılmaz.
+     * A local file path or the data: address returned by getPath(). Remote addresses (http://) are not opened.
      *
-     * @param bool $pVerifyFile dosya hemen okunur, yoksa istisna fırlatılır
+     * @param bool $pVerifyFile the file is read immediately; throws if it does not exist
      */
     public function setPath($pValue = '', $pVerifyFile = true)
     {
@@ -351,7 +351,7 @@ class PHPExcel_Worksheet_Drawing extends PHPExcel_Worksheet_BaseDrawing implemen
     }
 }
 
-/** GD ile bellekte çizilen resim. */
+/** A picture drawn in memory with GD. */
 class PHPExcel_Worksheet_MemoryDrawing extends PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
 {
     const RENDERING_DEFAULT = 'imagepng';
@@ -402,7 +402,7 @@ class PHPExcel_Worksheet_MemoryDrawing extends PHPExcel_Worksheet_BaseDrawing im
         return $this->imageResource;
     }
 
-    /** @param resource|GdImage|null $value imagecreatetruecolor() gibi GD işlevlerinin sonucu */
+    /** @param resource|GdImage|null $value result of a GD function such as imagecreatetruecolor() */
     public function setImageResource($value = null)
     {
         $this->imageResource = $value;
@@ -421,7 +421,7 @@ class PHPExcel_Worksheet_MemoryDrawing extends PHPExcel_Worksheet_BaseDrawing im
 
     public function setRenderingFunction($value = self::RENDERING_DEFAULT)
     {
-        // Ad doğrudan çağrılır: yalnızca bilinen GD işlevleri.
+        // The name is called directly: known GD functions only.
         if (!in_array($value, [self::RENDERING_PNG, self::RENDERING_GIF, self::RENDERING_JPEG], true)) {
             throw new PHPExcel_Exception('Unsupported rendering function: ' . (is_string($value) ? $value : gettype($value)));
         }
@@ -450,7 +450,7 @@ class PHPExcel_Worksheet_MemoryDrawing extends PHPExcel_Worksheet_BaseDrawing im
     }
 }
 
-/** Üst ya da alt bilgiye konan resim; yalnızca saklanır, dosyaya yazılmaz. */
+/** A picture in a header or footer; only stored, not written to the file. */
 class PHPExcel_Worksheet_HeaderFooterDrawing extends PHPExcel_Worksheet_Drawing implements PHPExcel_IComparable
 {
 }

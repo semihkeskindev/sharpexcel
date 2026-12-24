@@ -1,9 +1,9 @@
 <?php
 
-/** Satır ya da sütun eklendiğinde formül ve adreslerin nasıl kayacağını hesaplar. */
+/** Calculates how formulas and addresses move when rows or columns are inserted. */
 class PHPExcel_ReferenceHelper
 {
-    /** İsteğe bağlı sayfa adıyla hücre, hücre aralığı, tam sütun ("A:C") ya da tam satır ("1:3") */
+    /** A cell, a range of cells, whole columns ("A:C") or whole rows ("1:3"), with an optional sheet name */
     private const REFERENCE = "~(?<![\\w.\$!:'\"])((?:'(?:[^']|'')*'|[\\w.]+)!)?(?:(\\\$?[A-Z]{1,3}\\\$?\\d{1,7})(?::(\\\$?[A-Z]{1,3}\\\$?\\d{1,7}))?|(\\\$?[A-Z]{1,3}):(\\\$?[A-Z]{1,3})|(\\\$?\\d{1,7}):(\\\$?\\d{1,7}))(?![\\w.(!:])~u";
 
     /** @var self|null */
@@ -41,7 +41,7 @@ class PHPExcel_ReferenceHelper
         return self::cellSort($b, $a);
     }
 
-    /** Eksi sayı, $pBefore'dan önceki o kadar satırı ya da sütunu siler. */
+    /** A negative number deletes that many rows or columns before $pBefore. */
     public function insertNewBefore($pBefore = 'A1', $pNumCols = 0, $pNumRows = 0, ?PHPExcel_Worksheet $pSheet = null)
     {
         if (!$pSheet) {
@@ -62,17 +62,17 @@ class PHPExcel_ReferenceHelper
     }
 
     /**
-     * Formüldeki başvuruları kaydırır; "$" ile sabitlenenler ve $pBefore'dan öncekiler değişmez.
-     * $pBefore "A1" iken formülü başka hücreye kopyalamanın sonucunu verir.
+     * Moves the references in a formula; those fixed with "$" and those before $pBefore do not change. With
+     * $pBefore "A1" it gives the result of copying the formula to another cell.
      *
-     * @param string $sheetName sayfa adı yazılmış başvurulardan yalnızca bu sayfaya olanlar kayar
+     * @param string $sheetName of the references that name a sheet, only those to this sheet move
      */
     public function updateFormulaReferences($pFormula = '', $pBefore = 'A1', $pNumCols = 0, $pNumRows = 0, $sheetName = '')
     {
         $parts = explode('"', (string) $pFormula);
         foreach ($parts as $i => $part) {
             if ($i % 2 === 1) {
-                continue;  // tırnak içindeki metin
+                continue;  // text in quotes
             }
             $parts[$i] = preg_replace_callback(self::REFERENCE, function (array $m) use ($pBefore, $pNumCols, $pNumRows, $sheetName) {
                 $prefix = $m[1] ?? '';
@@ -90,13 +90,13 @@ class PHPExcel_ReferenceHelper
         return implode('"', $parts);
     }
 
-    /** "B2", "$B2", "C" ya da "7" */
+    /** "B2", "$B2", "C" or "7" */
     private function shift(string $reference, string $before, int $columns, int $rows): string
     {
         preg_match('/^(\$?)([A-Z]*)(\$?)(\d*)$/D', $reference, $m);
         [$beforeColumn, $beforeRow] = PHPExcel_Cell::coordinateFromString($before);
         [, $columnMark, $column, $rowMark, $row] = $m;
-        if ($column === '') {  // tam satır: tek "$" satıra aittir
+        if ($column === '') {  // whole row: a single "$" belongs to the row
             [$columnMark, $rowMark] = ['', $columnMark . $rowMark];
         }
         if ($column !== '' && $columnMark === '' && PHPExcel_Cell::columnIndexFromString($column) >= PHPExcel_Cell::columnIndexFromString($beforeColumn)) {
@@ -116,13 +116,13 @@ class PHPExcel_ReferenceHelper
         return $columnMark . $column . $rowMark . $row;
     }
 
-    /** "A1:B5" gibi sayfa adı içermeyen adres. */
+    /** An address without a sheet name, such as "A1:B5". */
     public function updateCellReference($pCellRange = 'A1', $pBefore = 'A1', $pNumCols = 0, $pNumRows = 0)
     {
         return strpos($pCellRange, '!') === false ? $this->updateFormulaReferences($pCellRange, $pBefore, $pNumCols, $pNumRows) : $pCellRange;
     }
 
-    /** Sayfa adı değiştiğinde formülleri motor kendisi günceller. */
+    /** The engine itself updates formulas when the name of a sheet changes. */
     public function updateNamedFormulas(PHPExcel $pPhpExcel, $oldName = '', $newName = '')
     {
     }
@@ -133,7 +133,7 @@ class PHPExcel_ReferenceHelper
     }
 }
 
-/** Basit HTML'i zengin metne çevirir: <b>, <i>, <u>, <s>, <sup>, <sub>, <font>, <br>, <p>, <h1>-<h6>. */
+/** Converts simple HTML to rich text: <b>, <i>, <u>, <s>, <sup>, <sub>, <font>, <br>, <p>, <h1>-<h6>. */
 class PHPExcel_Helper_HTML
 {
     private const STYLES = [
@@ -172,7 +172,7 @@ class PHPExcel_Helper_HTML
         return $richText;
     }
 
-    /** @param string $pending henüz bir parçaya yazılmamış boşluk ve satır sonları */
+    /** @param string $pending white space and line breaks not written to a run yet */
     private function collect(DOMNode $node, array $font, array &$runs, string &$pending, int $depth): void
     {
         if ($depth > 200) {

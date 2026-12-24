@@ -1,4 +1,4 @@
-// Excel 97-2003 (.xls) okuyucusu. BIFF8'in tamamına yakınını, BIFF5/7'nin değerlerini okur.
+// Reader for Excel 97-2003 (.xls). Reads nearly all of BIFF8 and the values of BIFF5/7.
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -22,10 +22,10 @@ namespace {
 struct Record {
     unsigned id = 0;
     std::string data;
-    std::vector<std::size_t> breaks;  ///< CONTINUE parçalarının başladığı yerler
+    std::vector<std::size_t> breaks;  ///< where the CONTINUE parts start
 };
 
-/// Kayıtları sırayla verir; ardından gelen CONTINUE kayıtlarını ana kayda ekler.
+/// Returns the records in order, appending the CONTINUE records that follow to the main record.
 class RecordStream {
 public:
     explicit RecordStream(std::string_view data, std::size_t at = 0) : data_(data), at_(at) {}
@@ -47,7 +47,7 @@ private:
     }
     std::string_view take() {
         const std::size_t length = word(at_ + 2);
-        const std::string_view body = data_.substr(at_ + 4, length);  // kesik dosyada kısa kalabilir
+        const std::string_view body = data_.substr(at_ + 4, length);  // may be shorter in a truncated file
         at_ += 4 + length;
         if (at_ > data_.size()) at_ = data_.size();
         return body;
@@ -84,7 +84,7 @@ struct Picture {
     std::string extension;
 };
 
-/// Office Art kaydının başlığı.
+/// Header of an Office Art record.
 struct ArtHeader {
     unsigned version, instance, type;
     std::size_t length;
@@ -122,13 +122,13 @@ public:
         } catch (const LimitException&) {
             throw;
         } catch (const Exception&) {
-            // Bozuk resim deposu hücrelerin okunmasını engellemesin; çözülenler kalır.
+            // A damaged picture store must not prevent the cells from being read; keep what was decoded.
         }
         pictureData_ = std::string();
         auto workbook = std::make_unique<Workbook>();
         workbook->setDate1904(date1904_);
         if (!xfs_.empty() && !dataOnly_) {
-            const std::size_t base = xfs_.size() > 15 ? 15 : 0;  // ilk 15 kayıt stil şablonudur
+            const std::size_t base = xfs_.size() > 15 ? 15 : 0;  // the first 15 records are style templates
             workbook->getDefaultStyle().apply(styleOf(xfs_[base]));
         }
         for (const Xf& xf : xfs_) styles_.push_back(dataOnly_ ? 0 : workbook->addStyle(styleOf(xf)));
@@ -160,7 +160,7 @@ private:
         unsigned fill = 0;
     };
 
-    // --- Kitap düzeyi -------------------------------------------------------------------
+    // --- Workbook level -----------------------------------------------------------------
 
     std::string bytes(std::string_view raw) const { return text::decode(raw, codepage_ == 1200 ? 1252 : codepage_); }
 
@@ -179,7 +179,7 @@ private:
             } catch (const LimitException&) {
                 throw;
             } catch (const ReaderException&) {
-                if (r.id == 0x002F || r.id == 0x0085 || r.id == 0x00FC) throw;  // bunlarsız dosya okunamaz
+                if (r.id == 0x002F || r.id == 0x0085 || r.id == 0x00FC) throw;  // the file cannot be read without these
             }
         }
     }
@@ -324,7 +324,7 @@ private:
                 break;
             }
             case 0x00EB:
-                // Büyük resimlerde Excel deposu birden çok kayda böler (CONTINUE'dan ayrı olarak).
+                // With large pictures Excel splits the store into several records (apart from CONTINUE).
                 if (!dataOnly_) pictureData_ += r.data;
                 break;
             default: break;
@@ -341,7 +341,7 @@ private:
     }
 
     Font fontAt(unsigned index) const {
-        if (index > 4) --index;  // 4 numaralı dizin dosyada yoktur
+        if (index > 4) --index;  // index 4 does not exist in the file
         if (index >= fonts_.size()) return {};
         Font f = fonts_[index];
         f.color = color(fontColors_[index]);
@@ -388,7 +388,7 @@ private:
         return s;
     }
 
-    // --- Formül bağlamı ---------------------------------------------------------------------
+    // --- Formula context --------------------------------------------------------------------
 
     std::string sheetName(int index) const {
         return index >= 0 && static_cast<std::size_t>(index) < sheets_.size() ? sheets_[static_cast<std::size_t>(index)].name : "";
@@ -444,12 +444,12 @@ private:
                     workbook.addDefinedName({n.name, formula, scope, n.hidden});
                 }
             } catch (const Exception&) {
-                // Çözülemeyen ad, dosyanın kalanını okumaya engel değildir.
+                // A name that cannot be decoded does not prevent the rest of the file from being read.
             }
         }
     }
 
-    // --- Sayfa ------------------------------------------------------------------------------------
+    // --- Sheet ------------------------------------------------------------------------------------
 
     struct SharedFormula {
         std::string tokens, extra;
@@ -478,7 +478,7 @@ private:
         return CellRange((c1 & 0xFF) + 1, r1 + 1, (c2 & 0xFF) + 1, r2 + 1);
     }
     static CellRange widen(CellRange r) {
-        // 65536 satır / 256 sütun, xls'de "tamamı" demektir.
+        // In xls, 65536 rows / 256 columns mean "all of them".
         if (r.first.row == 1 && r.last.row == kXlsRows) r.last.row = kMaxRow;
         if (r.first.column == 1 && r.last.column == kXlsColumns) r.last.column = kMaxColumn;
         return r;
@@ -547,10 +547,10 @@ private:
         frozen_ = false;
         int depth = 1;
         while (depth > 0 && records.next(r)) {
-            if (r.id == 0x0809) ++depth;  // gömülü grafik alt akışı
+            if (r.id == 0x0809) ++depth;  // embedded chart substream
             else if (r.id == 0x000A) --depth;
             if (depth != 1 || r.id == 0x000A) continue;
-            // Binlerce sayfa kaydı aynı akışı gösterebilir; her okuma bütçeden düşer.
+            // Thousands of sheet records may point to the same stream; every read is deducted from the budget.
             budget_.spend(r.data.size() + 4);
             detail::checkInterrupt();
             Cursor c(r.data, &r.breaks);
@@ -560,7 +560,7 @@ private:
             } catch (const LimitException&) {
                 throw;
             } catch (const ReaderException&) {
-                // Bozuk tek bir kayıt sayfanın kalanını kaybettirmesin.
+                // A single damaged record must not lose the rest of the sheet.
             }
         }
         resolvePending();
@@ -670,7 +670,7 @@ private:
             const auto value = static_cast<unsigned char>(raw[2]);
             if (raw[0] == 1) result = value != 0;
             else if (raw[0] == 2) result = errorFromByte(value);
-            else result = "";  // metinse ardından STRING kaydı gelir
+            else result = "";  // a STRING record follows if it is text
         } else {
             result = Cursor(raw).f64();
         }
@@ -697,7 +697,7 @@ private:
         try {
             f = Formula(decompile(tokens, extra, context(), array ? array->first : cell.getAddress()));
         } catch (const ReaderException&) {
-            return;  // çözülemeyen formülün sonucu değer olarak kalır
+            return;  // the result of a formula that cannot be decoded is kept as a value
         }
         budget_.spend(f.text.size());
         switch (result.type()) {
@@ -711,7 +711,7 @@ private:
         cell.setValueExplicit(CellValue(std::move(f)), DataType::Formula);
     }
 
-    /// Paylaşılan ve dizi formülleri, tanımları hücrelerden sonra geldiği için en sonda çözülür.
+    /// Shared and array formulas are resolved last, because their definitions come after the cells.
     void resolvePending() {
         for (const PendingFormula& p : pending_) {
             const auto it = shared_.find(p.key);
@@ -771,7 +771,7 @@ private:
                 break;
             }
             case 0x0055:
-                // Karakter sayısıdır; modeldeki genişlik ise 5 piksellik iç boşluğu da kapsar.
+                // A number of characters, while the width in the model includes the inner padding of 5 pixels.
                 if (const unsigned width = c.u16(); width != 8 && s.defaultColumnWidth < 0) s.defaultColumnWidth = width + 0.7109375;
                 break;
             case 0x0099: s.defaultColumnWidth = c.u16() / 256.0; break;
@@ -795,7 +795,7 @@ private:
                     page.paperSize = static_cast<int>(paper);
                     if (scale >= 10 && scale <= 400) page.scale = static_cast<int>(scale);
                     if (!(flags & 0x40)) page.orientation = flags & 2 ? Orientation::Portrait : Orientation::Landscape;
-                }  // 4: kâğıt, ölçek ve yön hiç ayarlanmamış; yazılı değerler geçersiz
+                }  // 4: paper, scale and orientation were never set; the values in the record are invalid
                 page.fitToWidth = static_cast<int>(width);
                 page.fitToHeight = static_cast<int>(height);
                 if (flags & 0x80) page.firstPageNumber = static_cast<int>(start);
@@ -902,7 +902,7 @@ private:
         }
     }
 
-    /// PHPExcel adresteki UTF-8 baytlarını ayrı UTF-16 birimleri olarak yazar ("ş" → C5 9F).
+    /// PHPExcel writes the UTF-8 bytes of an address as separate UTF-16 units ("é" → C3 A9).
     static std::string repairUtf8(const std::string& url) {
         std::string bytes;
         for (char32_t ch : text::toUtf32(url)) {
@@ -922,8 +922,8 @@ private:
             while (!s.empty() && s.back() == '\0') s.pop_back();
             return s;
         };
-        if (flags & 0x10) wide();  // görünen ad
-        if (flags & 0x80) wide();  // hedef çerçeve
+        if (flags & 0x10) wide();  // display name
+        if (flags & 0x80) wide();  // target frame
         std::string url;
         if (flags & 1) {
             const std::string_view id = c.raw(16);
@@ -992,7 +992,7 @@ private:
         const bool customFormat = c.u16() & 1;
         DifferentialStyle& d = rule.style;
         if (flags & 0x02000000) {
-            const unsigned value = c.u16();  // özel biçimde bloğun boyutu, yerleşikte numarası
+            const unsigned value = c.u16();  // block size for a custom format, its number for a built-in one
             if (customFormat) {
                 d.numberFormat = c.string(2);
             } else if (const char* builtin = NumberFormat::builtinCode(static_cast<int>(value >> 8))) {
@@ -1049,13 +1049,13 @@ private:
         rules_->rules.push_back(std::move(rule));
     }
 
-    // --- Çizim katmanı ----------------------------------------------------------------------------
+    // --- Drawing layer ----------------------------------------------------------------------------
 
     void pictureStore(const std::string& data) {
         Cursor c(data);
         ArtHeader h{};
         while (readArt(c, h)) {
-            if (h.type == 0xF000 || h.type == 0xF001) continue;  // kap: içine gir
+            if (h.type == 0xF000 || h.type == 0xF001) continue;  // container: go inside
             const std::size_t end = c.at() + h.length;
             if (h.type == 0xF007) {
                 Picture p;
@@ -1081,7 +1081,7 @@ private:
         }
     }
 
-    /// DIB verisinin önüne 14 baytlık BMP dosya başlığını ekler.
+    /// Puts the 14-byte BMP file header in front of DIB data.
     static std::string bitmapHeader(const std::string& dib) {
         Cursor c(dib);
         const std::uint32_t header = c.u32();
@@ -1154,7 +1154,7 @@ private:
             }
             c.seek(end);
         }
-        if (!shapes.empty()) shapes.erase(shapes.begin());  // kök grup
+        if (!shapes.empty()) shapes.erase(shapes.begin());  // root group
 
         for (const Shape& s : shapes) {
             if (s.blip == 0 || s.blip > pictures_.size() || !s.anchored) continue;
@@ -1171,7 +1171,7 @@ private:
             grid.distance(s.from, s.to, d.width, d.height);
             sheet_->getDrawings().push_back(std::move(d));
         }
-        std::map<unsigned, std::size_t> noteObjects;  // nesne numarası → objects_ içindeki yeri
+        std::map<unsigned, std::size_t> noteObjects;  // object number → position in objects_
         for (std::size_t i = 0; i < objects_.size(); ++i) {
             if (objects_[i].type == 0x19) noteObjects[objects_[i].id] = i;
         }
@@ -1218,9 +1218,9 @@ private:
     std::vector<std::array<unsigned, 3>> links_;
     std::vector<NameInfo> names_;
     std::vector<Picture> pictures_;
-    std::string pictureData_;  ///< resim deposunun parçaları; ilk sayfadan önce çözülür
+    std::string pictureData_;  ///< parts of the picture store; decoded before the first sheet
 
-    // Okunmakta olan sayfa
+    // The sheet being read
     Worksheet* sheet_ = nullptr;
     Cell* lastFormula_ = nullptr;
     std::pair<unsigned, unsigned> lastKey_{};
@@ -1238,10 +1238,10 @@ private:
 
 using PropertyValue = std::variant<std::monostate, std::string, double, bool, DateProperty>;
 
-/// OLE özellik akışının (SummaryInformation ve DocumentSummaryInformation) bir bölümü
+/// A section of an OLE property stream (SummaryInformation and DocumentSummaryInformation)
 struct PropertySection {
     std::map<std::uint32_t, PropertyValue> values;
-    std::map<std::uint32_t, std::string> names;  ///< kullanıcının tanımladığı özelliklerin adları
+    std::map<std::uint32_t, std::string> names;  ///< names of the user-defined properties
 
     void copyText(std::uint32_t id, std::string& target) const {
         const auto it = values.find(id);
@@ -1254,7 +1254,7 @@ struct PropertySection {
 };
 
 std::string propertyText(std::string_view raw, int codepage) {
-    // PHPExcel kod sayfasını 1252 bildirip UTF-8 yazar.
+    // PHPExcel declares code page 1252 but writes UTF-8.
     std::string s = codepage != 1200 && text::isValidUtf8(raw) ? std::string(raw) : text::decode(raw, codepage);
     return s.substr(0, s.find('\0'));
 }
@@ -1281,7 +1281,7 @@ PropertySection readSection(const std::string& data, std::size_t index) {
     }
     for (const auto& [id, at] : items) {
         c.seek(at);
-        if (id == 0) {  // sözlük: numara → ad
+        if (id == 0) {  // dictionary: number → name
             const std::uint32_t names = std::min(c.u32(), 1000u);
             for (std::uint32_t i = 0; i < names; ++i) {
                 const std::uint32_t key = c.u32();
@@ -1308,7 +1308,7 @@ PropertySection readSection(const std::string& data, std::size_t index) {
             }
             case 0x40: {
                 const std::uint64_t low = c.u32();
-                const std::uint64_t ticks = low | static_cast<std::uint64_t>(c.u32()) << 32;  // 1601'den beri 100 ns
+                const std::uint64_t ticks = low | static_cast<std::uint64_t>(c.u32()) << 32;  // 100 ns since 1601
                 if (ticks > 116444736000000000ULL)
                     out.values[id] = DateProperty{static_cast<std::time_t>(ticks / 10000000ULL - 11644473600ULL)};
                 break;
@@ -1325,7 +1325,7 @@ void readProperties(const ole::Reader& container, DocumentProperties& p) {
         try {
             use(readSection(container.read(stream), index));
         } catch (const ReaderException&) {
-            // Belge özellikleri bozuksa sessizce atla.
+            // Silently skip document properties if they are damaged.
         }
     };
     section("\x05SummaryInformation", 0, [&](const PropertySection& s) {
@@ -1356,7 +1356,7 @@ void readProperties(const ole::Reader& container, DocumentProperties& p) {
 }
 
 std::string workbookStream(std::string_view data) {
-    if (!ole::looksLikeOle(data)) return std::string(data);  // kabı olmayan BIFF akışı
+    if (!ole::looksLikeOle(data)) return std::string(data);  // BIFF stream without a container
     const ole::Reader container(data);
     if (container.contains("EncryptedPackage")) throw ReaderException("The workbook is password protected; decrypt it before reading");
     for (const char* name : {"Workbook", "Book"}) {

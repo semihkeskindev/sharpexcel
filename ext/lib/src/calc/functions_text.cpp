@@ -1,4 +1,4 @@
-// Metin fonksiyonları. Konumlar ve uzunluklar bayt değil karakter cinsindendir.
+// Text functions. Positions and lengths are in characters, not bytes.
 #include <algorithm>
 #include <cmath>
 
@@ -52,7 +52,7 @@ Value find(Call& c) {
     return at == std::u32string::npos ? Value(ErrorCode::Value) : Value(at + 1);
 }
 
-/// Harf büyüklüğüne duyarsız; * ve ? joker karakterdir.
+/// Case-insensitive; * and ? are wildcards.
 Value search(Call& c) {
     const std::string needle = c.text(0), s = c.text(1);
     const std::size_t from = startPosition(c, 2, 1);
@@ -62,7 +62,8 @@ Value search(Call& c) {
     return at == detail::Wildcard::npos ? Value(ErrorCode::Value) : Value(at + 1);
 }
 
-/// Birleştirilen parçalar sınırı aşar aşmaz vazgeçer; sonucu önce belleğe toplamaz.
+/// Gives up as soon as the joined parts exceed the limit instead of collecting the whole result in memory
+/// first.
 class Joiner {
 public:
     void add(std::string_view piece) {
@@ -110,7 +111,7 @@ Value around(Call& c, bool before) {
         if (ignoreCase) std::transform(v.begin(), v.end(), v.begin(), text::toLower);
         return v;
     };
-    std::vector<std::u32string> delimiters;  // {"a";"b"} gibi dizide hangisi önce gelirse
+    std::vector<std::u32string> delimiters;  // whichever of an array such as {"a";"b"} comes first
     const Array given = c.array(1);
     for (const Value& v : given.items) {
         if (v.isError()) return v;
@@ -120,13 +121,14 @@ Value around(Call& c, bool before) {
     }
     const std::u32string haystack = fold(s);
     std::vector<std::size_t> next(delimiters.size(), 0);
-    std::vector<std::pair<std::size_t, std::size_t>> found;  // konum ve ayracın uzunluğu
+    std::vector<std::pair<std::size_t, std::size_t>> found;  // position and length of the delimiter
     detail::Poll poll;
     for (std::size_t from = 0;;) {
         std::size_t at = std::u32string::npos, length = 0;
         for (std::size_t i = 0; i < delimiters.size(); ++i) {
             poll(8);
-            // Her ayracın sıradaki yeri saklanır; metin ayraç sayısı kadar baştan taranmaz.
+            // The next position of each delimiter is kept, so the text is not scanned again for every
+            // delimiter.
             if (next[i] != std::u32string::npos && (next[i] < from || from == 0)) next[i] = haystack.find(delimiters[i], from);
             if (next[i] < at || (next[i] == at && at != std::u32string::npos && delimiters[i].size() > length)) {
                 at = next[i];
@@ -284,7 +286,8 @@ std::vector<FunctionInfo> textFunctions() {
              const Value v = c.scalar(0);
              if (v.isBoolean()) return ErrorCode::Value;
              if (v.isString()) {
-                 // Önce kitabın yerel ayarı: "1.234,5" Türkçede bin iki yüz otuz dört buçuktur.
+                 // The workbook's locale goes first: "1.234,5" is one thousand two hundred thirty-four and a
+                 // half in German.
                  if (const auto parsed = detail::parseInput(v.string(), c.context.engine.workbook().getFormatOptions())) return parsed->value;
              }
              return toNumber(v);

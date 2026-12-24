@@ -1,4 +1,4 @@
-// HTML yazıcısı: sayfaları biçimleriyle birlikte tabloya döker.
+// HTML writer: lays the sheets out as tables together with their formatting.
 #include <algorithm>
 #include <map>
 #include <vector>
@@ -14,8 +14,8 @@ namespace sharpexcel {
 
 namespace {
 
-/// CSS içinde güvenle tırnaklanabilecek yazı tipi adı. Dosyadan gelen ad satır sonu, tırnak ya da
-/// "&#39" içerebilir; bunlar stilden çıkıp sayfaya kural ekletebilirdi.
+/// A font name that can be quoted safely in CSS. A name from a file may contain line breaks, quotes or "&#39",
+/// which could break out of the style and add rules to the page.
 std::string cssName(std::string_view name) {
     std::string out;
     for (char c : name.substr(0, 100)) {
@@ -25,7 +25,7 @@ std::string cssName(std::string_view name) {
     return out;
 }
 
-/// Tarayıcının gösterebildiği resim türü; diğerleri (EMF, TIFF...) boş döner ve atlanır.
+/// A picture type browsers can show; empty for the others (EMF, TIFF...), which are skipped.
 std::string_view imageType(const Drawing& d) {
     static constexpr std::string_view kTypes[] = {"png", "jpeg", "gif", "bmp", "webp"};
     const std::string found = io::imageExtension(d.data, "");
@@ -37,7 +37,7 @@ std::string_view imageType(const Drawing& d) {
 
 std::string escape(std::string_view s) {
     xml::Writer w;
-    w.attr("x", s);  // öznitelik kaçışı metin için de güvenlidir
+    w.attr("x", s);  // attribute escaping is safe for text too
     std::string out = w.take();
     out = out.substr(4, out.size() - 5);
     return text::replaceAll(text::replaceAll(std::move(out), "&#10;", "<br>"), "&#9;", "&emsp;");
@@ -50,7 +50,7 @@ std::string escapeAttribute(std::string_view s) {
     return out.substr(4, out.size() - 5);
 }
 
-/// "javascript:" gibi adresler bağlantıya dönüştürülmez.
+/// Addresses such as "javascript:" are not turned into links.
 bool isSafeUrl(std::string_view url) {
     const std::string lower = text::lower(text::trim(url));
     for (std::string_view scheme : {"http://", "https://", "mailto:", "ftp://", "tel:", "#"}) {
@@ -160,8 +160,8 @@ private:
     }
 
     struct Merge {
-        CellAddress anchor;                 ///< değerin durduğu hücre (gizli satır/sütunda olabilir)
-        std::ptrdiff_t columns = 1, rows = 1;  ///< görünen sütun ve satır sayısı
+        CellAddress anchor;                 ///< the cell that holds the value (may be in a hidden row/column)
+        std::ptrdiff_t columns = 1, rows = 1;  ///< number of visible columns and rows
     };
 
     void table(std::string& out, Worksheet& sheet) {
@@ -181,14 +181,15 @@ private:
         std::multimap<CellAddress, const Drawing*> images;
         for (const Drawing& d : sheet.getDrawings()) {
             images.emplace(d.anchor, &d);
-            // Tablo resmin bittiği yere kadar uzar; yoksa resim sonraki içeriğin üstüne biner.
+            // The table extends to where the picture ends; otherwise the picture would cover the content after
+            // it.
             const io::GridPoint end = grid.advance({d.anchor.column, d.anchor.row, d.offsetX, d.offsetY}, d.width, d.height);
             area.last.column = std::max(area.last.column, std::min(end.column, d.anchor.column + 100));
             area.last.row = std::max(area.last.row, std::min(end.row, d.anchor.row + 500));
         }
         io::requireDenseArea(sheet, area.last.row, area.last.column, 20000000);
 
-        // Gizli satır ve sütunlar çıktıya hiç yazılmaz; birleştirmeler görünen kısma göre daralır.
+        // Hidden rows and columns are not written at all; merges shrink to the visible part.
         std::vector<std::uint32_t> visibleColumns, visibleRows;
         int total = 0;
         std::string columns;

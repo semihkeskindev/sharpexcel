@@ -1,14 +1,14 @@
-// C++ ile Zend motoru arasındaki sınır: istisnalar, bellek ve süre sınırı, geri çağrılar.
+// The boundary between C++ and the Zend engine: exceptions, memory and time limits, callbacks.
 //
-// Zend, bellek bittiğinde ya da betik sonlandığında longjmp ile atlar (bailout). Bu atlama C++
-// çerçevelerinin üstünden geçerse yıkıcılar çalışmaz ve bellek sızar. Kurallar:
-//   1. Her yöntemin gövdesi run() içinde çalışır; hiçbir C++ istisnası Zend'e sızmaz.
-//   2. Zend belleği isteyen her adım protect() içindedir; bailout C++ istisnasına çevrilir,
-//      yığın düzgünce boşaltılır ve en dışta yeniden başlatılır.
-//   3. PHP kodu yalnızca call() ile çağrılır. O sırada kitap "meşgul"dür: değiştiren ve
-//      hesaplayan yöntemler reddedilir, çünkü motor hücrelere işaretçi tutuyordur. Geri
-//      çağrılan kod bir Fiber'ı askıya alabilir; iş parçacığına ait durum bu yüzden call()
-//      sırasında bırakılıp dönüşte geri kurulur.
+// When memory runs out or the script ends, Zend jumps out with longjmp (bailout). If that jump crosses C++
+// frames, destructors do not run and memory leaks. The rules:
+//   1. The body of every method runs inside run(); no C++ exception ever leaks into Zend.
+//   2. Every step that needs Zend memory is inside protect(); a bailout is converted to a C++ exception,
+//      the stack is unwound properly and the bailout is started again at the outermost level.
+//   3. PHP code is only called through call(). Meanwhile the workbook is "busy": methods that modify or
+//      calculate are refused, because the engine is holding pointers to cells. The code called back may
+//      suspend a fiber, so the state that belongs to the thread is released during call() and restored
+//      on return.
 #pragma once
 
 #include <cstdint>
@@ -35,19 +35,19 @@ extern zend_class_entry* memoryExceptionClass;
 extern zend_class_entry* workbookClass;
 extern zend_class_entry* worksheetClass;
 
-// --- Nesneler ------------------------------------------------------------------------------
+// --- Objects -------------------------------------------------------------------------------
 
-/// PHP'deki Workbook nesnesinin sahip olduğu C++ verisi.
+/// The C++ data owned by the Workbook object in PHP.
 struct Book {
     explicit Book(std::unique_ptr<sharpexcel::Workbook> contents) : workbook(std::move(contents)) {}
 
     std::unique_ptr<sharpexcel::Workbook> workbook;
-    std::unordered_map<std::uint64_t, sharpexcel::Worksheet*> sheets;  ///< tutamak numarası → sayfa
+    std::unordered_map<std::uint64_t, sharpexcel::Worksheet*> sheets;  ///< handle number → sheet
     std::unordered_map<const sharpexcel::Worksheet*, std::uint64_t> numbers;
     std::uint64_t next = 1;
-    std::uint64_t structure = 1;  ///< sayfa silindikçe artar; tutamakların önbelleğini geçersiz kılar
-    std::vector<zval> callables;  ///< registerFunction ile verilen işlevler (çöp toplayıcıya da bildirilir)
-    std::map<std::string, std::size_t> functions;  ///< işlev adı → callables'taki yeri
+    std::uint64_t structure = 1;  ///< grows when a sheet is deleted; invalidates what the handles have cached
+    std::vector<zval> callables;  ///< functions given with registerFunction (reported to the garbage collector as well)
+    std::map<std::string, std::size_t> functions;  ///< function name → position in callables
 
     std::uint64_t numberOf(sharpexcel::Worksheet& sheet);
     void forget(const sharpexcel::Worksheet& sheet);
@@ -57,64 +57,65 @@ enum class Failure { General, Reader, Writer, Calculation, Memory };
 constexpr std::size_t kFailures = 5;
 
 struct BookObject {
-    Book* book;  ///< kurucu çalışmadıysa nullptr
-    int busy;    ///< PHP koduna dönen bir hesaplama sürüyor
+    Book* book;  ///< nullptr if the constructor did not run
+    int busy;    ///< a calculation that calls back into PHP code is in progress
     zend_class_entry* exceptions[kFailures];  ///< setExceptionClasses; nullptr: SharpExcel\\...Exception
     zend_object std;
 };
 
 struct SheetObject {
-    zval owner;  ///< Workbook nesnesi; bu tutamak yaşadıkça o da yaşar
+    zval owner;  ///< the Workbook object; it lives for as long as this handle does
     std::uint64_t number;
     std::uint64_t structure;
-    sharpexcel::Worksheet* sheet;  ///< structure değişmediyse geçerlidir
+    sharpexcel::Worksheet* sheet;  ///< valid while structure has not changed
     zend_object std;
 };
 
 inline BookObject* bookOf(zend_object* object) { return reinterpret_cast<BookObject*>(reinterpret_cast<char*>(object) - offsetof(BookObject, std)); }
 inline SheetObject* sheetOf(zend_object* object) { return reinterpret_cast<SheetObject*>(reinterpret_cast<char*>(object) - offsetof(SheetObject, std)); }
 
-/// Tutamağın bağlı olduğu kitap; kurulmamış tutamakta nullptr.
+/// The workbook the handle belongs to; nullptr for a handle that was not constructed.
 inline BookObject* ownerOf(SheetObject* object) { return Z_TYPE(object->owner) == IS_OBJECT ? bookOf(Z_OBJ(object->owner)) : nullptr; }
-/// Nesnenin kitabı; kurulmamışsa sharpexcel::Exception.
+/// The workbook of the object; sharpexcel::Exception if it was not constructed.
 Book& require(BookObject* object);
-/// Tutamağın gösterdiği sayfa; silinmişse sharpexcel::Exception.
+/// The sheet the handle points to; sharpexcel::Exception if it was deleted.
 sharpexcel::Worksheet& resolve(SheetObject* object);
-/// Sayfa için yeni bir PHP tutamağı üretir.
+/// Creates a new PHP handle for the sheet.
 void makeSheet(zval* out, BookObject* owner, sharpexcel::Worksheet& sheet);
 
-// --- Bellek -----------------------------------------------------------------------------------
+// --- Memory -----------------------------------------------------------------------------------
 
-/// Eklentinin C++ tarafında tuttuğu bayt sayısı. operator new bu .so içinde bunu sayar ve
-/// PHP'nin memory_limit'ini aşacak isteği std::bad_alloc ile reddeder.
+/// Number of bytes held by the C++ side of the extension. operator new counts them inside this .so and refuses
+/// a request that would exceed PHP's memory_limit with std::bad_alloc.
 std::int64_t memoryUsed() noexcept;
-/// freed bayt boşaldıktan sonra çağrılır. glibc boşalanı kendine saklar; büyükse işletim sistemine geri
-/// verilir ki PHP-FPM işçisi bir kez açtığı büyük dosyanın belleğini ömrü boyunca taşımasın.
+/// Called after freed bytes have been released. glibc keeps what is freed for itself; if it is a lot, it is
+/// returned to the operating system so that a PHP-FPM worker does not carry the memory of a large file it once
+/// opened for the rest of its life.
 void returnMemory(std::int64_t freed) noexcept;
-/// Sığmayacağı baştan belli olan PHP dizisini std::bad_alloc ile reddeder. Zend belleği yarıda biterse
-/// PHP süreci ölümcül hatayla keser; böylece yakalanabilir bir MemoryException olur.
+/// Refuses a PHP array that is known not to fit with std::bad_alloc. If Zend ran out of memory halfway, PHP
+/// would end the process with a fatal error; this way it becomes a MemoryException that can be caught.
 void requireArraySpace(std::uint32_t rows, std::uint32_t columns, bool named);
 
-// --- Çağrı sınırı --------------------------------------------------------------------------------
+// --- Call boundary -------------------------------------------------------------------------------
 
-struct Bailout {};       ///< Zend bailout'u; en dışta yeniden başlatılır
-struct PhpException {};  ///< geri çağrılan PHP kodu istisna fırlattı; EG(exception) dolu
+struct Bailout {};       ///< a Zend bailout; started again at the outermost level
+struct PhpException {};  ///< the PHP code that was called back threw; EG(exception) is set
 
 enum class Use {
-    Read,   ///< kitap meşgulken de yapılabilir
-    Change  ///< değiştirir ya da hesaplar
+    Read,   ///< allowed while the workbook is busy too
+    Change  ///< modifies or calculates
 };
 
 void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body)(void*), void* context);
 
-/// Yöntem gövdesini çalıştırır; C++ istisnalarını PHP istisnasına çevirir. Çağıranın
-/// çerçevesinde yıkıcısı olan nesne bulunmamalıdır.
+/// Runs the body of a method and converts C++ exceptions to PHP exceptions. The frame of the caller must not
+/// contain objects with destructors.
 template <class Body>
 void run(zval* returnValue, BookObject* book, Use use, Body&& body) {
     runImplementation(returnValue, book, use, [](void* context) { (*static_cast<std::remove_reference_t<Body>*>(context))(); }, &body);
 }
 
-/// Zend belleği isteyen adım. f içinde yıkıcısı olan nesne yaşamamalıdır.
+/// A step that needs Zend memory. No object with a destructor may be alive inside f.
 template <class F>
 void protect(F&& f) {
     volatile bool failed = false;
@@ -126,10 +127,10 @@ void protect(F&& f) {
     if (failed) throw Bailout();
 }
 
-/// PHP işlevini çağırır; arguments serbest bırakılır. İstisna fırlatılırsa PhpException.
+/// Calls the PHP function; arguments are released. PhpException if it throws.
 void call(zval* callable, zval* arguments, std::uint32_t count, zval* result);
 
-/// C++ işlemleri sürerken kitabı meşgul işaretler.
+/// Marks the workbook as busy while C++ operations are in progress.
 class Busy {
 public:
     explicit Busy(BookObject* book) noexcept : book_(book) {
@@ -145,8 +146,9 @@ private:
     BookObject* book_;
 };
 
-void setMemoryLimitOverride(std::int64_t bytes) noexcept;  ///< sharpexcel.memory_limit (0: memory_limit'e uy)
-/// İstek başında: süre sınırı yoklamasını kurar, önceki istekten (ölümcül hatayla) kalan durumu siler.
+void setMemoryLimitOverride(std::int64_t bytes) noexcept;  ///< sharpexcel.memory_limit (0: follow memory_limit)
+/// At the start of a request: installs the time limit check and clears state left over from the previous
+/// request (after a fatal error).
 void startRequest() noexcept;
 
 }  // namespace sharpexcel_php

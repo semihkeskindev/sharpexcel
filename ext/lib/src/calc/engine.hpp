@@ -1,4 +1,4 @@
-// Hesaplama motoru: ağacı değerlendirir, bağımlı hücreleri sıraya koyar, sonuçları saklar.
+// Calculation engine: evaluates the tree, orders dependent cells and keeps the results.
 #pragma once
 
 #include <cstdint>
@@ -20,7 +20,7 @@
 
 namespace sharpexcel::calc {
 
-/// Bir satır ya da sütundaki değerlerin ilk konumları; tekrarlanan tam eşleşmeli aramalar için.
+/// First positions of the values in a row or column; for repeated exact-match lookups.
 struct NumberHash {
     std::size_t operator()(double v) const noexcept {
         return detail::TextHash()(std::string_view(reinterpret_cast<const char*>(&v), sizeof v));
@@ -30,7 +30,7 @@ struct NumberHash {
 class LookupIndex {
 public:
     void add(const Value& v, std::uint32_t position);
-    /// Bulunamazsa -1
+    /// -1 if not found
     std::int64_t find(const Value& v) const;
 
 private:
@@ -43,29 +43,29 @@ class Engine {
 public:
     explicit Engine(Workbook& workbook);
 
-    // --- Dış arayüz ---
+    // --- Public interface ---
     CellValue calculateCell(const Cell& cell);
     Value calculateText(std::string_view formula, const Worksheet& sheet, CellAddress at, bool arrayMode);
     void clearCache();
     void registerFunction(std::string name, int minimum, int maximum, Calculation::UserFunction function);
 
-    // --- Fonksiyonların kullandığı işlemler ---
+    // --- Operations used by functions ---------
     Workbook& workbook() const noexcept { return workbook_; }
     Value evaluate(const formula::Node& node, Context& context);
-    /// Hücrenin değeri; formülse sonucu.
+    /// Value of the cell; its result if it holds a formula.
     Value cellValue(const Worksheet& sheet, CellAddress address);
     Value valueOf(const Cell& cell);
-    /// Başvuruyu örtük kesişimle, diziyi sol üst öğesiyle tek değere indirger.
+    /// Reduces a reference (by implicit intersection) or an array (to its top left element) to a single value.
     Value toScalar(const Value& v, const Context& context);
-    /// Başvuruyu matrise açar; sonuç geçiş boyunca saklanır.
+    /// Expands a reference into a matrix; the result is kept for the duration of the pass.
     std::shared_ptr<const Array> areaArray(const Area& area);
     Array toArray(const Value& v);
-    /// Tam sütun/satır başvurusunu kitabın dolu alanıyla sınırlar.
+    /// Limits a whole column/row reference to the used area of the workbook.
     CellRange clamp(const CellRange& range);
-    /// Tek satırlık ya da tek sütunluk alan için arama dizini.
+    /// Lookup index for an area with a single row or column.
     const LookupIndex& lookupIndex(const Area& vector);
 
-    /// Alandaki dolu hücreleri gezer: f(değer, hücre)
+    /// Visits the non-empty cells of the area: f(value, cell)
     template <class F>
     void forEachCell(const Area& area, F&& f) {
         for (const auto& row : area.sheet->rows(area.range.first.row, area.range.last.row)) {
@@ -80,7 +80,7 @@ public:
     double now() const noexcept { return now_; }
     std::mt19937_64& random() noexcept { return random_; }
     Value applyBinary(formula::BinaryOp op, const Value& a, const Value& b);
-    /// Uzun döngüler buradan geçer; süre sınırı aşıldıysa istisna çıkar.
+    /// Long loops pass through here; throws when the time limit is exceeded.
     void poll(std::size_t work = 1) { poll_(work); }
 
 private:
@@ -91,16 +91,18 @@ private:
         int maximum;
         Calculation::UserFunction call;
     };
-    /// Özyineleme sınırı aşıldı: önce bu hücre hesaplanmalı.
+    /// Recursion limit exceeded: this cell has to be calculated first.
     struct NeedCell {
         const Cell* cell;
     };
-    /// Hesaplanamayan hücre. Saklanmasa, ona bağlı her hücre aynı başarısız hesabı baştan yapardı:
-    /// ilk hücresi bozuk 50.000 satırlık bir bakiye sütunu yarım saat sürerdi.
+    /// A cell that could not be calculated. Without remembering it, every cell that depends on it would repeat
+    /// the same failed calculation: a balance column of 50,000 rows with a broken first cell would take half an
+    /// hour.
     struct Failure {
         std::shared_ptr<const std::string> message;
-        /// 0: kesin. Değilse döngü, hesabı süren hücrelerden bu sıradakinde kapanmıştır; o hücre
-        /// sonunda hesaplanabilirse (EĞER'in seçilmeyen kolundaki döngü gibi) hata da geçersizdir.
+        /// 0: final. Otherwise the loop was closed on the cell with this position among those being calculated;
+        /// if that cell can be calculated after all (a loop in the branch IF does not take, for instance), the
+        /// error is void as well.
         int pending = 0;
     };
     struct CellFailure : CalculationException {
@@ -109,7 +111,7 @@ private:
     };
     struct NameTree {
         std::shared_ptr<const Node> root;
-        std::string error;  ///< formülü ayrıştırılamadıysa
+        std::string error;  ///< if the formula could not be parsed
     };
 
     void refresh();
@@ -120,7 +122,7 @@ private:
     struct Dependencies {
         std::vector<const Cell*> cells;
         bool unsupported = false;
-        std::unordered_set<const DefinedName*> names;  ///< içine bakılmış adlar
+        std::unordered_set<const DefinedName*> names;  ///< names already looked into
     };
     void collect(const Node& node, const Worksheet& sheet, Dependencies& found, int depth);
     const NameTree& nameTree(const DefinedName& name);
@@ -146,19 +148,19 @@ private:
     std::unordered_map<const Cell*, Value> results_;
     std::unordered_map<const Cell*, std::shared_ptr<Array>> arrayResults_;
     std::unordered_map<const Cell*, Failure> failures_;
-    std::vector<const Cell*> pending_;  ///< hatası kesinleşmemiş hücreler
-    std::unordered_map<const Cell*, int> evaluating_;  ///< hesabı süren hücreler, 1'den başlayan sıralarıyla
+    std::vector<const Cell*> pending_;  ///< cells whose error is not final yet
+    std::unordered_map<const Cell*, int> evaluating_;  ///< cells being calculated, with their positions starting at 1
     const Cell* current_ = nullptr;
     int nesting_ = 0;
     int nameDepth_ = 0;
     int nameUses_ = 0;
-    std::uintptr_t stackBase_ = 0;  ///< dıştan gelen çağrının yığın konumu; hesap yokken 0
+    std::uintptr_t stackBase_ = 0;  ///< stack position of the call from outside; 0 when nothing is being calculated
     detail::Poll poll_;
 
     std::unordered_map<std::string, std::shared_ptr<const Array>> areaCache_;
     std::size_t cachedItems_ = 0;
     std::unordered_map<std::string, LookupIndex> lookupCache_;
-    std::unordered_set<std::string> settledAreas_;  ///< içinde hesaplanmamış formül kalmayan alanlar
+    std::unordered_set<std::string> settledAreas_;  ///< areas with no uncalculated formulas left
     std::unordered_map<std::string, NameTree> nameTrees_;
     std::unordered_map<std::string, UserFunction> userFunctions_;
 };

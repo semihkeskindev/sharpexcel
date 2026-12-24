@@ -1,4 +1,4 @@
-// Mühendislik fonksiyonları: taban dönüşümü, karmaşık sayılar, birim çevirme, bit işlemleri.
+// Engineering functions: base conversion, complex numbers, unit conversion, bit operations.
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -18,9 +18,9 @@ void require(bool ok) {
     if (!ok) fail(ErrorCode::Num);
 }
 
-// --- Taban dönüşümü -----------------------------------------------------------------
+// --- Base conversion ----------------------------------------------------------------
 
-/// En çok 10 basamak; en üst bit işarettir (ikiye tümleyen).
+/// At most 10 digits; the top bit is the sign (two's complement).
 double parseBase(const Call& c, std::size_t i, int radix) {
     const std::string s = text::asciiUpper(text::trim(c.text(i)));
     require(s.size() <= 10);
@@ -47,7 +47,7 @@ Value formatBase(const Call& c, double v, int radix, std::size_t placesAt) {
     } while (v > 0);
     if (c.has(placesAt)) {
         const int places = c.integer(placesAt);
-        if (!negative) {  // negatif sayı her zaman 10 basamaktır
+        if (!negative) {  // a negative number always has 10 digits
             require(places >= static_cast<int>(out.size()));
             out.insert(0, static_cast<std::size_t>(places) - out.size(), '0');
         }
@@ -57,18 +57,18 @@ Value formatBase(const Call& c, double v, int radix, std::size_t placesAt) {
 
 template <int From, int To>
 Value convertBase(Call& c) {
-    // Excel basamak sayısını, sayının kendisinden önce denetler.
+    // Excel checks the number of digits before the number itself.
     if (To != 10 && c.has(1)) require(c.integer(1) >= 1 && c.integer(1) <= 10);
     const double v = From == 10 ? c.number(0) : parseBase(c, 0, From);
     if constexpr (To == 10) return v;
     else return formatBase(c, v, To, 1);
 }
 
-// --- Karmaşık sayılar ------------------------------------------------------------------
+// --- Complex numbers -------------------------------------------------------------------
 
 struct ParsedComplex {
     Complex value;
-    char suffix = 0;  ///< 'i', 'j' ya da belirtilmemişse 0
+    char suffix = 0;  ///< 'i', 'j' or 0 if not specified
 };
 
 ParsedComplex parseComplex(const Value& v) {
@@ -86,7 +86,7 @@ ParsedComplex parseComplex(const Value& v) {
     }
     out.suffix = s.back();
     s.remove_suffix(1);
-    // Sanal kısmın işareti: üs işareti (1e-5) olmayan son + ya da -
+    // Sign of the imaginary part: the last + or - that is not the sign of an exponent (1e-5)
     std::size_t split = std::string_view::npos;
     for (std::size_t i = s.size(); i-- > 0;) {
         if ((s[i] == '+' || s[i] == '-') && (i == 0 || (s[i - 1] != 'e' && s[i - 1] != 'E'))) {
@@ -158,56 +158,56 @@ Complex divideComplex(Complex a, Complex b) {
     return a / b;
 }
 
-// --- Birim çevirme -----------------------------------------------------------------------
+// --- Unit conversion ---------------------------------------------------------------------
 
 enum class Quantity { Mass, Distance, Time, Pressure, Force, Energy, Power, Magnetism, Temperature, Volume, Area, Information, Speed };
 
 struct Unit {
     const char* name;
     Quantity quantity;
-    double factor;  ///< SI temel birimine çarpan
-    bool prefixes;  ///< k, M, m gibi metrik ön ek alabilir
+    double factor;  ///< factor to the SI base unit
+    bool prefixes;  ///< accepts metric prefixes such as k, M, m
 };
 
 constexpr double kInch = 0.0254, kFoot = 0.3048, kYard = 0.9144, kMile = 1609.344, kPound = 453.59237;
 constexpr double kGallon = 3.785411784e-3, kUkGallon = 4.54609e-3, kGravity = 9.80665;
 
 constexpr Unit kUnits[] = {
-    // Kütle (g)
+    // Mass (g)
     {"g", Quantity::Mass, 1, true}, {"sg", Quantity::Mass, 14593.902937206, false}, {"lbm", Quantity::Mass, kPound, false},
     {"u", Quantity::Mass, 1.66053906660e-24, true}, {"ozm", Quantity::Mass, kPound / 16, false},
     {"grain", Quantity::Mass, kPound / 7000, false}, {"cwt", Quantity::Mass, kPound * 100, false},
     {"uk_cwt", Quantity::Mass, kPound * 112, false}, {"stone", Quantity::Mass, kPound * 14, false},
     {"ton", Quantity::Mass, kPound * 2000, false}, {"uk_ton", Quantity::Mass, kPound * 2240, false},
-    // Uzunluk (m)
+    // Length (m)
     {"m", Quantity::Distance, 1, true}, {"mi", Quantity::Distance, kMile, false}, {"Nmi", Quantity::Distance, 1852, false},
     {"in", Quantity::Distance, kInch, false}, {"ft", Quantity::Distance, kFoot, false}, {"yd", Quantity::Distance, kYard, false},
     {"ang", Quantity::Distance, 1e-10, true}, {"ell", Quantity::Distance, 1.143, false},
     {"ly", Quantity::Distance, 9460730472580800.0, true}, {"parsec", Quantity::Distance, 3.08567758128155e16, true},
     {"Picapt", Quantity::Distance, kInch / 72, false}, {"Pica", Quantity::Distance, kInch / 72, false},
     {"pica", Quantity::Distance, kInch / 6, false}, {"survey_mi", Quantity::Distance, 1609.3472186944, false},
-    // Zaman (s)
+    // Time (s)
     {"yr", Quantity::Time, 31557600, false}, {"day", Quantity::Time, 86400, false}, {"d", Quantity::Time, 86400, false},
     {"hr", Quantity::Time, 3600, false}, {"mn", Quantity::Time, 60, false}, {"min", Quantity::Time, 60, false},
     {"sec", Quantity::Time, 1, true}, {"s", Quantity::Time, 1, true},
-    // Basınç (Pa)
+    // Pressure (Pa)
     {"Pa", Quantity::Pressure, 1, true}, {"p", Quantity::Pressure, 1, true}, {"atm", Quantity::Pressure, 101325, true},
     {"at", Quantity::Pressure, 101325, true}, {"mmHg", Quantity::Pressure, 133.322, true},
     {"psi", Quantity::Pressure, 6894.75729316836, false}, {"Torr", Quantity::Pressure, 101325.0 / 760, false},
-    // Kuvvet (N)
+    // Force (N)
     {"N", Quantity::Force, 1, true}, {"dyn", Quantity::Force, 1e-5, true}, {"dy", Quantity::Force, 1e-5, true},
     {"lbf", Quantity::Force, 4.4482216152605, false}, {"pond", Quantity::Force, kGravity / 1000, true},
-    // Enerji (J)
+    // Energy (J)
     {"J", Quantity::Energy, 1, true}, {"e", Quantity::Energy, 1e-7, true}, {"c", Quantity::Energy, 4.184, true},
     {"cal", Quantity::Energy, 4.1868, true}, {"eV", Quantity::Energy, 1.602176634e-19, true}, {"ev", Quantity::Energy, 1.602176634e-19, true},
     {"HPh", Quantity::Energy, 2684519.53769617, false}, {"hh", Quantity::Energy, 2684519.53769617, false},
     {"Wh", Quantity::Energy, 3600, true}, {"wh", Quantity::Energy, 3600, true}, {"flb", Quantity::Energy, 1.3558179483314, false},
     {"BTU", Quantity::Energy, 1055.05585262, false}, {"btu", Quantity::Energy, 1055.05585262, false},
-    // Güç (W)
+    // Power (W)
     {"W", Quantity::Power, 1, true}, {"w", Quantity::Power, 1, true}, {"HP", Quantity::Power, 745.69987158227, false},
     {"h", Quantity::Power, 745.69987158227, false}, {"PS", Quantity::Power, 735.49875, false},
     {"T", Quantity::Magnetism, 1, true}, {"ga", Quantity::Magnetism, 1e-4, true},
-    // Hacim (m³)
+    // Volume (m³)
     {"l", Quantity::Volume, 1e-3, true}, {"L", Quantity::Volume, 1e-3, true}, {"lt", Quantity::Volume, 1e-3, true},
     {"tsp", Quantity::Volume, kGallon / 768, false}, {"tspm", Quantity::Volume, 5e-6, false},
     {"tbs", Quantity::Volume, kGallon / 256, false}, {"oz", Quantity::Volume, kGallon / 128, false},
@@ -218,18 +218,18 @@ constexpr Unit kUnits[] = {
     {"m3", Quantity::Volume, 1, false}, {"in3", Quantity::Volume, kInch * kInch * kInch, false},
     {"ft3", Quantity::Volume, kFoot * kFoot * kFoot, false}, {"yd3", Quantity::Volume, kYard * kYard * kYard, false},
     {"barrel", Quantity::Volume, kGallon * 42, false}, {"bushel", Quantity::Volume, 0.03523907016688, false},
-    // Alan (m²)
+    // Area (m²)
     {"m2", Quantity::Area, 1, false}, {"ha", Quantity::Area, 10000, false}, {"ar", Quantity::Area, 100, true},
     {"us_acre", Quantity::Area, 4046.87260987425, false}, {"uk_acre", Quantity::Area, 4046.8564224, false},
     {"in2", Quantity::Area, kInch * kInch, false}, {"ft2", Quantity::Area, kFoot * kFoot, false},
     {"yd2", Quantity::Area, kYard * kYard, false}, {"mi2", Quantity::Area, kMile * kMile, false},
     {"Morgen", Quantity::Area, 2500, false}, {"ang2", Quantity::Area, 1e-20, false},
-    // Bilgi (bit) ve hız (m/s)
+    // Information (bit) and speed (m/s)
     {"bit", Quantity::Information, 1, true}, {"byte", Quantity::Information, 8, true},
     {"m/s", Quantity::Speed, 1, true}, {"m/sec", Quantity::Speed, 1, true}, {"m/h", Quantity::Speed, 1.0 / 3600, true},
     {"m/hr", Quantity::Speed, 1.0 / 3600, true}, {"mph", Quantity::Speed, kMile / 3600, false},
     {"kn", Quantity::Speed, 1852.0 / 3600, false}, {"admkn", Quantity::Speed, 1853.184 / 3600, false},
-    // Sıcaklık ayrıca ele alınır
+    // Temperature is handled separately
     {"C", Quantity::Temperature, 1, false}, {"cel", Quantity::Temperature, 1, false}, {"F", Quantity::Temperature, 1, false},
     {"fah", Quantity::Temperature, 1, false}, {"K", Quantity::Temperature, 1, true}, {"kel", Quantity::Temperature, 1, true},
     {"Rank", Quantity::Temperature, 1, false}, {"Reau", Quantity::Temperature, 1, false},
@@ -291,7 +291,7 @@ Value convert(Call& c) {
     return tidy(v * from.factor / to.factor);
 }
 
-// --- Bit işlemleri --------------------------------------------------------------------------
+// --- Bit operations -------------------------------------------------------------------------
 
 unsigned long long bits(const Call& c, std::size_t i) {
     const double v = c.number(i);

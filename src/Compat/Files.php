@@ -3,15 +3,15 @@
 namespace SharpExcel\Compat;
 
 /**
- * Dosya okuma ve yazma. Yalnızca yerel yollar kabul edilir: phar:// (PHP 7'de nesne enjeksiyonu),
- * http:// (sunucu içi ağa istek) ve php://filter gibi sarmalayıcılar, yolun kullanıcıdan gelmesi
- * durumunda açık oluşturur. Gerekenlere PHPExcel_Settings::allowStreamWrapper() ile izin verilir.
+ * Reading and writing files. Only local paths are accepted: wrappers such as phar:// (object injection in PHP
+ * 7), http:// (requests into the server's network) and php://filter open a hole when the path comes from the
+ * user. The ones you need are allowed with PHPExcel_Settings::allowStreamWrapper().
  *
  * @internal
  */
 final class Files
 {
-    /** Yalnızca bellek ve standart akışlar: php://filter ve php://fd dışarıda. */
+    /** Only memory and the standard streams: php://filter and php://fd are left out. */
     private const STREAMS = '~^php://(?:stdin|stdout|stderr|input|output|memory|temp(?:/maxmemory:\d+)?)$~i';
 
     /** @var array<string, true> */
@@ -27,7 +27,7 @@ final class Files
         if (strpos($path, "\0") !== false) {
             return false;
         }
-        // Tek harfli şema Windows sürücüsüdür (C:\...); data: iki eğik çizgi olmadan da çalışır.
+        // A one-letter scheme is a Windows drive (C:\...); data: works without two slashes as well.
         if (!preg_match('~^([a-z0-9+.\-]{2,}):(?://|(?<=data:))~i', $path, $m)) {
             return true;
         }
@@ -37,7 +37,7 @@ final class Files
 
     public static function exists(string $path): bool
     {
-        return self::isAllowed($path) && ($path === 'php://stdin' || $path === 'php://input' || @is_file($path));  // open_basedir dışında uyarı verir
+        return self::isAllowed($path) && ($path === 'php://stdin' || $path === 'php://input' || @is_file($path));  // warns when outside open_basedir
     }
 
     public static function read(string $path): string
@@ -66,7 +66,7 @@ final class Files
         }
     }
 
-    /** İletide yol: denetim karakterleri olmadan ve kısaltılmış. */
+    /** The path as shown in messages: shortened and without control characters. */
     private static function shown(string $path): string
     {
         return (string) preg_replace('/[\x00-\x1F\x7F]/', '?', strlen($path) > 200 ? substr($path, 0, 200) . '...' : $path);

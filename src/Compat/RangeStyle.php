@@ -3,7 +3,7 @@
 namespace SharpExcel\Compat;
 
 /**
- * Sayfadaki bir ya da birden çok aralığın stili.
+ * Style of one or more ranges on a sheet.
  *
  * @internal
  */
@@ -15,7 +15,7 @@ final class RangeStyle extends StyleStore
     /** @var string "A1:B5 D4" */
     public $ranges;
 
-    /** @var string okunan hücre */
+    /** @var string the cell that is read */
     private $first;
 
     public function __construct(\PHPExcel_Worksheet $worksheet, string $ranges)

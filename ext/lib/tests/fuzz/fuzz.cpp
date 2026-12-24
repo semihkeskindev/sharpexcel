@@ -1,7 +1,9 @@
-// libFuzzer hedefi. Girdinin ilk baytı neyin sınanacağını seçer; kalanı o parçanın içeriğidir.
-//   clang++ -std=c++17 -g -O1 -fsanitize=fuzzer,address,undefined -Iinclude -Isrc tests/fuzz/fuzz.cpp $(find src -name '*.cpp') -o fuzz
+// libFuzzer target. The first byte of the input selects what is tested; the rest is the content of that part.
+//   clang++ -std=c++17 -g -O1 -fsanitize=fuzzer,address,undefined -Iinclude -Isrc tests/fuzz/fuzz.cpp $(find
+//   src -name '*.cpp') -o fuzz
 //   ./fuzz -rss_limit_mb=2048 -timeout=30 corpus/
-// Zip ve OLE kapları elle kurulur: rastgele bayt CRC denetimini geçemez, asıl okuyuculara ulaşamazdı.
+// Zip and OLE containers are built by hand: random bytes would never pass the CRC check and reach the actual
+// readers.
 #include <cstdint>
 #include <algorithm>
 #include <cstdlib>
@@ -26,7 +28,7 @@ namespace {
 
 constexpr std::uint64_t kLimit = 64u << 20;
 
-/// Uzun süren ama sonlu işlemler sınamayı yavaşlatmasın diye yarıda kesilir.
+/// Long but finite operations are cut short so that they do not slow down fuzzing.
 struct Enough {};
 int budget = 0;
 void tick() {
@@ -53,8 +55,8 @@ const std::vector<Part>& xlsxParts() {
     static const std::vector<Part> parts = {
         {"xl/worksheets/sheet1.xml", "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\" s=\"1\"><v>0</v></c><c r=\"B1\"><f>SUM(C1:C9)</f><v>3</v></c></row></sheetData><drawing r:id=\"rId1\"/></worksheet>"},
         {"xl/styles.xml", "<styleSheet><fonts><font><sz val=\"11\"/></font></fonts><fills><fill/><fill/></fills><borders><border/></borders><cellXfs><xf/><xf numFmtId=\"14\"/></cellXfs></styleSheet>"},
-        {"xl/sharedStrings.xml", "<sst><si><t>metin</t></si></sst>"},
-        {"xl/workbook.xml", "<workbook><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets><externalReferences><externalReference r:id=\"rId5\"/></externalReferences><definedNames><definedName name=\"ad\">S!$A$1</definedName></definedNames></workbook>"},
+        {"xl/sharedStrings.xml", "<sst><si><t>text</t></si></sst>"},
+        {"xl/workbook.xml", "<workbook><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets><externalReferences><externalReference r:id=\"rId5\"/></externalReferences><definedNames><definedName name=\"name\">S!$A$1</definedName></definedNames></workbook>"},
         {"xl/drawings/drawing1.xml", "<wsDr><oneCellAnchor><from><col>1</col><row>1</row></from><ext cx=\"9525\" cy=\"9525\"/><graphicFrame><chart r:id=\"rId1\"/></graphicFrame></oneCellAnchor></wsDr>"},
         {"xl/charts/chart1.xml", "<chartSpace><chart><plotArea><barChart><ser><val><numRef><f>S!$A$1:$A$2</f></numRef></val></ser></barChart></plotArea></chart></chartSpace>"},
         {"xl/comments1.xml", "<comments><authors><author>a</author></authors><commentList><comment ref=\"A1\" authorId=\"0\"><text><t>x</t></text></comment></commentList></comments>"},
@@ -88,7 +90,7 @@ std::string ods(std::size_t replaced, const std::string& content) {
     return z.finish();
 }
 
-/// Geçerli bir kitabın yanına bozuk belge özellikleri koyar.
+/// Puts damaged document properties next to a valid workbook.
 std::string xlsWithProperties(const std::string& properties) {
     static const std::string book = [] {
         Workbook wb;
@@ -98,7 +100,7 @@ std::string xlsWithProperties(const std::string& properties) {
     return ole::write({{"Workbook", book}, {"\x05SummaryInformation", properties}, {"\x05" "DocumentSummaryInformation", properties}});
 }
 
-/// Okunan kitabı uygulamaların yapacağı gibi kullan.
+/// Use the workbook that was read, the way applications do.
 void use(Workbook& wb, std::uint8_t how) {
     const std::size_t sheets = std::min<std::size_t>(wb.getSheetCount(), 3);
     for (std::size_t i = 0; i < sheets; ++i) {
@@ -121,7 +123,7 @@ void use(Workbook& wb, std::uint8_t how) {
         if (saved.find("<script") != std::string::npos || saved.find("onerror=\"") != std::string::npos) std::abort();
         return;
     }
-    // Kendi yazdığımızı her zaman okuyabilmeliyiz.
+    // We must always be able to read what we wrote.
     const auto reader = IOFactory::createReader(format);
     reader->setMaxExpandedSize(kLimit * 4);
     const auto back = reader->loadFromMemory(saved);
@@ -147,9 +149,9 @@ void tryFormula(const std::string& text) {
     static Workbook& wb = [&]() -> Workbook& {
         static Workbook book;
         Worksheet& s = book.getActiveSheet();
-        for (std::uint32_t r = 1; r <= 12; ++r) s.setCellValue(1, r, r * 1.25 - 4).setCellValue(2, r, "metin" + std::to_string(r)).setCellValue(3, r, r % 3 == 0);
+        for (std::uint32_t r = 1; r <= 12; ++r) s.setCellValue(1, r, r * 1.25 - 4).setCellValue(2, r, "text" + std::to_string(r)).setCellValue(3, r, r % 3 == 0);
         s.setCellValue("D1", "=1/0").setCellValue("D2", "=NA()").setCellValue("D3", 46000.5).setCellValue("D4", "a*b?");
-        book.addDefinedName({"ad", "Sheet1!$A$1:$A$9"});
+        book.addDefinedName({"name", "Sheet1!$A$1:$A$9"});
         return book;
     }();
     Worksheet& s = wb.getActiveSheet();
@@ -160,7 +162,7 @@ void tryFormula(const std::string& text) {
     }
     formula::shiftReferences(text, 3, -2);
     formula::applyEdit(text, "Sheet1", {"Sheet1", true, 3, 2, false});
-    formula::renameSheet(text, "Sheet1", "Yeni'ad");
+    formula::renameSheet(text, "Sheet1", "New'name");
     try {
         Calculation::toTurkish(text);
         Calculation::fromTurkish(text);
@@ -168,8 +170,8 @@ void tryFormula(const std::string& text) {
     }
 }
 
-/// Baytlardan sözdizimi geçerli formül kurar. Ham metin, VLOOKUP(1,1,1) ya da AGGREGATE(14,1,A1:A9) gibi
-/// anlamlı ama eksik ve uygunsuz çağrılara çok seyrek ulaşıyor.
+/// Builds formulas with valid syntax from bytes. Raw text very rarely gets to calls that are meaningful but
+/// incomplete or unsuitable, such as VLOOKUP(1,1,1) or AGGREGATE(14,1,A1:A9).
 class FormulaBuilder {
 public:
     explicit FormulaBuilder(const std::string& bytes) : bytes_(bytes) {}
@@ -183,7 +185,7 @@ private:
         static constexpr const char* kValues[] = {
             "1E+300", "-1E+300", "1E-300", "9007199254740993", "2147483647", "-2147483648", "0.5", "1%", "\"\"", "\"a\"", "\"5\"", "\"*\"", "\"B2\"", "\"dd.mm.yyyy\"",
             "\"2026-12-24\"", "\"1+2i\"", "TRUE", "FALSE", "NA()", "1/0", "#REF!", "", "A1", "D3", "D6", "F9", "A1:C4", "A1:A9", "A2:C2", "A:A", "1:1", "A1:XFD1048576", "D5:D12",
-            "{1,2;3,4}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)", "A1:C4 B2:B9", "ad", "yok", "Yok!A1", "YOKFN(1)", "46015", "2958466"};
+            "{1,2;3,4}", "{\"a\",\"b\"}", "{1;2;3}", "(A1,B2)", "(A1:B2,C3)", "A1:C4 B2:B9", "name", "missing", "Missing!A1", "NOSUCHFN(1)", "46015", "2958466"};
         static constexpr const char* kOperators[] = {"+", "-", "*", "/", "^", "&", "=", "<>", "<", ">="};
         static const std::vector<std::string> names = Calculation::getFunctionNames();
         const unsigned kind = next();
@@ -206,18 +208,18 @@ private:
     std::size_t at_ = 0;
 };
 
-/// Birbirine başvuran birkaç hücre: döngüler, bozuk kollar, dizi formülleri
+/// A few cells that refer to each other: loops, broken branches, array formulas
 void tryCells(const std::string& bytes) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t r = 1; r <= 4; ++r) s.setCellValue(1, r, r * 1.25 - 2).setCellValue(2, r, "metin" + std::to_string(r)).setCellValue(3, r, r % 2 == 0);
+    for (std::uint32_t r = 1; r <= 4; ++r) s.setCellValue(1, r, r * 1.25 - 2).setCellValue(2, r, "text" + std::to_string(r)).setCellValue(3, r, r % 2 == 0);
     FormulaBuilder builder(bytes);
     for (std::uint32_t r = 5; r <= 12 && !builder.done(); ++r) {
         const std::string formula = builder.formula();
         if (r % 4 == 0) s.setArrayFormula("D" + std::to_string(r) + ":E" + std::to_string(r), formula);
         else s.setCellValue(4, r, formula);
     }
-    wb.addDefinedName({"ad", "Sheet1!$D$5:$D$7"});
+    wb.addDefinedName({"name", "Sheet1!$D$5:$D$7"});
     for (std::uint32_t r = 5; r <= 12; ++r) {
         for (std::uint32_t c = 4; c <= 5; ++c) {
             const Cell* cell = s.findCell({c, r});

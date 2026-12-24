@@ -1,4 +1,4 @@
-// Excel sayı biçimi kodlarını yorumlar: "#,##0.00", "dd.mm.yyyy", "[Red]-0;0"...
+// Interprets Excel number format codes: "#,##0.00", "dd.mm.yyyy", "[Red]-0;0"...
 #pragma once
 
 #include <optional>
@@ -10,17 +10,18 @@
 
 namespace sharpexcel {
 
-/// Biçimlendirilmiş metinde kullanılacak ayraçlar ve ay/gün adlarının dili.
+/// Separators for formatted text and the language of month and day names.
 struct FormatOptions {
     std::string decimalSeparator = ".";
     std::string thousandsSeparator = ",";
     std::string language = "en";  ///< en, tr, de, fr, es, it
     bool date1904 = false;
-    /// Değerler PHP'nin metne çevirdiği gibi yazılır: General biçimli sayı 11 karaktere sığdırılmaz
-    /// (8690123456789, Excel'de "8.69012E+12" görünür), DOĞRU "1", YANLIŞ "" olur. PHPExcel uyumu için.
+    /// Values are written the way PHP converts them to strings: numbers with the General format are not
+    /// squeezed into 11 characters (8690123456789 shows as "8.69012E+12" in Excel), TRUE becomes "1" and FALSE
+    /// "". For compatibility with PHPExcel.
     bool phpStyle = false;
 
-    /// "tr" → ondalık virgül, binlik nokta, Türkçe ay adları
+    /// "de" → decimal comma, thousands dot, German month names
     static FormatOptions forLanguage(std::string_view language);
 };
 
@@ -40,7 +41,7 @@ inline constexpr char CurrencyUsd[] = "\"$\"#,##0.00";
 inline constexpr char CurrencyEur[] = "#,##0.00\\ \"€\"";
 inline constexpr char DateDmy[] = "dd.mm.yyyy";
 inline constexpr char DateYmd[] = "yyyy-mm-dd";
-/// Excel'in yerleşik 14 numaralı biçimi: görüntüleyen kişinin bölge ayarına göre değişir.
+/// Excel's built-in format 14: it changes with the regional settings of the viewer.
 inline constexpr char DateSystem[] = "m/d/yyyy";
 inline constexpr char DateLongTurkish[] = "[$-41F]d mmmm yyyy";
 inline constexpr char Time[] = "h:mm";
@@ -50,16 +51,16 @@ inline constexpr char Duration[] = "[h]:mm:ss";
 
 struct Result {
     std::string text;
-    std::optional<Color> color;  ///< kodda [Red] gibi bir renk varsa
+    std::optional<Color> color;  ///< if the code contains a color such as [Red]
 };
 
 Result format(const CellValue& value, std::string_view code, const FormatOptions& options = {});
 std::string toText(double value, std::string_view code, const FormatOptions& options = {});
 
-/// Kod bir tarih ya da saat mi gösteriyor?
+/// Does the code show a date or a time?
 bool isDate(std::string_view code);
 
-/// Yerleşik biçim tablosu. Bilinmeyen numarada nullptr, bilinmeyen kodda -1 döner.
+/// Table of built-in formats. Returns nullptr for an unknown number and -1 for an unknown code.
 const char* builtinCode(int id) noexcept;
 int builtinId(std::string_view code) noexcept;
 

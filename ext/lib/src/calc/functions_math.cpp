@@ -1,4 +1,4 @@
-// Matematik, trigonometri ve toplama fonksiyonları.
+// Math, trigonometry and summing functions.
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -14,7 +14,7 @@ using namespace numeric;
 
 namespace {
 
-/// Bundan büyük tamsayılar tam olarak tutulamaz.
+/// Larger integers cannot be represented exactly.
 constexpr double kMaxExact = 9007199254740992.0;
 
 double positiveInteger(double v) {
@@ -25,7 +25,7 @@ double positiveInteger(double v) {
 
 std::string toRoman(int number, int form) {
     if (number < 0 || number > 3999 || form < 0 || form > 4) fail(ErrorCode::Value);
-    // form büyüdükçe daha kısa çıkarma çiftlerine izin verilir: 499 = CDXCIX, LDVLIV, XDIX, VDIV, ID
+    // higher forms allow shorter subtraction pairs: 499 = CDXCIX, LDVLIV, XDIX, VDIV, ID
     struct Symbol {
         int value;
         const char* text;
@@ -88,7 +88,7 @@ double floorMath(double x, double s, bool toward) {
     return tidy((x < 0 && toward ? stableCeil(q) : stableFloor(q)) * s);
 }
 
-/// SUBTOTAL ve AGGREGATE'in 1-11 numaralı işlemleri.
+/// Operations 1-11 of SUBTOTAL and AGGREGATE.
 Value aggregate(int code, const std::vector<double>& v, std::size_t filled) {
     const auto n = static_cast<double>(v.size());
     switch (code) {
@@ -160,7 +160,7 @@ void gather(const Call& c, std::size_t i, const AggregateOptions& options, std::
     }
 }
 
-/// SUMIFS/COUNTIFS/...: tüm ölçütleri sağlayan konumların maskesi.
+/// SUMIFS/COUNTIFS/...: mask of the positions that meet all criteria.
 std::vector<char> matchAll(const Call& c, std::size_t from, std::size_t& count) {
     std::vector<char> mask;
     CellRange shape;
@@ -200,7 +200,7 @@ std::vector<double> selectedNumbers(const Call& c, std::size_t valueArgument, st
     return out;
 }
 
-/// SUMIF/AVERAGEIF: toplam alanı, ölçüt alanının sol üst köşesine hizalanır.
+/// SUMIF/AVERAGEIF: the sum area is aligned to the top left corner of the criteria area.
 std::vector<double> selectedByOne(const Call& c) {
     const Areas& areas = c.areas(0);
     if (areas.size() != 1) fail(ErrorCode::Value);
@@ -324,7 +324,7 @@ std::vector<FunctionInfo> mathFunctions() {
              return n;
          }},
 
-        // --- Yuvarlama ---
+        // --- Rounding ----
         {"CEILING", 2, 2, "V", [](Call& c) -> Value {
              const double x = c.number(0), s = c.number(1);
              if (s == 0) return 0;
@@ -368,7 +368,7 @@ std::vector<FunctionInfo> mathFunctions() {
              return x > 0 ? 1 : x < 0 ? -1 : 0;
          }},
 
-        // --- Bölünebilme ve sayma ---
+        // --- Divisibility and counting ---
         {"COMBIN", 2, 2, "V", [](Call& c) -> Value { return combinations(c.number(0), c.number(1)); }},
         {"COMBINA", 2, 2, "V", [](Call& c) -> Value {
              const double n = positiveInteger(c.number(0)), k = positiveInteger(c.number(1));
@@ -402,7 +402,7 @@ std::vector<FunctionInfo> mathFunctions() {
                  const double n = positiveInteger(v);
                  if (n >= kMaxExact) return ErrorCode::Num;
                  if (n == 0) l = 0;
-                 if (l == 0) continue;  // sonraki negatif sayı yine #SAYI! vermeli
+                 if (l == 0) continue;  // a negative number further on must still give #NUM!
                  double a = l, b = n;
                  while (b != 0) {
                      const double t = std::fmod(a, b);
@@ -410,7 +410,7 @@ std::vector<FunctionInfo> mathFunctions() {
                      b = t;
                  }
                  l = l / a * n;
-                 if (l >= kMaxExact) return ErrorCode::Num;  // Excel'in sınırı; ∞'a varan bir ara sonuç döngüyü bitirmezdi
+                 if (l >= kMaxExact) return ErrorCode::Num;  // Excel's limit; an intermediate result reaching ∞ would never end the loop
              }
              return l;
          }, FunctionInfo::NoBooleans},
@@ -419,7 +419,7 @@ std::vector<FunctionInfo> mathFunctions() {
              if (d == 0) return ErrorCode::Div0;
              double r = std::fmod(n, d);
              if (r != 0 && (r < 0) != (d < 0)) r += d;
-             // MOD(0.3, 0.1) gibi durumlarda bölene eşit kalan artıkları sıfırla.
+             // Zero remainders that end up equal to the divisor, as in MOD(0.3, 0.1).
              if (std::fabs(r - d) < std::fabs(d) * 1e-14 || std::fabs(r) < std::fabs(n) * 1e-15) r = 0;
              return r;
          }},
@@ -455,7 +455,7 @@ std::vector<FunctionInfo> mathFunctions() {
              return total;
          }, FunctionInfo::NoBooleans},
 
-        // --- Toplama ---
+        // --- Sums ------
         {"SUM", 1, -1, "R", [](Call& c) -> Value { return sum(c.numbers()); }},
         {"PRODUCT", 1, -1, "R", [](Call& c) -> Value {
              const std::vector<double> v = c.numbers();
@@ -505,7 +505,7 @@ std::vector<FunctionInfo> mathFunctions() {
         {"COUNTIF", 2, 2, "RV", [](Call& c) -> Value {
              std::size_t count = 0;
              const Criterion criterion(c.scalar(1));
-             // Boş hücreleri de saymak için alanın tamamına bak; sınırsız kısmı boş kabul et.
+             // Look at the whole area in order to count empty cells too; treat the unbounded part as empty.
              const Area& area = c.areas(0).at(0);
              const auto values = c.context.engine.areaArray(area);
              for (const Value& v : values->items) count += criterion.matches(v) ? 1 : 0;
@@ -565,7 +565,7 @@ std::vector<FunctionInfo> mathFunctions() {
              return percentileExclusive(v, code == 18 ? k : std::trunc(k) / 4);
          }},
 
-        // --- Matris ---
+        // --- Matrices ---
         {"MDETERM", 1, 1, "A", [](Call& c) -> Value {
              std::uint32_t rows = 0, columns = 0;
              std::vector<double> m = c.matrix(0, rows, columns);

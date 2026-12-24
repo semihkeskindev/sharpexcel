@@ -1,12 +1,12 @@
 <?php
 
-/** Parçaları farklı yazı tipinde olabilen metin. */
+/** Text whose parts can have different fonts. */
 class PHPExcel_RichText implements PHPExcel_IComparable
 {
     /** @var PHPExcel_RichText_ITextElement[] */
     private $richTextElements = [];
 
-    /** @param PHPExcel_Cell|null $pCell verilirse hücrenin metniyle başlar ve hücreye yazılır */
+    /** @param PHPExcel_Cell|null $pCell if given, starts with the text of the cell and is written to it */
     public function __construct(?PHPExcel_Cell $pCell = null)
     {
         if ($pCell === null) {
@@ -20,7 +20,7 @@ class PHPExcel_RichText implements PHPExcel_IComparable
         $pCell->setValueExplicit($this, PHPExcel_Cell_DataType::TYPE_INLINE);
     }
 
-    /** @internal @param array $runs motorun [['text' => ..., 'font' => ...], ...] listesi */
+    /** @internal @param array $runs the engine's list [['text' => ..., 'font' => ...], ...] */
     public static function fromRuns(array $runs): self
     {
         $richText = new self();
@@ -54,13 +54,13 @@ class PHPExcel_RichText implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Hücrenin yazı tipiyle görünen parça ekler. */
+    /** Appends a run that is shown in the font of the cell. */
     public function createText($pText = '')
     {
         return $this->richTextElements[] = new PHPExcel_RichText_TextElement($pText);
     }
 
-    /** Kendi yazı tipi olan parça ekler: createTextRun('önemli')->getFont()->setBold(true) */
+    /** Appends a run with a font of its own: createTextRun('important')->getFont()->setBold(true) */
     public function createTextRun($pText = '')
     {
         return $this->richTextElements[] = new PHPExcel_RichText_Run($pText);

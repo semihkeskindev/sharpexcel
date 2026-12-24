@@ -1,4 +1,4 @@
-// BIFF8 (xls) için ortak yapı taşları: bayt yazma/okuma, fonksiyon tablosu, formül token'ları.
+// Building blocks shared by the BIFF8 (xls) code: writing/reading bytes, function table, formula tokens.
 #pragma once
 
 #include <cstdint>
@@ -19,7 +19,7 @@ inline constexpr std::uint32_t kXlsRows = 65536;
 inline constexpr std::uint32_t kXlsColumns = 256;
 inline constexpr std::size_t kMaxRecord = 8224;
 
-// --- Bayt yardımcıları -------------------------------------------------------------
+// --- Byte helpers ------------------------------------------------------------------
 
 class Bytes {
 public:
@@ -33,9 +33,9 @@ public:
     }
     Bytes& raw(std::string_view s) { data_ += s; return *this; }
     Bytes& zeros(std::size_t n) { data_.append(n, '\0'); return *this; }
-    /// Uzunluğu 1 ya da 2 baytla yazılan BIFF8 metni.
+    /// BIFF8 string whose length is written in 1 or 2 bytes.
     Bytes& string(std::string_view utf8, int lengthBytes);
-    /// Uzunluksuz: bayrak + karakterler
+    /// Without a length: flags + characters
     Bytes& stringBody(std::string_view utf8);
     std::size_t size() const noexcept { return data_.size(); }
     const std::string& str() const noexcept { return data_; }
@@ -45,7 +45,7 @@ private:
     std::string data_;
 };
 
-/// Sınır denetimli okuyucu. CONTINUE kayıtlarının birleştiği yerler (breaks) metin okurken önemlidir.
+/// Bounds-checked reader. The points where CONTINUE records were joined (breaks) matter when reading strings.
 class Cursor {
 public:
     explicit Cursor(std::string_view data, const std::vector<std::size_t>* breaks = nullptr) : data_(data), breaks_(breaks) {}
@@ -82,9 +82,9 @@ public:
         skip(n);
         return data_.substr(at_ - n, n);
     }
-    /// Uzunluğu 1 ya da 2 bayt olan BIFF8 metni; zengin metin parçaları runs'a yazılır.
+    /// BIFF8 string with a length of 1 or 2 bytes; rich text runs go to runs.
     std::string string(int lengthBytes, std::vector<std::pair<unsigned, unsigned>>* runs = nullptr);
-    /// Uzunluğu bilinen metin (önünde bayrak baytı).
+    /// String of known length (preceded by a flag byte).
     std::string stringBody(std::size_t characters);
 
 private:
@@ -95,7 +95,7 @@ private:
     std::size_t at_ = 0;
 };
 
-// --- Fonksiyon tablosu ---------------------------------------------------------------------
+// --- Function table ------------------------------------------------------------------------
 
 struct Function {
     const char* name;
@@ -106,40 +106,40 @@ struct Function {
 };
 const Function* functionByName(std::string_view upperName);
 const Function* functionById(unsigned id) noexcept;
-/// Çözümleme Araç Takımı (ATP) eklentisinin fonksiyonu mu? xls'de dış ad olarak saklanır.
+/// Is it a function of the Analysis ToolPak (ATP) add-in? Stored in xls as an external name.
 bool isAddInFunction(std::string_view upperName) noexcept;
 
 unsigned errorToByte(ErrorCode code) noexcept;
 ErrorCode errorFromByte(unsigned value) noexcept;
 
-// --- Formüller ----------------------------------------------------------------------------------
+// --- Formulas -----------------------------------------------------------------------------------
 
-/// Formülün başvurduğu sayfa, ad ve eklenti fonksiyonlarını dosyadaki dizinlere bağlar.
+/// Connects the sheets, names and add-in functions a formula refers to with the indexes in the file.
 struct CompileContext {
-    std::function<int(const std::string& first, const std::string& last)> sheetIndex;  ///< EXTERNSHEET dizini; yoksa -1
-    std::function<int(const std::string& name, const std::string& sheet)> nameIndex;   ///< 1'den başlar; yoksa -1
-    std::function<int(const std::string& function)> futureName;                        ///< _xlfn. adı (1'den başlar)
+    std::function<int(const std::string& first, const std::string& last)> sheetIndex;  ///< EXTERNSHEET index; -1 if there is none
+    std::function<int(const std::string& name, const std::string& sheet)> nameIndex;   ///< starts at 1; -1 if there is none
+    std::function<int(const std::string& function)> futureName;                        ///< _xlfn. name (starts at 1)
     std::function<std::pair<int, int>(const std::string& function)> addIn;             ///< {EXTERNSHEET, EXTERNNAME}
 };
 
 struct Compiled {
     std::string tokens;
-    std::string extra;  ///< dizi sabitlerinin değerleri
+    std::string extra;  ///< values of the array constants
 };
 
 enum class FormulaKind { Cell, Array, Name, Rule };
 
-/// Formülü token'lara çevirir. xls'de karşılığı olmayan yapıda WriterException fırlatır.
-/// base: koşullu biçim ve doğrulamada göreli başvuruların ölçüldüğü hücre.
+/// Compiles a formula into tokens. Throws WriterException for constructs that xls cannot express.
+/// base: the cell from which relative references in conditional formats and validation are measured.
 Compiled compile(std::string_view formula, const CompileContext& context, FormulaKind kind, CellAddress base = {});
 
 struct DecompileContext {
-    std::function<std::string(unsigned index)> sheetPrefix;                ///< EXTERNSHEET dizini → "Sayfa1!"
-    std::function<std::string(unsigned index)> name;                       ///< 1'den başlayan ad dizini
+    std::function<std::string(unsigned index)> sheetPrefix;                ///< EXTERNSHEET index → "Sheet1!"
+    std::function<std::string(unsigned index)> name;                       ///< index of the name, starting at 1
     std::function<std::string(unsigned sheet, unsigned index)> externName;  ///< tNameX
 };
 
-/// Token'ları formül metnine çevirir. base: göreli token'ların (tRefN) çözüleceği hücre.
+/// Turns tokens into formula text. base: the cell used to resolve relative tokens (tRefN).
 std::string decompile(std::string_view tokens, std::string_view extra, const DecompileContext& context, CellAddress base);
 
 }  // namespace sharpexcel::biff

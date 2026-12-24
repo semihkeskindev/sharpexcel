@@ -1,5 +1,5 @@
-// Hücre stilleri: değer tipleri (Style, Font, Fill...) ve aralık üzerinde
-// zincirleme çalışan düzenleyiciler (sheet.getStyle("A1:C1").getFont().setBold(true)).
+// Cell styles: value types (Style, Font, Fill...) and editors that chain calls on a range
+// (sheet.getStyle("A1:C1").getFont().setBold(true)).
 #pragma once
 
 #include <cstdint>
@@ -14,7 +14,7 @@
 
 namespace sharpexcel {
 
-// Numaralandırmaların sırası BIFF8 (xls) kodlarıyla aynıdır; değiştirmeyin.
+// The order of the enumerators matches the BIFF8 (xls) codes; do not change it.
 
 enum class Underline : std::uint8_t { None, Single, Double, SingleAccounting, DoubleAccounting };
 
@@ -35,7 +35,7 @@ enum class HorizontalAlignment : std::uint8_t {
 
 enum class VerticalAlignment : std::uint8_t { Top, Center, Bottom, Justify, Distributed };
 
-/// ARGB, tema ya da palet rengi. Metinden de kurulabilir: "FF0000", "#FF0000", "80FF0000"
+/// ARGB, theme or palette color. Can also be built from text: "FF0000", "#FF0000", "80FF0000"
 class Color {
 public:
     enum class Kind : std::uint8_t { Auto, Argb, Theme, Indexed };
@@ -62,7 +62,7 @@ public:
     std::uint32_t value = 0;
 
     bool isAuto() const noexcept { return kind == Kind::Auto; }
-    /// ARGB karşılığı. themeColors 12 öğelik palet; verilmezse Office renkleri kullanılır.
+    /// The ARGB value. themeColors is a palette of 12 entries; the Office colors are used if it is not given.
     std::uint32_t resolve(const std::uint32_t* themeColors = nullptr,
                           std::uint32_t automatic = 0xFF000000) const noexcept;
     std::string toHex(const std::uint32_t* themeColors = nullptr) const;  ///< "FFRRGGBB"
@@ -90,8 +90,8 @@ struct Font {
 
 struct Fill {
     FillType type = FillType::None;
-    Color startColor;  ///< düz dolguda zemin rengi, desende desen rengi
-    Color endColor;    ///< desende arka plan, geçişte bitiş rengi
+    Color startColor;  ///< background color of a solid fill, pattern color of a pattern fill
+    Color endColor;    ///< background of a pattern fill, end color of a gradient
     double rotation = 0;
 
     static Fill solid(Color color) {
@@ -152,9 +152,9 @@ struct Borders {
 struct Alignment {
     HorizontalAlignment horizontal = HorizontalAlignment::General;
     VerticalAlignment vertical = VerticalAlignment::Bottom;
-    int textRotation = 0;  ///< -90..90 derece; 255 = dikey yığılmış metin
+    int textRotation = 0;  ///< -90..90 degrees; 255 = vertically stacked text
     int indent = 0;
-    int readingOrder = 0;  ///< 0 bağlama göre, 1 soldan sağa, 2 sağdan sola
+    int readingOrder = 0;  ///< 0 by context, 1 left to right, 2 right to left
     bool wrapText = false;
     bool shrinkToFit = false;
 
@@ -168,8 +168,8 @@ struct Alignment {
 };
 
 struct Protection {
-    bool locked = true;   ///< yalnızca sayfa koruması açıkken etkilidir
-    bool hidden = false;  ///< formülü gizler
+    bool locked = true;   ///< only takes effect while sheet protection is on
+    bool hidden = false;  ///< hides the formula
 
     friend bool operator==(const Protection& a, const Protection& b) noexcept {
         return a.locked == b.locked && a.hidden == b.hidden;
@@ -184,14 +184,14 @@ struct Style {
     Alignment alignment;
     std::string numberFormat = "General";
     Protection protection;
-    bool quotePrefix = false;  ///< içerik = ile başlasa da metin olarak kalsın
+    bool quotePrefix = false;  ///< the content stays text even if it starts with =
 
     std::size_t hash() const noexcept;
     friend bool operator==(const Style& a, const Style& b) noexcept;
     friend bool operator!=(const Style& a, const Style& b) noexcept { return !(a == b); }
 };
 
-/// Koşullu biçimlendirmede kullanılan, yalnızca belirtilen alanları değiştiren stil.
+/// A style used in conditional formatting that changes only the fields it sets.
 struct DifferentialStyle {
     std::optional<bool> bold;
     std::optional<bool> italic;
@@ -209,11 +209,11 @@ struct DifferentialStyle {
     }
 };
 
-// --- Düzenleyiciler --------------------------------------------------------------
+// --- Editors ---------------------------------------------------------------------
 
 namespace detail {
 
-/// Hücrenin seçili aralık içindeki yeri; dış/iç kenarlıkları ayırmak için.
+/// Position of a cell within the selected range, to tell outer borders from inner ones.
 enum Edge : unsigned { EdgeLeft = 1, EdgeRight = 2, EdgeTop = 4, EdgeBottom = 8 };
 
 class StyleTarget {
@@ -265,7 +265,7 @@ public:
     FillEditor& setStartColor(const Color& color);
     FillEditor& setEndColor(const Color& color);
     FillEditor& setRotation(double degrees);
-    /// Kısayol: düz dolgu.
+    /// Shortcut: solid fill.
     FillEditor& setSolid(const Color& color);
     const Fill& get() const { return style().fill; }
 };
@@ -292,11 +292,11 @@ public:
     BorderEditor getTop();
     BorderEditor getBottom();
     BorderEditor getDiagonal();
-    BorderEditor getAllBorders();   ///< her hücrenin dört kenarı
-    BorderEditor getOutline();      ///< yalnızca aralığın dış çerçevesi
-    BorderEditor getInside();       ///< yalnızca aralığın içindeki çizgiler
-    BorderEditor getHorizontal();   ///< içteki yatay çizgiler
-    BorderEditor getVertical();     ///< içteki dikey çizgiler
+    BorderEditor getAllBorders();   ///< all four edges of every cell
+    BorderEditor getOutline();      ///< only the outline of the range
+    BorderEditor getInside();       ///< only the lines inside the range
+    BorderEditor getHorizontal();   ///< horizontal lines inside
+    BorderEditor getVertical();     ///< vertical lines inside
     BordersEditor& setDiagonalDirection(bool up, bool down);
     const Borders& get() const { return style().borders; }
 };
@@ -329,7 +329,7 @@ public:
     const Protection& get() const { return style().protection; }
 };
 
-/// getStyle() sonucu. Okurken aralığın ilk hücresini, yazarken tamamını kullanır.
+/// Result of getStyle(). Reads from the first cell of the range and writes to all of it.
 class StyleEditor : public detail::EditorBase {
 public:
     using EditorBase::EditorBase;
@@ -341,11 +341,11 @@ public:
     ProtectionEditor getProtection() { return ProtectionEditor(target_); }
 
     const Style& get() const { return style(); }
-    /// Birden çok alanı tek geçişte değiştirir; büyük aralıklarda en hızlı yol.
+    /// Changes several fields in one pass; the fastest way for large ranges.
     StyleEditor& modify(const std::function<void(Style&)>& change);
-    /// Hücrenin aralığın hangi kenarında olduğunu da bildirir (detail::Edge bitleri).
+    /// Also reports which edges of the range the cell is on (detail::Edge bits).
     StyleEditor& modifyWithEdges(const std::function<void(Style&, unsigned edges)>& change);
-    /// Tüm stili verilenle değiştirir.
+    /// Replaces the whole style with the given one.
     StyleEditor& apply(const Style& style);
     StyleEditor& setQuotePrefix(bool on = true);
 };

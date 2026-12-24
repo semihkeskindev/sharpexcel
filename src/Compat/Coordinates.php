@@ -3,13 +3,13 @@
 namespace SharpExcel\Compat;
 
 /**
- * Adres yardımcıları.
+ * Address helpers.
  *
  * @internal
  */
 final class Coordinates
 {
-    /** Tek hücre: "$b$7" → "B7". */
+    /** A single cell: "$b$7" → "B7". */
     public static function cell(string $coordinate): string
     {
         return strtoupper(str_replace('$', '', $coordinate));
@@ -34,7 +34,7 @@ final class Coordinates
         return implode(' ', $parts);
     }
 
-    /** Sütunları 0'dan başlayan iki köşe → "A1:C5" */
+    /** Two corners whose columns start at 0 → "A1:C5" */
     public static function block($column1, $row1, $column2, $row2): string
     {
         return \PHPExcel_Cell::stringFromColumnIndex($column1) . $row1 . ':' . \PHPExcel_Cell::stringFromColumnIndex($column2) . $row2;

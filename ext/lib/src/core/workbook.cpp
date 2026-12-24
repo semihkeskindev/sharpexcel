@@ -20,7 +20,7 @@ Workbook::Workbook() : binder_(std::make_shared<ValueBinder>()), calculation_(st
 
 Workbook::~Workbook() = default;
 
-// --- Sayfalar --------------------------------------------------------------------------
+// --- Sheets ----------------------------------------------------------------------------
 
 Worksheet& Workbook::getActiveSheet() {
     if (sheets_.empty()) throw Exception("Workbook has no sheets");
@@ -62,7 +62,7 @@ Worksheet& Workbook::createSheet(std::string title, int index) {
     const std::size_t at = index < 0 ? sheets_.size() : std::min(static_cast<std::size_t>(index), sheets_.size());
     sheets_.reserve(sheets_.size() + 1);
     titles_.emplace(titleKey(title), &result);
-    sheets_.insert(sheets_.begin() + static_cast<std::ptrdiff_t>(at), std::move(sheet));  // yer ayrıldı, istisna fırlatmaz
+    sheets_.insert(sheets_.begin() + static_cast<std::ptrdiff_t>(at), std::move(sheet));  // space is reserved, does not throw
     if (sheets_.size() > 1 && at <= active_) ++active_;
     touch();
     return result;
@@ -80,7 +80,7 @@ Worksheet& Workbook::copySheet(const Worksheet& source, std::string title, int i
             titles_.erase(it);
             break;
         }
-        sheets_.erase(sheets_.begin() + static_cast<std::ptrdiff_t>(getIndex(copy)));  // yarım kopya bırakma
+        sheets_.erase(sheets_.begin() + static_cast<std::ptrdiff_t>(getIndex(copy)));  // do not leave a partial copy behind
         active_ = active;
         throw;
     }
@@ -126,7 +126,7 @@ const Worksheet* Workbook::getSheetByName(std::string_view title) const {
     return it == titles_.end() ? nullptr : it->second;
 }
 
-/// Uzunluk da anahtara girer: "İ" küçültülünce "i" olsa da ikisi ayrı adlardır.
+/// The length is part of the key too: "İ" becomes "i" in lower case, yet the two are different names.
 std::string Workbook::titleKey(std::string_view title) { return text::lower(title) + '/' + std::to_string(title.size()); }
 
 Worksheet* Workbook::getSheetByName(std::string_view title) {
@@ -146,7 +146,7 @@ std::vector<std::string> Workbook::getSheetNames() const {
     return names;
 }
 
-// --- Tanımlı adlar -------------------------------------------------------------------------
+// --- Defined names -------------------------------------------------------------------------
 
 namespace {
 
@@ -159,8 +159,8 @@ void checkName(const std::string& name) {
         valid = letter || (i > 0 && (text::isDigit(c) || c == '.' || c == '?'));
     }
     formula::CellRef ref;
-    if (valid && formula::parseCellRef(name, ref) && ref.row != 0) valid = false;  // "A1" ad olamaz
-    if (text::startsWith(name, "_xlnm.")) valid = false;  // yazdırma alanı gibi yerleşik adlara ayrılmıştır
+    if (valid && formula::parseCellRef(name, ref) && ref.row != 0) valid = false;  // "A1" cannot be a name
+    if (text::startsWith(name, "_xlnm.")) valid = false;  // reserved for built-in names such as the print area
     if (valid && name.size() == 1 && std::string_view("RrCc").find(name[0]) != std::string_view::npos) valid = false;
     if (!valid) throw Exception("Invalid defined name: '" + name + "'");
 }
@@ -277,7 +277,7 @@ void Workbook::rewriteFormulas(const std::function<std::string(const std::string
     for (DefinedName& name : names_) update(name.formula, name.scope);
 }
 
-// --- Stiller --------------------------------------------------------------------------------------
+// --- Styles ---------------------------------------------------------------------------------------
 
 std::uint32_t Workbook::addStyle(const Style& style) {
     const std::size_t hash = style.hash();
@@ -301,7 +301,7 @@ public:
     explicit DefaultStyleTarget(Workbook& workbook) : workbook_(workbook) {}
     const Style& current() const override { return workbook_.styles_.front(); }
     void modify(const std::function<void(Style&, unsigned)>& change) override {
-        // 0 numaralı stil yerinde değişir; onu kullanan tüm hücreler etkilenir.
+        // Style 0 is changed in place; every cell that uses it is affected.
         Style& style = workbook_.styles_.front();
         const auto [first, last] = workbook_.styleIndex_.equal_range(style.hash());
         for (auto it = first; it != last; ++it) {
@@ -320,7 +320,7 @@ private:
 
 StyleEditor Workbook::getDefaultStyle() { return StyleEditor(std::make_shared<DefaultStyleTarget>(*this)); }
 
-// --- Ayarlar ------------------------------------------------------------------------------------------
+// --- Settings -----------------------------------------------------------------------------------------
 
 Workbook& Workbook::setLocale(std::string_view language) {
     const FormatOptions old = std::move(formatOptions_);

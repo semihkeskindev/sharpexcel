@@ -1,6 +1,6 @@
 {
     "name": "semihkeskindev/ext-sharpexcel",
-    "description": "SharpExcel elektronik tablo motorunun PHP eklentisi (PIE ile kurulabilir)",
+    "description": "PHP extension of the SharpExcel spreadsheet engine (can be installed with PIE)",
     "type": "php-ext",
     "version": "1.0.0",
     "license": "MIT",

@@ -3,13 +3,13 @@
 use SharpExcel\Compat\Book;
 use SharpExcel\Compat\Files;
 
-/** Excel seri numarası ↔ tarih. Seri numarası 1900-01-01'den beri geçen gün sayısıdır; saat kesridir. */
+/** Excel serial number ↔ date. The serial number is the number of days since 1900-01-01; the time is its fraction. */
 class PHPExcel_Shared_Date
 {
     const CALENDAR_WINDOWS_1900 = 1900;
     const CALENDAR_MAC_1904 = 1904;
 
-    /** 1 Ocak 1970'in seri numarası */
+    /** Serial number of 1 January 1970 */
     private const EPOCH = [self::CALENDAR_WINDOWS_1900 => 25569, self::CALENDAR_MAC_1904 => 24107];
 
     private const MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
@@ -17,7 +17,7 @@ class PHPExcel_Shared_Date
     /** @var int */
     private static $calendar = self::CALENDAR_WINDOWS_1900;
 
-    /** @var array<string, bool> biçim kodu → tarih mi */
+    /** @var array<string, bool> format code → is it a date */
     private static $dateFormats = [];
 
     public static function setExcelCalendar($baseDate)
@@ -36,14 +36,14 @@ class PHPExcel_Shared_Date
     }
 
     /**
-     * Seri numarasını Unix zaman damgasına çevirir. Excel'deki saat UTC sayılır: sonucu gmdate() ile
-     * yazdırın ya da ExcelToPHPObject() kullanın.
+     * Converts a serial number to a Unix timestamp. The time in Excel is taken as UTC: print the result with
+     * gmdate() or use ExcelToPHPObject().
      */
     public static function ExcelToPHP($dateValue = 0, $adjustToTimezone = false, $timezone = null)
     {
         $dateValue = (float) $dateValue;
         if ($dateValue >= 1 || $dateValue < 0) {
-            // Excel 1900'ü artık yıl sanır; 1 Mart 1900'den önceki günler bir kayar.
+            // Excel takes 1900 for a leap year; days before 1 March 1900 are off by one.
             $epoch = self::EPOCH[self::$calendar] - (self::$calendar === self::CALENDAR_WINDOWS_1900 && $dateValue < 60 ? 1 : 0);
             $timestamp = (int) round(($dateValue - $epoch) * 86400);
         } else {
@@ -53,7 +53,7 @@ class PHPExcel_Shared_Date
         return $timestamp + ($adjustToTimezone ? PHPExcel_Shared_TimeZone::getTimeZoneAdjustment($timezone, $timestamp) : 0);
     }
 
-    /** Seri numarasını UTC'de bir DateTime nesnesine çevirir. */
+    /** Converts a serial number to a DateTime object in UTC. */
     public static function ExcelToPHPObject($dateValue = 0)
     {
         $seconds = self::ExcelToPHP($dateValue);
@@ -62,9 +62,10 @@ class PHPExcel_Shared_Date
     }
 
     /**
-     * Tarihi seri numarasına çevirir.
+     * Converts a date to a serial number.
      *
-     * @param DateTimeInterface|int|string $dateValue nesnede kendi saat dilimindeki saat, zaman damgasında UTC alınır
+     * @param DateTimeInterface|int|string $dateValue for an object the time in its own time zone is used, for a
+     *     timestamp UTC
      * @return float|false
      */
     public static function PHPToExcel($dateValue = 0, $adjustToTimezone = false, $timezone = null)
@@ -115,7 +116,7 @@ class PHPExcel_Shared_Date
         });
     }
 
-    /** "23.12.2026 14:30" → seri numarası; tarih değilse false. */
+    /** "23.12.2026 14:30" → serial number; false if it is not a date. */
     public static function stringToExcel($dateValue = '')
     {
         $part = '(?:\d{1,4}|[a-z]{3,9})';
@@ -129,7 +130,7 @@ class PHPExcel_Shared_Date
         return is_numeric($date) && is_numeric($clock) ? $date + $clock : false;
     }
 
-    /** "December" ya da "Dec" → 12; tanınmayan değer olduğu gibi döner. */
+    /** "December" or "Dec" → 12; an unknown value is returned as it is. */
     public static function monthStringToNumber($month)
     {
         return self::MONTHS[strtolower(substr((string) $month, 0, 3))] ?? $month;
@@ -167,7 +168,7 @@ class PHPExcel_Shared_TimeZone
         return self::$timezone;
     }
 
-    /** Dilimin o andaki UTC farkı (saniye). */
+    /** UTC offset of the time zone at that moment (seconds). */
     public static function getTimeZoneAdjustment($timezone, $timestamp)
     {
         $timezone = $timezone ?? self::$timezone;
@@ -179,7 +180,7 @@ class PHPExcel_Shared_TimeZone
     }
 }
 
-/** Metin yardımcıları ve sayı ayraçları. */
+/** Text helpers and number separators. */
 class PHPExcel_Shared_String
 {
     const STRING_REGEXP_FRACTION = '(-?)(\d+)\s+(\d+\/\d+)';
@@ -208,7 +209,7 @@ class PHPExcel_Shared_String
         return true;
     }
 
-    /** Biçimlenmiş metinlerdeki ondalık ayracı; ayarlanmadıysa setlocale() ile seçilmiş dilinki. */
+    /** Decimal separator in formatted text; if not set, that of the locale chosen with setlocale(). */
     public static function getDecimalSeparator()
     {
         return self::$decimalSeparator ?? self::$decimalSeparator = (localeconv()['decimal_point'] ?: '.');
@@ -239,7 +240,7 @@ class PHPExcel_Shared_String
         self::$currencyCode = $pValue;
     }
 
-    /** "_x000D_" → denetim karakteri */
+    /** "_x000D_" → control character */
     public static function ControlCharacterOOXML2PHP($value = '')
     {
         return preg_replace_callback('/_x00([01][0-9A-F])_/', static function (array $m) {
@@ -254,7 +255,7 @@ class PHPExcel_Shared_String
         }, $value);
     }
 
-    /** Bozuk UTF-8 dizilerini atar. */
+    /** Drops malformed UTF-8 sequences. */
     public static function SanitizeUTF8($value)
     {
         return self::IsUTF8($value) ? $value : self::ConvertEncoding($value, 'UTF-8', 'UTF-8');
@@ -265,7 +266,7 @@ class PHPExcel_Shared_String
         return $value === '' || preg_match('/^./su', $value) === 1;
     }
 
-    /** Sayıyı yerel ayardan bağımsız, noktalı yazar. */
+    /** Writes a number with a dot, whatever the locale. */
     public static function FormatNumber($value)
     {
         return is_float($value) ? str_replace(',', '.', (string) $value) : (string) $value;
@@ -286,7 +287,7 @@ class PHPExcel_Shared_String
                     return $converted;
                 }
             } catch (ValueError $e) {
-                // Bilinmeyen kodlama (PHP 8)
+                // Unknown encoding (PHP 8)
             }
         }
         throw new PHPExcel_Exception("Cannot convert text from $from to $to.");
@@ -369,7 +370,7 @@ class PHPExcel_Shared_String
         return $pValue;
     }
 
-    /** Baştaki sayıyı verir: "12abc" → 12; sayı yoksa metnin kendisi. */
+    /** Returns the number at the start: "12abc" → 12; the text itself if there is none. */
     public static function testStringAsNumeric($value)
     {
         return is_numeric($value) ? $value : ((float) $value ?: $value);
@@ -411,13 +412,13 @@ class PHPExcel_Shared_File
 
 class PHPExcel_Shared_PasswordHasher
 {
-    /** Excel'in 16 bitlik parola özeti: yalnızca kazara düzenlemeye karşıdır, güvenlik sağlamaz. */
+    /** Excel's 16-bit password hash: only guards against accidental edits, it provides no security. */
     public static function hashPassword($pPassword = '')
     {
         return SharpExcel\Workbook::hashPassword((string) $pPassword) ?: 'CE4B';
     }
 
-    /** Dosyaya yazılacak özet; boş parola "parolasız koruma" demektir. */
+    /** The hash to write to the file; an empty password means "protection without a password". */
     public static function stored($password, $alreadyHashed): string
     {
         return $alreadyHashed || (string) $password === '' ? (string) $password : self::hashPassword($password);
@@ -447,7 +448,7 @@ class PHPExcel_Shared_CodePage
     }
 }
 
-/** Ölçü birimi çevirileri (96 DPI). */
+/** Conversions between units of measurement (96 DPI). */
 class PHPExcel_Shared_Drawing
 {
     public static function pixelsToEMU($pValue = 0)
@@ -490,14 +491,14 @@ class PHPExcel_Shared_Drawing
         return $pValue != 0 ? round($pValue / 60000) : 0;
     }
 
-    /** @param string $p_sFile yerel BMP dosyası */
+    /** @param string $p_sFile a local BMP file */
     public static function imagecreatefrombmp($p_sFile)
     {
         return Files::exists((string) $p_sFile) ? imagecreatefrombmp($p_sFile) : false;
     }
 }
 
-/** Yazı tipi ölçüleri; metin genişliklerini motor tahmin eder. */
+/** Font metrics; the engine estimates the width of text. */
 class PHPExcel_Shared_Font
 {
     const AUTOSIZE_METHOD_APPROX = 'approx';
@@ -514,7 +515,7 @@ class PHPExcel_Shared_Font
     /** @var string|null */
     private static $trueTypeFontPath;
 
-    /** İki yöntemde de motorun tahmini kullanılır; TTF dosyası gerekmez. */
+    /** Both methods use the estimate of the engine; no TTF files are needed. */
     public static function setAutoSizeMethod($pValue = self::AUTOSIZE_METHOD_APPROX)
     {
         if (!in_array($pValue, [self::AUTOSIZE_METHOD_APPROX, self::AUTOSIZE_METHOD_EXACT], true)) {
@@ -540,13 +541,13 @@ class PHPExcel_Shared_Font
         return self::$trueTypeFontPath;
     }
 
-    /** @internal "0" karakterinin piksel genişliği */
+    /** @internal width of the "0" character in pixels */
     public static function characterWidth(PHPExcel_Style_Font $font): float
     {
         return max(1.0, round(self::fontSizeToPixels($font->getSize()) * 0.48));
     }
 
-    /** Metnin sığacağı sütun genişliği. */
+    /** The column width that fits the text. */
     public static function calculateColumnWidth(PHPExcel_Style_Font $font, $cellText = '', $rotation = 0, ?PHPExcel_Style_Font $defaultFont = null)
     {
         $sheet = Book::create($defaultFont ? ['font' => $defaultFont->export()] : null)->native->getSheet(0);
@@ -597,7 +598,7 @@ class PHPExcel_Shared_Font
         return $pPixels ? $pixels : round($pixels / self::characterWidth($font), 8);
     }
 
-    /** Punto */
+    /** Points */
     public static function getDefaultRowHeightByFont(PHPExcel_Style_Font $font)
     {
         return round($font->getSize() * 1.36 * 4) / 4;

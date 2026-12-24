@@ -28,17 +28,17 @@
 #define SHARPEXCEL_THREAD_LOCAL
 #endif
 
-// --- Bellek sayımı --------------------------------------------------------------------------------
+// --- Memory accounting ----------------------------------------------------------------------------
 
 namespace {
 
 constexpr std::int64_t kUnlimited = INT64_MAX;
 
 SHARPEXCEL_THREAD_LOCAL std::int64_t usedBytes = 0;
-/// usedBytes'ın sorgusuz sualsiz ulaşabileceği sınır; run() dışında denetim yoktur.
+/// The amount usedBytes may reach without any questions asked; there is no check outside run().
 SHARPEXCEL_THREAD_LOCAL std::int64_t allowance = kUnlimited;
 SHARPEXCEL_THREAD_LOCAL bool enforcing = false;
-SHARPEXCEL_THREAD_LOCAL std::int64_t refused = 0;  ///< son reddedilen isteğin boyu
+SHARPEXCEL_THREAD_LOCAL std::int64_t refused = 0;  ///< size of the last request that was refused
 
 std::int64_t limitOverride = 0;
 
@@ -48,7 +48,7 @@ std::int64_t memoryLimit() noexcept {
     return limit <= 0 ? kUnlimited : static_cast<std::int64_t>(limit);
 }
 
-/// Payı, PHP'nin o anki kullanımına göre yeniden hesaplar.
+/// Recalculates the allowance from what PHP is using at the moment.
 void refreshAllowance() noexcept {
     const std::int64_t limit = memoryLimit();
     allowance = limit == kUnlimited ? kUnlimited : limit - static_cast<std::int64_t>(zend_memory_usage(1));
@@ -63,7 +63,7 @@ bool fits(std::size_t size) noexcept {
 }
 
 void* allocate(std::size_t size) {
-    if (size > static_cast<std::size_t>(PTRDIFF_MAX) / 2) throw std::bad_alloc();  // toplam taşmasın
+    if (size > static_cast<std::size_t>(PTRDIFF_MAX) / 2) throw std::bad_alloc();  // keep the sum from overflowing
     if (usedBytes + static_cast<std::int64_t>(size) > allowance && !fits(size)) throw std::bad_alloc();
     void* p = std::malloc(size != 0 ? size : 1);
     if (!p) {
@@ -86,7 +86,8 @@ void release(void* p) noexcept {
 
 }  // namespace
 
-// Bu tanımlar yalnızca eklentinin kendi kodunu etkiler: sharpexcel.map onları .so dışına kapatır.
+// These definitions only affect the extension's own code: sharpexcel.map hides them from the outside of the
+// .so.
 void* operator new(std::size_t size) { return allocate(size); }
 void* operator new[](std::size_t size) { return allocate(size); }
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
@@ -125,17 +126,17 @@ void returnMemory(std::int64_t freed) noexcept {
 }
 
 void requireArraySpace(std::uint32_t rows, std::uint32_t columns, bool named) {
-    double slots = 8;  // PHP dizisi ikinin kuvvetlerine büyür
+    double slots = 8;  // a PHP array grows to powers of two
     while (slots < columns) slots *= 2;
 #if PHP_VERSION_ID >= 80200
     const double each = named ? 36 : 16;
 #else
     const double each = named ? 36 : 32;
 #endif
-    constexpr double kSane = 68719476736.0;  // memory_limit kapalıyken bile 64 GB'lık dizi kurulmaz
+    constexpr double kSane = 68719476736.0;  // no array of 64 GB is built even when memory_limit is off
     const auto limit = static_cast<double>(PG(memory_limit));
     const double left = limit <= 0 ? kSane : limit - static_cast<double>(zend_memory_usage(0));
-    // Dizi başlıkları ve büyük ayırmaların sayfalara yuvarlanması
+    // Array headers, and the rounding of large allocations to pages
     const double needed = rows * (slots * each * 1.15 + 110);
     if (needed <= left) return;
     refused = static_cast<std::int64_t>(std::min(needed, 9e18));
@@ -144,7 +145,7 @@ void requireArraySpace(std::uint32_t rows, std::uint32_t columns, bool named) {
 
 void setMemoryLimitOverride(std::int64_t bytes) noexcept { limitOverride = bytes; }
 
-// --- Süre sınırı --------------------------------------------------------------------------------------
+// --- Time limit ---------------------------------------------------------------------------------------
 
 namespace {
 
@@ -158,32 +159,32 @@ bool timedOut() noexcept {
 #endif
 }
 
-/// Uzun C++ döngülerinden düzenli aralıklarla gelir. PHP'nin zaman aşımı yalnızca bir bayrak
-/// kaldırır; bakılmazsa max_execution_time işlemez, birkaç saniye sonra süreç öldürülür.
+/// Called at regular intervals from long C++ loops. PHP's timeout only raises a flag; if nobody looks at it,
+/// max_execution_time has no effect and the process is killed a few seconds later.
 void tick() {
     if (timedOut()) throw TimedOut();
 }
 
 }  // namespace
 
-// --- İç içe çağrılar ------------------------------------------------------------------------------------
+// --- Nested calls ---------------------------------------------------------------------------------------
 
 namespace {
 
-/// C++ içinden çağrılmış, henüz dönmemiş bir PHP işlevi. Fiber'lar yüzünden sırayla dönmeyebilirler;
-/// bu yüzden yığın değil çift yönlü listedir.
+/// A PHP function that was called from C++ and has not returned yet. Because of fibers they may not return in
+/// order, hence a doubly linked list instead of a stack.
 struct Callback {
     Callback* previous;
     Callback* next;
     const void* fiber;
-    std::uintptr_t base;  ///< bu fiber'daki en dıştaki run()'ın yığın konumu
+    std::uintptr_t base;  ///< stack position of the outermost run() in this fiber
 };
 
 SHARPEXCEL_THREAD_LOCAL Callback* callbacks = nullptr;
-SHARPEXCEL_THREAD_LOCAL std::uintptr_t stackBase = 0;  ///< süren run()'ın dayandığı konum
+SHARPEXCEL_THREAD_LOCAL std::uintptr_t stackBase = 0;  ///< the position the current run() builds on
 
-/// Özel işlevin içinden yeni hesaplama başlatılabilir; bu kadar yığın harcandıysa reddedilir.
-/// Motorun kendisi 640 KB'ye kadar kullanır; Fiber'ların varsayılan yığını 2 MB'dir.
+/// A custom function may start a new calculation; it is refused if this much of the stack has been used. The
+/// engine itself uses up to 640 KB, and the default stack of a fiber is 2 MB.
 constexpr std::uintptr_t kNestedStack = 1u << 20;
 
 const void* currentFiber() noexcept {
@@ -207,7 +208,7 @@ void startRequest() noexcept {
     stackBase = 0;
 }
 
-// --- Çağrı sınırı ----------------------------------------------------------------------------------------
+// --- Call boundary ---------------------------------------------------------------------------------------
 
 namespace {
 
@@ -221,7 +222,7 @@ zend_class_entry* classFor(const BookObject* book, Failure kind) noexcept {
 }  // namespace
 
 void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body)(void*), void* context) {
-    // Buradan sonra yıkıcısı olan yerel nesne tanımlama: aşağıda longjmp olabilir.
+    // Do not declare local objects with destructors from here on: there may be a longjmp below.
     char message[1024];
     Failure kind = Failure::General;
     bool failed = false, bailout = false, expired = false, thrown = false;
@@ -232,7 +233,7 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
         std::size_t length = std::strlen(text);
         if (length >= sizeof message) {
             length = sizeof message - 1;
-            while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) --length;  // karakteri bölme
+            while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) --length;  // do not split a character
         }
         std::memcpy(message, text, length);
         message[length] = '\0';
@@ -264,7 +265,7 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
         expired = true;
     } catch (const std::bad_alloc&) {
         const std::int64_t limit = memoryLimit();
-        returnMemory(kUnlimited);  // sınıra dayanan işin bıraktıkları
+        returnMemory(kUnlimited);  // what the work that hit the limit left behind
         describe(Failure::Memory, "Out of memory");
         if (limit != kUnlimited)
             ap_php_snprintf(message, sizeof message, "Allowed memory size of " ZEND_LONG_FMT " bytes exhausted (tried to allocate " ZEND_LONG_FMT " bytes for spreadsheet data)",
@@ -284,7 +285,7 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
     allowance = kUnlimited;
     if (EXPECTED(!bailout && !expired && !thrown && !failed)) return;
 
-    // C++ yığını boşaldı; artık Zend istediği yere atlayabilir.
+    // The C++ stack is empty now; Zend may jump wherever it wants.
     if (returnValue && !bailout) {
         zval_ptr_dtor(returnValue);
         ZVAL_NULL(returnValue);
@@ -303,7 +304,7 @@ void runImplementation(zval* returnValue, BookObject* book, Use use, void (*body
 
 void call(zval* callable, zval* arguments, std::uint32_t count, zval* result) {
     ZVAL_UNDEF(result);
-    // PHP kodu çalışırken bellek denetimi kapalıdır ve iş parçacığı değişkenleri başkasının olabilir.
+    // While PHP code runs, memory accounting is off and the thread variables may belong to someone else.
     Callback record{nullptr, callbacks, currentFiber(), stackBase};
     if (callbacks) callbacks->previous = &record;
     callbacks = &record;
@@ -329,7 +330,7 @@ void call(zval* callable, zval* arguments, std::uint32_t count, zval* result) {
     if (EG(exception)) throw PhpException();
 }
 
-// --- Nesneler ------------------------------------------------------------------------------------------------
+// --- Objects -------------------------------------------------------------------------------------------------
 
 std::uint64_t Book::numberOf(sharpexcel::Worksheet& sheet) {
     const auto known = numbers.find(&sheet);

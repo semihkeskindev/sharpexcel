@@ -1,4 +1,4 @@
-// Dosya okuyucularının, genel arayüzdeki denetimleri atlayarak sayfaya yazabildiği dar kapı.
+// The narrow door through which file readers can write to a sheet without the checks of the public interface.
 #pragma once
 
 #include "sharpexcel/workbook.hpp"

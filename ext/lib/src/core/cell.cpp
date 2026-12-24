@@ -12,7 +12,7 @@
 
 namespace sharpexcel {
 
-// --- Hücre ------------------------------------------------------------------------
+// --- Cell -------------------------------------------------------------------------
 
 Cell& Cell::setValue(CellValue value) {
     sheet_->getWorkbook().getValueBinder().bind(*this, std::move(value));
@@ -23,7 +23,7 @@ Cell& Cell::setValueExplicit(const CellValue& value, DataType type) {
     if (const CellRange* array = sheet_->getArrayFormulaRange(getAddress())) {
         if (array->first != getAddress())
             throw Exception("Cannot change " + getCoordinate() + ": it is part of the array formula in " + array->toString());
-        // Ana hücreye yazmak dizi formülünün tamamını kaldırır.
+        // Writing to the main cell removes the whole array formula.
         sheet_->arrayRanges_.erase(CellRange(*array));
     }
     if (value.type() != type) {
@@ -83,12 +83,12 @@ std::string Cell::getFormattedValue() const {
 const Style& Cell::getStyle() const { return sheet_->getWorkbook().getStyleByIndex(style_); }
 
 Cell& Cell::setStyleIndex(std::uint32_t index) {
-    sheet_->getWorkbook().getStyleByIndex(index);  // sınır denetimi
+    sheet_->getWorkbook().getStyleByIndex(index);  // bounds check
     style_ = index;
     return *this;
 }
 
-// --- Değer bağlayıcılar -------------------------------------------------------------
+// --- Value binders ------------------------------------------------------------------
 
 void ValueBinder::bind(Cell& cell, CellValue value) const {
     if (value.isString()) {
@@ -97,7 +97,7 @@ void ValueBinder::bind(Cell& cell, CellValue value) const {
             cell.setValueExplicit(value, DataType::Formula);
             return;
         }
-        // Excel hücre içi satır sonu olarak yalnızca LF kullanır.
+        // Excel uses only LF as the line break within a cell.
         if (s.find('\r') != std::string::npos)
             value = text::replaceAll(text::replaceAll(s, "\r\n", "\n"), "\r", "\n");
     }
@@ -134,7 +134,7 @@ void AdvancedValueBinder::bind(Cell& cell, CellValue value) const {
     ValueBinder::bind(cell, std::move(value));
 }
 
-// --- Hücre deposu ---------------------------------------------------------------------
+// --- Cell storage ---------------------------------------------------------------------
 
 namespace detail {
 
@@ -155,7 +155,7 @@ Cell* CellStore::find(std::uint32_t column, std::uint32_t row) const noexcept {
 
 Cell& CellStore::obtain(Worksheet& sheet, std::uint32_t column, std::uint32_t row, std::uint32_t style) {
     if (!last_ || lastRow_ != row) {
-        // Dosyalar satır satır dolar; sona ekleme O(1) olsun.
+        // Files are filled row by row; keep appending at the end O(1).
         const auto it = !rows_.empty() && rows_.rbegin()->first < row ? rows_.emplace_hint(rows_.end(), row, Row())
                                                                        : rows_.try_emplace(row).first;
         last_ = &it->second;
@@ -168,7 +168,7 @@ Cell& CellStore::obtain(Worksheet& sheet, std::uint32_t column, std::uint32_t ro
         if (slot->column == column) return *slot->cell;
         at = static_cast<std::size_t>(slot - cells.begin());
     }
-    // Bellek biterse depo tutarlı kalsın: boş satır bırakma, yarım kalan hücreyi havuza geri ver.
+    // Stay consistent if memory runs out: leave no empty row behind and return the unfinished cell to the pool.
     struct EmptyRowGuard {
         CellStore& store;
         std::uint32_t row;
@@ -196,7 +196,7 @@ Cell& CellStore::obtain(Worksheet& sheet, std::uint32_t column, std::uint32_t ro
 
 std::pair<std::uint32_t, std::uint32_t> CellStore::columnBounds() const noexcept {
     std::uint32_t last = static_cast<std::uint32_t>(columns_.size());
-    while (last > 0 && columns_[last - 1] == 0) --last;  // yarıda kalan ekleme sıfır bırakmış olabilir
+    while (last > 0 && columns_[last - 1] == 0) --last;  // an interrupted insertion may have left a zero
     if (last == 0) return {1, 1};
     std::uint32_t first = 1;
     while (columns_[first - 1] == 0) ++first;

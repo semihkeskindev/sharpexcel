@@ -1,4 +1,4 @@
-// Modülün girişi: sınıfların kaydı, nesne ömrü ve ayarlar.
+// Entry point of the module: registration of the classes, object lifetime and settings.
 #include "runtime.hpp"
 
 #include "ext/spl/spl_exceptions.h"
@@ -27,7 +27,7 @@ zend_object_handlers worksheetHandlers;
 
 template <class Object>
 zend_object* create(zend_class_entry* type, const zend_object_handlers* handlers) {
-    auto* const object = static_cast<Object*>(zend_object_alloc(sizeof(Object), type));  // alanlar sıfırlanmış gelir
+    auto* const object = static_cast<Object*>(zend_object_alloc(sizeof(Object), type));  // the fields arrive zeroed
     zend_object_std_init(&object->std, type);
     object_properties_init(&object->std, type);
     object->std.handlers = handlers;
@@ -37,7 +37,7 @@ zend_object* create(zend_class_entry* type, const zend_object_handlers* handlers
 zend_object* createWorkbook(zend_class_entry* type) { return create<BookObject>(type, &workbookHandlers); }
 zend_object* createWorksheet(zend_class_entry* type) { return create<SheetObject>(type, &worksheetHandlers); }
 
-/// Yıkıcısı PHP kodu çalıştırabilen değerleri bırakır; ölümcül hata olursa true.
+/// Releases values whose destructors may run PHP code; true if a fatal error occurs.
 bool releaseAll(std::vector<zval> values) {
     volatile bool failed = false;
     zend_try {
@@ -96,7 +96,7 @@ HashTable* worksheetReferences(SHARPEXCEL_GC_OBJECT, zval** table, int* count) {
     return std->properties;
 }
 
-/// Aynı sayfanın iki tutamağı eşittir; kitaplar yalnızca kendisine eşittir.
+/// Two handles of the same sheet are equal; workbooks are equal only to themselves.
 int compareObjects(zval* a, zval* b) {
 #if PHP_VERSION_ID >= 80000
     ZEND_COMPARE_OBJECTS_FALLBACK(a, b);
@@ -161,7 +161,7 @@ static PHP_MINIT_FUNCTION(sharpexcel) {
     register_sharpexcel_symbols(module_number);
     REGISTER_INI_ENTRIES();
     try {
-        // Fonksiyon tablosu PHP-FPM süreçleri çatallanmadan kurulsun; bellek ortak kalır.
+        // Build the function table before the PHP-FPM processes fork, so that the memory stays shared.
         sharpexcel::Calculation::isFunctionSupported("SUM");
     } catch (const std::exception& e) {
         php_error_docref(nullptr, E_CORE_WARNING, "%s", e.what());

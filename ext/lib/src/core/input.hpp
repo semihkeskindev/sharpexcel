@@ -1,4 +1,4 @@
-// Kullanıcının yazdığı metni sayı, tarih, yüzde ya da para tutarı olarak yorumlama.
+// Interpreting text typed by the user as a number, date, percentage or amount of money.
 #pragma once
 
 #include <optional>
@@ -12,28 +12,28 @@ namespace sharpexcel::detail {
 
 struct ParsedInput {
     double value = 0;
-    std::string format;  ///< girdiye uygun sayı biçimi; düz sayıda boş
+    std::string format;  ///< number format that suits the input; empty for a plain number
 };
 
-/// options: ayraçlar ve (dil İngilizce değilse) gün/ay sırası
+/// options: separators and (unless the language is English) day/month order
 std::optional<ParsedInput> parseInput(std::string_view text, const FormatOptions& options, bool dates = true);
 
-/// "true"/"false" ve Türkçede "DOĞRU"/"YANLIŞ"; harf büyüklüğü önemsizdir.
+/// "true"/"false" and their names in the given language ("WAHR"/"FALSCH"); case does not matter.
 std::optional<bool> parseBoolean(std::string_view text, std::string_view language);
 
-/// "00123" ve 15 basamaktan uzun numaralar kimliktir; sayıya çevrilirse bozulur.
+/// "00123" and numbers longer than 15 digits are identifiers; converting them to numbers would damage them.
 bool looksLikeCode(std::string_view text) noexcept;
 
 bool hasWildcard(std::string_view pattern) noexcept;
 
-/// * ve ? joker karakterli, harf büyüklüğüne duyarsız desen. ~ sonraki jokeri düz yapar.
-/// Desen bir kez çözülür, yüz binlerce hücreyle karşılaştırılabilir.
+/// Case-insensitive pattern with the wildcards * and ?. ~ makes the next wildcard literal.
+/// The pattern is parsed once and can be compared with hundreds of thousands of cells.
 class Wildcard {
 public:
     explicit Wildcard(std::string_view pattern);
-    /// Metnin tamamı desene uyuyor mu?
+    /// Does the whole text match the pattern?
     bool matches(std::string_view text) const;
-    /// from konumundan (karakter) başlayarak desenin uyduğu ilk yer; yoksa npos.
+    /// First place the pattern matches, starting at the (character) position from; npos if none.
     std::size_t search(std::string_view text, std::size_t from) const;
     static constexpr std::size_t npos = static_cast<std::size_t>(-1);
 
@@ -42,7 +42,7 @@ private:
     static std::u32string fold(std::string_view text);
     static bool fits(const std::u32string& part, const std::u32string& text, std::size_t at) noexcept;
     static std::size_t locate(const std::u32string& part, const std::u32string& text, std::size_t from);
-    std::vector<std::u32string> parts_;  ///< '*' işaretlerinin arasında kalan parçalar
+    std::vector<std::u32string> parts_;  ///< the parts between the '*' signs
 };
 
 }  // namespace sharpexcel::detail

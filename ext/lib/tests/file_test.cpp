@@ -1,4 +1,4 @@
-// Dosya biçimleri: yaz → oku karşılaştırması ve başka programların ürettiği dosyalar.
+// File formats: write → read comparisons and files produced by other programs.
 #include <filesystem>
 #include <functional>
 
@@ -10,22 +10,22 @@ using namespace sharpexcel;
 
 namespace {
 
-/// 1×1 piksel PNG
+/// PNG of 1×1 pixel
 const std::string kPng("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0\x90wS\xde\0\0\0\x0cIDATx\x9c" "c\xf8\xcf\xc0\0\0\x03\x01\x01\0\xc9\xfe\x92\xef\0\0\0\0IEND\xae" "B`\x82", 69);
 
 void fill(Workbook& wb) {
     Worksheet& s = wb.getActiveSheet();
-    s.setTitle("Satış & Gelir");
-    s.fromArray({{"Ürün", "Adet", "Fiyat", "Tutar"}, {"Çay", 3, 12.5, "=B2*C2"}, {"Şeker", 10, 4.25, "=B3*C3"}, {"Toplam", nullptr, nullptr, "=SUM(D2:D3)"}});
-    s.setCellValue("A6", true).setCellValue("A7", ErrorCode::NA).setCellValue("A8", 1e-10).setCellValue("A9", "  boşluklu  ").setCellValue("A10", "iki\nsatır");
+    s.setTitle("Köln & Zürich");
+    s.fromArray({{"Product", "Adet", "Price", "Amount"}, {"Thé", 3, 12.5, "=B2*C2"}, {"Sugar", 10, 4.25, "=B3*C3"}, {"Total", nullptr, nullptr, "=SUM(D2:D3)"}});
+    s.setCellValue("A6", true).setCellValue("A7", ErrorCode::NA).setCellValue("A8", 1e-10).setCellValue("A9", "  spaces  ").setCellValue("A10", "two\nlines");
     s.setCellValue("A11", "=\"a\"&\"b\"").setCellValue("A12", "=1/0").setCellValue("A13", Date::toSerial(2026, 12, 23, 14, 30)).setCellValue("A14", 0.75);
-    s.setCellValueExplicit("A15", "=metin", DataType::String);
+    s.setCellValueExplicit("A15", "=text", DataType::String);
     s.getStyle("A15").setQuotePrefix();
     s.getStyle("A13").getNumberFormat().setFormatCode("dd.mm.yyyy hh:mm");
     s.getStyle("A14").getNumberFormat().setFormatCode("hh:mm");
     RichText rich;
-    rich.addText("düz ");
-    Font& bold = rich.addRun("kalın");
+    rich.addText("plain ");
+    Font& bold = rich.addRun("bold");
     bold.bold = true;
     bold.color = Color("C00000");
     s.setCellValue("B6", rich);
@@ -47,45 +47,45 @@ void fill(Workbook& wb) {
     s.mergeCells("A16:C17");
     s.freezePane("B2");
     s.setHyperlink("A2", {"https://example.com/?a=1&b=2"});
-    s.setHyperlink("A3", {"sheet://'Diğer Sayfa'!B2"});
-    s.getComment("B2") = Comment("Yorum\nmetni", "Ayşe");
+    s.setHyperlink("A3", {"sheet://'Другой лист'!B2"});
+    s.getComment("B2") = Comment("Comment\ntext", "José");
     s.addDrawing(Drawing::fromMemory(kPng)).setCoordinates("H3").setOffset(4, 6).setSize(80, 40).setName("Logo");
     s.setAutoFilter("A1:D3");
     s.getPageSetup().setPrintArea("A1:F20");
     s.zoomScale = 90;
 
-    Worksheet& other = wb.createSheet("Diğer Sayfa");
-    other.setCellValue("B2", "='Satış & Gelir'!D4*KDV");
+    Worksheet& other = wb.createSheet("Другой лист");
+    other.setCellValue("B2", "='Köln & Zürich'!D4*VAT");
     other.showGridlines = false;
-    wb.createSheet("Gizli").setSheetState(SheetState::Hidden);
-    wb.addDefinedName({"KDV", "0.2"});
-    wb.addNamedRange("Tutarlar", s, "D2:D3");
-    wb.getProperties().setTitle("Başlık").setCreator("Test");
+    wb.createSheet("Hidden").setSheetState(SheetState::Hidden);
+    wb.addDefinedName({"VAT", "0.2"});
+    wb.addNamedRange("Amounts", s, "D2:D3");
+    wb.getProperties().setTitle("Título").setCreator("Test");
 }
 
-/// Üç biçimin de koruması gereken her şey.
+/// Everything that all three formats have to preserve.
 void verifyCommon(const Workbook& wb, bool styles = true) {
     EQUAL(wb.getSheetCount(), 3);
-    EQUAL(wb.getSheet(0).getTitle(), "Satış & Gelir");
+    EQUAL(wb.getSheet(0).getTitle(), "Köln & Zürich");
     const Worksheet& s = wb.getSheet(0);
     const auto value = [&](const char* c) { return s.findCell(c) ? s.findCell(c)->getOldCalculatedValue() : CellValue(); };
-    EQUAL(value("A2"), "Çay");
+    EQUAL(value("A2"), "Thé");
     EQUAL(value("C3"), 4.25);
     EQUAL(s.findCell("D4")->getValue().toString(), "=SUM(D2:D3)");
     EQUAL(value("D4"), 80);
     EQUAL(value("A6"), true);
     EQUAL(value("A7"), ErrorCode::NA);
     EQUAL(value("A8"), 1e-10);
-    EQUAL(value("A9"), "  boşluklu  ");
-    EQUAL(value("A10"), "iki\nsatır");
+    EQUAL(value("A9"), "  spaces  ");
+    EQUAL(value("A10"), "two\nlines");
     EQUAL(value("A11"), "ab");
     EQUAL(value("A12"), ErrorCode::Div0);
     NEAR(value("A13").toNumber(), Date::toSerial(2026, 12, 23, 14, 30));
     EQUAL(value("A14"), 0.75);
-    EQUAL(value("A15"), "=metin");
+    EQUAL(value("A15"), "=text");
     CHECK(!s.findCell("A15")->isFormula());
     EQUAL(value("F3"), 20);
-    EQUAL(s.findCell("B6")->getValue().toString(), "düz kalın");
+    EQUAL(s.findCell("B6")->getValue().toString(), "plain bold");
     EQUAL(wb.getSheet(1).findCell("B2")->getCalculatedValue(), 16);
     if (!styles) return;
 
@@ -116,7 +116,7 @@ void verifyCommon(const Workbook& wb, bool styles = true) {
         CHECK(runs[1].font && runs[1].font->bold);
         EQUAL(runs[1].font->color.toHex(), "FFC00000");
     }
-    check::near(__FILE__, __LINE__, "A genişliği", s.getColumnDimensions().at(1).width, 24.7109375, 0.01);
+    check::near(__FILE__, __LINE__, "width of A", s.getColumnDimensions().at(1).width, 24.7109375, 0.01);
     CHECK(!s.getColumnDimensions().at(5).visible);
     EQUAL(s.getRowDimensions().at(1).height, 30);
     CHECK(!s.getRowDimensions().at(9).visible);
@@ -124,9 +124,9 @@ void verifyCommon(const Workbook& wb, bool styles = true) {
     EQUAL(s.getMergedCells().at(0).toString(), "A16:C17");
     EQUAL(s.getFreezePane()->toString(), "B2");
     EQUAL(s.getHyperlinks().at(CellAddress::parse("A2")).url, "https://example.com/?a=1&b=2");
-    EQUAL(s.getHyperlinks().at(CellAddress::parse("A3")).url, "sheet://'Diğer Sayfa'!B2");
-    EQUAL(s.getComments().at(CellAddress::parse("B2")).text.plainText(), "Yorum\nmetni");
-    EQUAL(s.getComments().at(CellAddress::parse("B2")).author, "Ayşe");
+    EQUAL(s.getHyperlinks().at(CellAddress::parse("A3")).url, "sheet://'Другой лист'!B2");
+    EQUAL(s.getComments().at(CellAddress::parse("B2")).text.plainText(), "Comment\ntext");
+    EQUAL(s.getComments().at(CellAddress::parse("B2")).author, "José");
     EQUAL(s.getDrawings().size(), 1);
     if (!s.getDrawings().empty()) {
         const Drawing& d = s.getDrawings().front();
@@ -140,13 +140,13 @@ void verifyCommon(const Workbook& wb, bool styles = true) {
     EQUAL(s.zoomScale, 90);
     CHECK(!wb.getSheet(1).showGridlines);
     EQUAL(wb.getSheet(2).getSheetState(), SheetState::Hidden);
-    EQUAL(wb.getDefinedName("KDV")->formula, "0.2");
-    EQUAL(wb.getDefinedName("Tutarlar")->formula, "'Satış & Gelir'!$D$2:$D$3");
-    EQUAL(wb.getProperties().title, "Başlık");
+    EQUAL(wb.getDefinedName("VAT")->formula, "0.2");
+    EQUAL(wb.getDefinedName("Amounts")->formula, "'Köln & Zürich'!$D$2:$D$3");
+    EQUAL(wb.getProperties().title, "Título");
     EQUAL(wb.getProperties().creator, "Test");
 }
 
-/// Yaz, oku, denetle; sonra okunanı bir kez daha yazıp okuyarak kaybın birikmediğini gör.
+/// Write, read, check; then write and read the result once more to see that losses do not add up.
 void roundTrip(FileFormat format) {
     Workbook wb;
     fill(wb);
@@ -164,14 +164,14 @@ void roundTrip(FileFormat format) {
     CHECK(!values->getSheet(0).findCell("A1")->getStyle().font.bold);
 
     auto partial = IOFactory::createReader(format);
-    partial->setLoadSheetsOnly({"Satış & Gelir"}).setReadFilter([](std::uint32_t, std::uint32_t row, const std::string&) { return row <= 2; });
+    partial->setLoadSheetsOnly({"Köln & Zürich"}).setReadFilter([](std::uint32_t, std::uint32_t row, const std::string&) { return row <= 2; });
     const auto part = partial->loadFromMemory(file);
     EQUAL(part->getSheetCount(), 1);
     CHECK(part->getSheet(0).findCell("A2") && !part->getSheet(0).findCell("A3"));
 
     const auto names = IOFactory::createReader(format)->listWorksheetNamesFromMemory(file);
     EQUAL(names.size(), 3);
-    EQUAL(names.at(1), "Diğer Sayfa");
+    EQUAL(names.at(1), "Другой лист");
 }
 
 std::unique_ptr<Workbook> reload(Workbook& wb, FileFormat format) {
@@ -180,17 +180,17 @@ std::unique_ptr<Workbook> reload(Workbook& wb, FileFormat format) {
 
 }  // namespace
 
-TEST(xlsx_gidis_donus) { roundTrip(FileFormat::Xlsx); }
-TEST(xls_gidis_donus) { roundTrip(FileFormat::Xls); }
-TEST(ods_gidis_donus) { roundTrip(FileFormat::Ods); }
+TEST(xlsx_round_trip) { roundTrip(FileFormat::Xlsx); }
+TEST(xls_round_trip) { roundTrip(FileFormat::Xls); }
+TEST(ods_round_trip) { roundTrip(FileFormat::Ods); }
 
-TEST(dogrulama_ve_kosullu_bicim) {
+TEST(validation_and_conditional_format) {
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls}) {
         Workbook wb;
         Worksheet& s = wb.getActiveSheet();
-        DataValidation list = DataValidation::list({"Evet", "Hayır"});
-        list.errorTitle = "Hata";
-        list.error = "Listeden seçin";
+        DataValidation list = DataValidation::list({"Yes", "No"});
+        list.errorTitle = "Error";
+        list.error = "Choose from the list";
         s.addDataValidation("A1:A5", list).addDataValidation("B1:B5", DataValidation::whole(1, 100));
         s.addDataValidation("E1:E5", DataValidation::listFromRange("$A$1:$A$9"));
         DifferentialStyle red;
@@ -203,8 +203,8 @@ TEST(dogrulama_ve_kosullu_bicim) {
         const Worksheet& r = back->getSheet(0);
         EQUAL(r.getDataValidations().size(), 3);
         EQUAL(r.getDataValidations().at(2).second.formula1, "$A$1:$A$9");
-        EQUAL(r.getDataValidations().at(0).second.formula1, "\"Evet,Hayır\"");
-        EQUAL(r.getDataValidations().at(0).second.error, "Listeden seçin");
+        EQUAL(r.getDataValidations().at(0).second.formula1, "\"Yes,No\"");
+        EQUAL(r.getDataValidations().at(0).second.error, "Choose from the list");
         EQUAL(r.getDataValidations().at(1).second.formula2, "100");
         EQUAL(r.getConditionalFormats().size(), 2);
         const ConditionalRule& rule = r.getConditionalFormats().at(0).rules.at(0);
@@ -216,11 +216,11 @@ TEST(dogrulama_ve_kosullu_bicim) {
     }
 }
 
-TEST(xlsx_ozel_alanlar) {
+TEST(xlsx_special_fields) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{"Ay", "Satış"}, {"Ocak", 5}, {"Şubat", 8}});
-    Chart chart(ChartType::LineMarkers, "Aylık");
+    s.fromArray({{"Ay", "Sales"}, {"January", 5}, {"February", 8}});
+    Chart chart(ChartType::LineMarkers, "Monthly");
     chart.addSeries({"Sheet1!$B$1", "Sheet1!$A$2:$A$3", "Sheet1!$B$2:$B$3", Color("C00000")}).setPosition("D2", "J15");
     chart.xAxisTitle = "Ay";
     chart.showValues = true;
@@ -229,18 +229,18 @@ TEST(xlsx_ozel_alanlar) {
     s.addConditionalRule("B2:B3", ConditionalRule::dataBar("638EC6"));
     s.addConditionalRule("B2:B3", ConditionalRule::icons("3Arrows"));
     s.getStyle("A1").getFill().setFillType(FillType::GradientLinear).setStartColor("FFFFFF").setEndColor("0070C0").setRotation(90);
-    s.getProtection().setSheet().setPassword("gizli");
+    s.getProtection().setSheet().setPassword("hidden");
     s.tabColor = Color("00B050");
     s.addRowBreak(10);
-    s.getHeaderFooter().setOddHeader("&C&A").setOddFooter("&RSayfa &P / &N");
+    s.getHeaderFooter().setOddHeader("&C&A").setOddFooter("&RPage &P / &N");
     s.getPageSetup().setOrientation(Orientation::Landscape).setPaperSize(PaperSize::A4).setFitToWidth(1).setFitToHeight(0).setRowsToRepeatAtTop(1, 2);
     s.getRowDimension(2).setOutlineLevel(1);
-    wb.getProperties().setCustomProperty("Proje", std::string("SharpExcel")).setCustomProperty("Sürüm", 3.0).setCustomProperty("Onay", true);
+    wb.getProperties().setCustomProperty("Project", std::string("SharpExcel")).setCustomProperty("Version", 3.0).setCustomProperty("Approved", true);
     const auto back = reload(wb, FileFormat::Xlsx);
     const Worksheet& r = back->getSheet(0);
     EQUAL(r.getCharts().size(), 1);
     EQUAL(r.getCharts().at(0).type, ChartType::LineMarkers);
-    EQUAL(r.getCharts().at(0).title, "Aylık");
+    EQUAL(r.getCharts().at(0).title, "Monthly");
     EQUAL(r.getCharts().at(0).series.at(0).values, "Sheet1!$B$2:$B$3");
     EQUAL(r.getCharts().at(0).topLeft.toString(), "D2");
     std::size_t rules = 0;
@@ -248,21 +248,21 @@ TEST(xlsx_ozel_alanlar) {
     EQUAL(rules, 3);
     EQUAL(r.findCell("A1")->getStyle().fill.type, FillType::GradientLinear);
     CHECK(r.getProtection().enabled);
-    EQUAL(r.getProtection().passwordHash, "C714");
+    EQUAL(r.getProtection().passwordHash, "DD79");
     EQUAL(r.tabColor->toHex(), "FF00B050");
     EQUAL(r.rowBreaks.at(0), 10);
-    EQUAL(r.getHeaderFooter().oddFooter, "&RSayfa &P / &N");
+    EQUAL(r.getHeaderFooter().oddFooter, "&RPage &P / &N");
     EQUAL(r.getPageSetup().orientation, Orientation::Landscape);
     EQUAL(r.getPageSetup().fitToHeight, 0);
     EQUAL(r.getPageSetup().repeatRows->second, 2);
     EQUAL(r.getRowDimensions().at(2).outlineLevel, 1);
-    EQUAL(std::get<std::string>(back->getProperties().custom.at("Proje")), "SharpExcel");
-    EQUAL(std::get<double>(back->getProperties().custom.at("Sürüm")), 3);
-    EQUAL(std::get<bool>(back->getProperties().custom.at("Onay")), true);
+    EQUAL(std::get<std::string>(back->getProperties().custom.at("Project")), "SharpExcel");
+    EQUAL(std::get<double>(back->getProperties().custom.at("Version")), 3);
+    EQUAL(std::get<bool>(back->getProperties().custom.at("Approved")), true);
 }
 
-TEST(xlsx_tam_sutun_basvurulari) {
-    // Şema ref/sqref içinde "A:A" biçimine izin vermez; Excel böyle dosyayı bozuk sayar.
+TEST(xlsx_whole_column_references) {
+    // The schema does not allow "A:A" inside ref/sqref; Excel treats such a file as damaged.
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", 1);
@@ -276,11 +276,11 @@ TEST(xlsx_tam_sutun_basvurulari) {
     CHECK(back->getSheet(0).getConditionalFormats().at(0).ranges.at(0).isWholeColumns());
 }
 
-TEST(xlsx_uc_boyutlu_ve_karma_grafik) {
+TEST(xlsx_3d_and_combination_charts) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.fromArray({{1, 2}, {3, 4}});
-    s.addChart(Chart(ChartType::Bar, "Çubuk").addSeries({"a", "", "Sheet1!$A$1:$A$2"}));
+    s.addChart(Chart(ChartType::Bar, "Bar").addSeries({"a", "", "Sheet1!$A$1:$A$2"}));
     const std::string file = IOFactory::createWriter(wb, "Xlsx")->saveToMemory();
     const zip::ZipReader original(file);
     const auto edited = [&](const std::string& from, const std::string& to) {
@@ -302,11 +302,12 @@ TEST(xlsx_uc_boyutlu_ve_karma_grafik) {
     EQUAL(combined->getSheet(0).getCharts().at(0).series.size(), 2);
 }
 
-TEST(dis_baglanti) {
-    // Bağlantı parçası varsa aynen taşınır; yoksa Excel dosyayı bozuk sayacağı için yalnızca sonuç yazılır.
+TEST(external_link) {
+    // If the link part exists it is carried over unchanged; otherwise only the result is written, because Excel
+    // would treat the file as damaged.
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    Formula f("[1]Sayfa1!A1*2");
+    Formula f("[1]Sheet1!A1*2");
     f.cached = 42.0;
     s.setCellValueExplicit("A1", CellValue(f), DataType::Formula);
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls, FileFormat::Ods}) {
@@ -324,25 +325,25 @@ TEST(dis_baglanti) {
         if (name == "xl/workbook.xml") part = text::replaceAll(part, "<calcPr", "<externalReferences><externalReference r:id=\"rId99\"/></externalReferences><calcPr");
         if (name == "xl/_rels/workbook.xml.rels")
             part = text::replaceAll(part, "</Relationships>", "<Relationship Id=\"rId99\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink\" Target=\"externalLinks/externalLink1.xml\"/></Relationships>");
-        if (name == "xl/worksheets/sheet1.xml") part = text::replaceAll(part, "<f>1</f><v>1</v>", "<f>[1]Sayfa1!A1</f><v>7</v>");
+        if (name == "xl/worksheets/sheet1.xml") part = text::replaceAll(part, "<f>1</f><v>1</v>", "<f>[1]Sheet1!A1</f><v>7</v>");
         linked.add(name, part);
     }
     linked.add("xl/externalLinks/externalLink1.xml", "<externalLink><externalBook r:id=\"rId1\"/></externalLink>");
-    linked.add("xl/externalLinks/_rels/externalLink1.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/externalLinkPath\" Target=\"diger.xlsx\" TargetMode=\"External\"/></Relationships>");
+    linked.add("xl/externalLinks/_rels/externalLink1.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/externalLinkPath\" Target=\"other.xlsx\" TargetMode=\"External\"/></Relationships>");
     const auto opened = XlsxReader().loadFromMemory(linked.finish());
-    EQUAL(opened->getSheet(0).getCell("A1").getValue().toString(), "=[1]Sayfa1!A1");
+    EQUAL(opened->getSheet(0).getCell("A1").getValue().toString(), "=[1]Sheet1!A1");
     EQUAL(opened->getSheet(0).getCell("A1").getCalculatedValue(), 7);
     const std::string saved = IOFactory::createWriter(*opened, "Xlsx")->saveToMemory();
     const zip::ZipReader archive(saved);
-    CHECK(archive.read("xl/externalLinks/_rels/externalLink1.xml.rels").find("diger.xlsx") != std::string::npos);
+    CHECK(archive.read("xl/externalLinks/_rels/externalLink1.xml.rels").find("other.xlsx") != std::string::npos);
     CHECK(archive.read("xl/workbook.xml").find("<externalReference r:id=") != std::string::npos);
-    CHECK(archive.read("xl/worksheets/sheet1.xml").find("<f>[1]Sayfa1!A1</f>") != std::string::npos);
-    // Başka kitaba kopyalanan sayfada numara anlamını yitirir: değer taşınır.
+    CHECK(archive.read("xl/worksheets/sheet1.xml").find("<f>[1]Sheet1!A1</f>") != std::string::npos);
+    // On a sheet copied to another workbook the number loses its meaning: the value is carried over.
     Workbook other;
-    EQUAL(other.copySheet(opened->getSheet(0), "Kopya").getCell("A1").getValue(), 7);
+    EQUAL(other.copySheet(opened->getSheet(0), "Copy").getCell("A1").getValue(), 7);
 }
 
-TEST(tarih_1904) {
+TEST(dates_1904) {
     for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls}) {
         Workbook wb;
         wb.setDate1904(true);
@@ -354,7 +355,7 @@ TEST(tarih_1904) {
     }
 }
 
-TEST(xls_sinirlari) {
+TEST(xls_limits) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("IW1", 1);
     THROWS(IOFactory::createWriter(wb, "Xls")->saveToMemory(), WriterException);
@@ -363,48 +364,48 @@ TEST(xls_sinirlari) {
     THROWS(IOFactory::createWriter(rows, "Excel5")->saveToMemory(), WriterException);
 }
 
-TEST(diger_programlarin_dosyalari) {
-    // xlsxwriter ile üretilen dosya ve LibreOffice'in ondan ürettiği xls ile ods.
+TEST(files_of_other_programs) {
+    // A file produced with xlsxwriter, and the xls and ods that LibreOffice made from it.
     for (const char* name : {"xlsxwriter.xlsx", "libreoffice.xls", "libreoffice.ods"}) {
         const std::string file = check::data(name);
         const auto wb = IOFactory::createReader(IOFactory::identifyData(file))->loadFromMemory(file);
         const Worksheet& s = wb->getSheet(0);
-        EQUAL(s.getTitle(), "Bir");
-        EQUAL(wb->getSheet(1).getTitle(), "İki'nci & <x>");
-        EQUAL(s.findCell("F1")->getValue(), "ğüşiöç");
+        EQUAL(s.getTitle(), "One");
+        EQUAL(wb->getSheet(1).getTitle(), "Zwei'te & <x>");
+        EQUAL(s.findCell("F1")->getValue(), "ñüśîöç");
         EQUAL(s.findCell("A3")->getValue().toString(), "=SUM(B1:C1)");
         EQUAL(s.findCell("A3")->getOldCalculatedValue(), 3.5);
-        EQUAL(s.findCell("A2")->getFormattedValue(), "1,234.50 ₺");
+        EQUAL(s.findCell("A2")->getFormattedValue(), "1,234.50 €");
         CHECK(s.findCell("A2")->getStyle().font.bold);
         EQUAL(s.findCell("A2")->getStyle().fill.startColor.toHex(), "FFFFCC00");
         EQUAL(s.findCell("A4")->getFormattedValue(), "23.12.2026 14:30");
-        EQUAL(s.findCell("A5")->getValue().toString(), "düz kalın son");
+        EQUAL(s.findCell("A5")->getValue().toString(), "plain bold end");
         EQUAL(s.findCell("A6")->getCalculatedValue(), 2);
         EQUAL(s.getMergedCells().at(0).toString(), "C3:E4");
-        EQUAL(s.getHyperlinks().at(CellAddress::parse("A9")).url, "https://example.com/ş?x=1");
-        EQUAL(s.getHyperlinks().at(CellAddress::parse("A10")).url, "sheet://'İki''nci & <x>'!B2");
-        EQUAL(s.getComments().at(CellAddress::parse("B2")).text.plainText(), "Yorum metni");
+        EQUAL(s.getHyperlinks().at(CellAddress::parse("A9")).url, "https://example.com/é?x=1");
+        EQUAL(s.getHyperlinks().at(CellAddress::parse("A10")).url, "sheet://'Zwei''te & <x>'!B2");
+        EQUAL(s.getComments().at(CellAddress::parse("B2")).text.plainText(), "Comment text");
         EQUAL(s.getDrawings().size(), 1);
         EQUAL(s.getAutoFilter()->range.toString(), "A1:F1");
-        EQUAL(wb->getDefinedName("Ad")->formula, "Bir!$B$1:$C$1");
+        EQUAL(wb->getDefinedName("Name")->formula, "One!$B$1:$C$1");
     }
 }
 
-TEST(phpspreadsheet_dosyalari) {
+TEST(phpspreadsheet_files) {
     for (const char* name : {"phpspreadsheet.xlsx", "phpspreadsheet.xls", "phpspreadsheet.ods"}) {
         const std::string file = check::data(name);
         const auto wb = IOFactory::createReader(IOFactory::identifyData(file))->loadFromMemory(file);
         const Worksheet& s = wb->getSheet(0);
-        EQUAL(s.getTitle(), "Şube Raporu");
+        EQUAL(s.getTitle(), "Résumé 2026");
         EQUAL(s.findCell("B4")->getCalculatedValue(), 1184.5);
-        if (std::string(name) != "phpspreadsheet.ods") {  // ODS yazıcısı sayı biçimlerini saklamıyor
-            EQUAL(s.findCell("B3")->getFormattedValue(), "-50.00 ₺");
+        if (std::string(name) != "phpspreadsheet.ods") {  // the ODS writer does not store the number formats
+            EQUAL(s.findCell("B3")->getFormattedValue(), "-50.00 €");
             EQUAL(s.findCell("C3")->getFormattedValue(), "24.12.2026 18:00");
         }
         EQUAL(s.findCell("D2")->getFormattedValue(), "12.5%");
         EQUAL(s.findCell("A6")->getValue(), "00123");
-        EQUAL(s.findCell("A9")->getCalculatedValue(), "artı");
-        EQUAL(s.findCell("A10")->getOldCalculatedValue(), "aİzmir-Muğla");
+        EQUAL(s.findCell("A9")->getCalculatedValue(), "plus");
+        EQUAL(s.findCell("A10")->getOldCalculatedValue(), "aMálaga-Łódź");
         const Style& header = s.findCell("A1")->getStyle();
         CHECK(header.font.bold);
         EQUAL(header.font.name, "Arial");
@@ -412,39 +413,39 @@ TEST(phpspreadsheet_dosyalari) {
         EQUAL(header.fill.startColor.toHex(), "FF336699");
         EQUAL(header.borders.top.color.toHex(), "FFFF0000");
         EQUAL(header.alignment.textRotation, -30);
-        EQUAL(s.getHyperlinks().at(CellAddress::parse("A2")).url, "https://example.com/şube");
+        EQUAL(s.getHyperlinks().at(CellAddress::parse("A2")).url, "https://example.com/señal");
         EQUAL(s.getMergedCells().at(0).toString(), "F1:H3");
         EQUAL(s.getFreezePane()->toString(), "B2");
         EQUAL(s.getDrawings().size(), 1);
         EQUAL(wb->getSheet(1).findCell("A1")->getCalculatedValue(), 2369);
         EQUAL(wb->getSheet(1).findCell("A2")->getCalculatedValue(), 1184.5);
-        EQUAL(wb->getProperties().creator, "Ayşe");
+        EQUAL(wb->getProperties().creator, "José");
     }
 }
 
-TEST(diske_yazma) {
-    const auto folder = std::filesystem::temp_directory_path() / "sharpexcel-testi";
+TEST(writing_to_disk) {
+    const auto folder = std::filesystem::temp_directory_path() / "sharpexcel-test";
     std::filesystem::create_directories(folder);
     Workbook wb;
-    wb.getActiveSheet().setCellValue("A1", "Merhaba");
+    wb.getActiveSheet().setCellValue("A1", "Hello");
     for (const char* extension : {"xlsx", "xls", "ods", "csv"}) {
-        const auto path = folder / (std::string("deneme.") + extension);
+        const auto path = folder / (std::string("sample.") + extension);
         IOFactory::save(wb, path);
-        EQUAL(IOFactory::load(path)->getActiveSheet().getCell("A1").getValue(), "Merhaba");
+        EQUAL(IOFactory::load(path)->getActiveSheet().getCell("A1").getValue(), "Hello");
     }
-    // İçerik esas alınır: uzantısı yanlış dosya da açılır.
-    std::filesystem::rename(folder / "deneme.xls", folder / "yanlis.xlsx");
-    EQUAL(IOFactory::identify(folder / "yanlis.xlsx"), FileFormat::Xls);
-    EQUAL(IOFactory::load(folder / "yanlis.xlsx")->getActiveSheet().getCell("A1").getValue(), "Merhaba");
+    // The content decides: a file with the wrong extension opens too.
+    std::filesystem::rename(folder / "sample.xls", folder / "wrong.xlsx");
+    EQUAL(IOFactory::identify(folder / "wrong.xlsx"), FileFormat::Xls);
+    EQUAL(IOFactory::load(folder / "wrong.xlsx")->getActiveSheet().getCell("A1").getValue(), "Hello");
     std::filesystem::remove_all(folder);
-    THROWS(IOFactory::load(folder / "yok.xlsx"), ReaderException);
-    THROWS(IOFactory::save(wb, folder / "dosya.bilinmeyen"), Exception);
-    THROWS(IOFactory::save(wb, folder / "makrolu.xlsm"), WriterException);
+    THROWS(IOFactory::load(folder / "missing.xlsx"), ReaderException);
+    THROWS(IOFactory::save(wb, folder / "file.unknown"), Exception);
+    THROWS(IOFactory::save(wb, folder / "macros.xlsm"), WriterException);
     THROWS(IOFactory::createWriter(wb, "PDF"), Exception);
 }
 
-TEST(xls_bolunmus_resim_deposu) {
-    // Excel büyük resim deposunu CONTINUE'dan önce birden çok 0x00EB kaydına böler.
+TEST(xls_split_picture_store) {
+    // Excel splits a large picture store into several 0x00EB records, before any CONTINUE.
     std::string image = "\x89PNG\r\n\x1a\n";
     image += std::string("\x00\x00\x00\x0DIHDR\x00\x00\x00\x10\x00\x00\x00\x10\x08\x02\x00\x00\x00", 21);
     for (int i = 0; i < 30000; ++i) image += static_cast<char>(i * 7);
@@ -461,8 +462,9 @@ TEST(xls_bolunmus_resim_deposu) {
     CHECK(read->getActiveSheet().getDrawings().front().data == image);
 }
 
-TEST(xls_gecersiz_sayfa_yapisi) {
-    // SETUP kaydında 4 biti: kâğıt, ölçek ve yön hiç ayarlanmamış; kayıttaki değerler okunmamalı.
+TEST(xls_invalid_page_setup) {
+    // Bit 4 in the SETUP record: paper, scale and orientation were never set; the values in the record must not
+    // be read.
     Workbook wb;
     wb.getActiveSheet().setCellValue("A1", 1);
     wb.getActiveSheet().getPageSetup().setOrientation(Orientation::Landscape).setScale(50);
@@ -476,30 +478,30 @@ TEST(xls_gecersiz_sayfa_yapisi) {
     CHECK(read->getActiveSheet().getPageSetup().orientation == Orientation::Default);
 }
 
-TEST(xls_belge_ozellikleri) {
+TEST(xls_document_properties) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("A1", 1);
-    wb.getProperties().setCategory("Satış").setCompany("Örnek A.Ş.").setManager("Ayşe").setTitle("Rapor");
-    wb.getProperties().setCustomProperty("Müşteri", std::string("Ğ-1")).setCustomProperty("Adet", 42.0).setCustomProperty("Oran", 0.25)
-        .setCustomProperty("Onay", false).setCustomProperty("Tarih", DateProperty{1766534400}).setCustomProperty("Boş", std::string());
+    wb.getProperties().setCategory("Sales").setCompany("Müller & Söhne").setManager("José").setTitle("Report");
+    wb.getProperties().setCustomProperty("Customer", std::string("Ñ-1")).setCustomProperty("Adet", 42.0).setCustomProperty("Oran", 0.25)
+        .setCustomProperty("Approved", false).setCustomProperty("Date", DateProperty{1766534400}).setCustomProperty("Empty", std::string());
     const auto back = reload(wb, FileFormat::Xls);
     const DocumentProperties& p = back->getProperties();
-    EQUAL(p.title, "Rapor");
-    EQUAL(p.category, "Satış");
-    EQUAL(p.company, "Örnek A.Ş.");
-    EQUAL(p.manager, "Ayşe");
+    EQUAL(p.title, "Report");
+    EQUAL(p.category, "Sales");
+    EQUAL(p.company, "Müller & Söhne");
+    EQUAL(p.manager, "José");
     EQUAL(p.custom.size(), 6);
-    EQUAL(std::get<std::string>(p.custom.at("Müşteri")), "Ğ-1");
+    EQUAL(std::get<std::string>(p.custom.at("Customer")), "Ñ-1");
     EQUAL(std::get<double>(p.custom.at("Adet")), 42);
     EQUAL(std::get<double>(p.custom.at("Oran")), 0.25);
-    EQUAL(std::get<bool>(p.custom.at("Onay")), false);
-    EQUAL(std::get<DateProperty>(p.custom.at("Tarih")).timestamp, 1766534400);
-    EQUAL(std::get<std::string>(p.custom.at("Boş")), "");
+    EQUAL(std::get<bool>(p.custom.at("Approved")), false);
+    EQUAL(std::get<DateProperty>(p.custom.at("Date")).timestamp, 1766534400);
+    EQUAL(std::get<std::string>(p.custom.at("Empty")), "");
 }
 
-TEST(ikili_veri_csv_sanilmaz) {
-    // Yarım inmiş xlsx ya da yanlışlıkla yüklenen PDF, CSV gibi okunup çöp hücreler üretmemeli.
-    for (const std::string& data : {std::string("PK\x03\x04yarim"), std::string("%PDF-1.7\n%metin"), std::string("\x89PNG\r\n\x1a\nveri"), std::string("a,b\x01")})
+TEST(binary_data_is_not_taken_for_csv) {
+    // A half-downloaded xlsx, or a PDF uploaded by mistake, must not be read as a CSV full of garbage cells.
+    for (const std::string& data : {std::string("PK\x03\x04half"), std::string("%PDF-1.7\n%text"), std::string("\x89PNG\r\n\x1a\ndata"), std::string("a,b\x01")})
         EQUAL(IOFactory::identifyData(data), FileFormat::Unknown);
     for (const std::string& data : {std::string("a,b\n1,2"), std::string("Ğ;ü\r\n"), std::string("a\tb\f\n1\t2\x1a"), std::string("\xEF\xBB\xBF" "a,b")})
         EQUAL(IOFactory::identifyData(data), FileFormat::Csv);

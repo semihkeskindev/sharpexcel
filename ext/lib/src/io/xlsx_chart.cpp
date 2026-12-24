@@ -18,7 +18,7 @@ enum class Family { Bar, Line, Area, Pie, Doughnut, Scatter, Radar, Stock };
 struct TypeInfo {
     ChartType type;
     Family family;
-    std::string_view grouping;  ///< çubuk/çizgi/alan: gruplama; dağılım/radar: alt stil
+    std::string_view grouping;  ///< bar/line/area: grouping; scatter/radar: subtype
     bool horizontal = false;
     bool markers = false;
     bool lines = true;
@@ -76,7 +76,7 @@ struct Resolved {
     bool isReference = false;
 };
 
-/// "Veri!$B$2:$B$5" başvurusunun o anki değerleri (grafiğin önbelleği için).
+/// Current values of the reference "Data!$B$2:$B$5" (for the cache of the chart).
 Resolved resolve(const std::string& reference, Workbook& workbook) {
     Resolved out;
     const auto [sheetName, body] = splitSheetReference(reference);
@@ -142,7 +142,7 @@ public:
 
 private:
     bool hasAxes() const { return info_.family != Family::Pie && info_.family != Family::Doughnut; }
-    /// Aynı eksen çiftini paylaşabilen türler.
+    /// Types that can share the same pair of axes.
     static bool combines(const TypeInfo& info) {
         return (info.family == Family::Bar && !info.horizontal) || info.family == Family::Line || info.family == Family::Area;
     }
@@ -222,7 +222,7 @@ private:
             w_.close();
         }
         const bool scatter = info.family == Family::Scatter;
-        const bool hidden = !info.lines;  // yalnızca noktalar (ya da borsa grafiğinde yüksek-düşük çizgisi) görünür
+        const bool hidden = !info.lines;  // only the markers (or the high-low lines of a stock chart) are visible
         const bool line = info.family == Family::Line || info.family == Family::Stock || scatter || (info.family == Family::Radar && info.markers);
         if (s.color || hidden) {
             w_.open("c:spPr");
@@ -350,11 +350,11 @@ private:
     const Chart& chart_;
     Workbook& workbook_;
     const TypeInfo& info_;
-    std::vector<std::pair<const TypeInfo*, std::vector<std::size_t>>> groups_;  ///< tür → serilerin sırası
+    std::vector<std::pair<const TypeInfo*, std::vector<std::size_t>>> groups_;  ///< type → order of the series
     xml::Writer w_;
 };
 
-/// c:tx içindeki düz metin ya da hücre başvurusu.
+/// Plain text or a cell reference inside c:tx.
 std::string readTextOrReference(xml::Reader& r) {
     const int depth = r.depth();
     std::string reference, text;
@@ -366,7 +366,7 @@ std::string readTextOrReference(xml::Reader& r) {
         else if (r.name() == "t" || (r.name() == "v" && reference.empty())) text += r.readText();
         else if (r.name() == "strCache") r.skip();
     }
-    // LibreOffice sabit adı başvuru yerine "\"Ad\"" olarak yazar.
+    // LibreOffice writes a constant name as "\"Name\"" instead of a reference.
     if (reference.size() > 1 && reference.front() == '"' && reference.back() == '"') return reference.substr(1, reference.size() - 2);
     return reference.empty() ? text : reference;
 }
@@ -390,7 +390,7 @@ std::string writeChart(const Chart& chart, Workbook& workbook) { return ChartWri
 
 namespace {
 
-/// Dosyadaki bir çizim grubu (c:barChart, c:lineChart...).
+/// A plot group in the file (c:barChart, c:lineChart...).
 struct Plot {
     std::string family, grouping, direction;
     bool markers = false, smooth = false, noLine = false;
@@ -401,7 +401,7 @@ struct Plot {
             {"barChart", Family::Bar}, {"lineChart", Family::Line}, {"areaChart", Family::Area}, {"pieChart", Family::Pie}, {"ofPieChart", Family::Pie},
             {"doughnutChart", Family::Doughnut}, {"scatterChart", Family::Scatter}, {"radarChart", Family::Radar}, {"stockChart", Family::Stock}};
         const auto known = std::find_if(std::begin(kFamilies), std::end(kFamilies), [&](const auto& f) { return f.first == family; });
-        if (known == std::end(kFamilies)) return std::nullopt;  // kabarcık ve yüzey grafikleri
+        if (known == std::end(kFamilies)) return std::nullopt;  // bubble and surface charts
         const Family kind = known->second;
         if (kind == Family::Scatter) return smooth ? ChartType::ScatterSmooth : noLine ? ChartType::Scatter : ChartType::ScatterLines;
         std::optional<ChartType> closest;
@@ -439,7 +439,7 @@ bool readChart(std::string_view xml, Chart& chart) {
         if (event != Event::Start) continue;
         if (name.size() > 5 && text::endsWith(name, "Chart")) {
             plots.emplace_back();
-            plots.back().family = text::replaceAll(std::string(name), "3D", "");  // üç boyutlu türler düz karşılıklarıyla okunur
+            plots.back().family = text::replaceAll(std::string(name), "3D", "");  // three-dimensional types are read as their flat counterparts
         } else if (!plots.empty() && (name == "grouping" || name == "scatterStyle" || name == "radarStyle")) {
             plots.back().grouping = r.attr("val", "");
         } else if (!plots.empty() && name == "barDir") {

@@ -3,17 +3,17 @@
 namespace SharpExcel\Compat;
 
 /**
- * Hücre ya da aralığa bağlı nesneler. Tek hücrelik kayıtlar doğrudan, aralıklar sınırlarına
- * bakılarak bulunur; binlerce hücreye tek tek kural eklemek yavaşlamaz.
+ * Objects attached to a cell or a range. Entries for single cells are found directly, ranges by looking at
+ * their bounds; adding rules to thousands of cells one by one does not become slow.
  *
  * @internal
  */
 final class RangeMap
 {
-    /** @var array<string, mixed> "A1" ya da "A1:B5 D4" → değer */
+    /** @var array<string, mixed> "A1" or "A1:B5 D4" → value */
     private $items = [];
 
-    /** @var array<string, array> birden çok hücreli anahtarların sınırları */
+    /** @var array<string, array> bounds of the keys with more than one cell */
     private $areas = [];
 
     public function set(string $ranges, $value): void
@@ -31,7 +31,7 @@ final class RangeMap
         unset($this->items[$key], $this->areas[$key]);
     }
 
-    /** Adresin kendi kaydı, yoksa onu kapsayan aralığın kaydı; o da yoksa null. */
+    /** The entry of the address itself, or else of the range that covers it, or else null. */
     public function find(string $coordinate)
     {
         $key = Coordinates::normalizeRanges($coordinate);

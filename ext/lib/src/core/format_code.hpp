@@ -1,4 +1,4 @@
-// Sayı biçimi kodunun ayrıştırılmış hali. Görüntüleme ve ODF dönüşümü ortak kullanır.
+// A number format code after parsing. Shared by display and ODF conversion.
 #pragma once
 
 #include <cstdint>
@@ -19,7 +19,7 @@ enum class T : std::uint8_t {
 
 struct Token {
     T type;
-    std::string text;  ///< Literal ve AmPm için içerik
+    std::string text;  ///< content of Literal and AmPm
     int count = 1;     ///< "yyyy" → 4
 };
 
@@ -29,7 +29,7 @@ struct Section {
     std::vector<Token> tokens;
     Kind kind = Kind::Literal;
     std::optional<Color> color;
-    std::string condition;  ///< "<", ">=", ... ; koşul yoksa boş
+    std::string condition;  ///< "<", ">=", ... ; empty if there is no condition
     double limit = 0;
     int percent = 0;
     int thousandScale = 0;
@@ -46,7 +46,7 @@ struct Section {
         if (condition == "<>") return v != limit;
         return false;
     }
-    /// Koşul yalnızca negatif sayıları mı seçiyor? O zaman eksi işareti yazılmaz.
+    /// Does the condition select negative numbers only? In that case no minus sign is written.
     bool onlyNegative() const {
         return (condition == "<" && limit <= 0) || (condition == "<=" && limit < 0);
     }
@@ -56,7 +56,7 @@ struct Format {
     std::vector<Section> sections;
 };
 
-/// Sonuç önbelleğe alınır; aynı kod tekrar ayrıştırılmaz.
+/// The result is cached; the same code is not parsed again.
 std::shared_ptr<const Format> parseFormat(std::string_view code);
 
 inline bool isDigitToken(T t) noexcept { return t == T::Zero || t == T::Hash || t == T::Question; }

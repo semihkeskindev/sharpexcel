@@ -1,4 +1,4 @@
-// SharpExcel\Worksheet yöntemleri.
+// Methods of SharpExcel\Worksheet.
 #include <algorithm>
 #include <climits>
 
@@ -30,9 +30,9 @@ const char* typeName(DataType type) noexcept {
     return "null";
 }
 
-/// Hücreye PHP'den gelen değeri yazar. binder yalnızca "auto" türünde verilir.
+/// Writes a value from PHP into the cell. binder is only given for type "auto".
 void store(Worksheet& sheet, CellAddress at, const zval* value, std::string_view type, const AdvancedValueBinder* binder) {
-    // Önce çevir: geçersiz değer ardında boş hücre bırakmasın.
+    // Convert first, so that an invalid value does not leave an empty cell behind.
     if (binder) {
         const bool string = Z_TYPE_P(value) == IS_STRING;
         CellValue given = string ? CellValue(viewOf(Z_STR_P(value))) : valueOf(value, "");
@@ -60,7 +60,7 @@ bool isScalar(const zval* value) noexcept {
     }
 }
 
-/// PHP'nin == karşılaştırması. Yalnızca skalerler gelir; kullanıcı kodu çalışmaz.
+/// PHP's == comparison. Only scalars get here, so no user code runs.
 bool looselyEqual(zval* a, zval* b) {
 #if PHP_VERSION_ID >= 80000
     return zend_compare(a, b) == 0;
@@ -71,7 +71,8 @@ bool looselyEqual(zval* a, zval* b) {
 #endif
 }
 
-/// toArray öğesi: zengin metin düz metin olur; biçimlemede "General" ve metin biçimi değeri değiştirmez.
+/// An element of toArray: rich text becomes plain text; when formatting, "General" and the text format leave
+/// the value alone.
 CellValue shown(const Cell& cell, bool calculate, bool format, const FormatOptions& options) {
     CellValue value = calculate ? cell.getCalculatedValue() : cell.getValue();
     if (value.isRichText()) return value.richText().plainText();
@@ -82,7 +83,7 @@ CellValue shown(const Cell& cell, bool calculate, bool format, const FormatOptio
     return value;
 }
 
-/// Zend belleği ayırır; çağıran protect() içindedir.
+/// Allocates Zend memory; the caller is inside protect().
 void fill(zval* out, const CellValue& value, zval* empty) {
     switch (value.type()) {
         case DataType::Null:
@@ -148,7 +149,7 @@ ZEND_METHOD(SharpExcel_Worksheet, setTitle) {
     run(return_value, owner, Use::Change, [&] { resolve(object).setTitle(std::string(viewOf(title))); });
 }
 
-// --- Hücreler --------------------------------------------------------------------------------------
+// --- Cells -----------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Worksheet, setValue) {
     SHARPEXCEL_SHEET;
@@ -339,7 +340,7 @@ ZEND_METHOD(SharpExcel_Worksheet, fromArray) {
             } ZEND_HASH_FOREACH_END();
             ++at.row;
         };
-        // Son öğe dizi değilse PHPExcel gibi tek satır say.
+        // Like PHPExcel, treat the data as a single row if the last element is not an array.
         HashPosition position;
         zend_hash_internal_pointer_end_ex(rows, &position);
         zval* last = zend_hash_get_current_data_ex(rows, &position);
@@ -379,7 +380,7 @@ ZEND_METHOD(SharpExcel_Worksheet, toArray) {
         }
         ArrayOut rows(return_value, range.rowCount());
         std::vector<CellValue> line(width);
-        const HashTable* firstRow = nullptr;  // sütun harfleri ("A", "B"...) bütün satırlarda ortak dizelerdir
+        const HashTable* firstRow = nullptr;  // the column letters ("A", "B"...) are strings shared by all rows
         detail::Poll poll;
         const auto filled = sheet.rows(range.first.row, range.last.row);
         auto next = filled.begin();
@@ -391,7 +392,7 @@ ZEND_METHOD(SharpExcel_Worksheet, toArray) {
                 const auto cells = *next;
                 for (auto it = cells.from(range.first.column); it != cells.end() && it->getColumn() <= range.last.column; ++it) {
                     CellValue value = shown(*it, calculate != 0, format != 0, options);
-                    // Formül ve hata, PHP'ye metin olarak geçer.
+                    // Formulas and errors are passed to PHP as text.
                     line[it->getColumn() - range.first.column] = value.isFormula() || value.isError() ? CellValue(std::string(value.toString())) : std::move(value);
                 }
                 ++next;
@@ -413,7 +414,7 @@ ZEND_METHOD(SharpExcel_Worksheet, toArray) {
     });
 }
 
-// --- Stiller -------------------------------------------------------------------------------------------
+// --- Styles --------------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Worksheet, getStyle) {
     SHARPEXCEL_SHEET;
@@ -434,7 +435,7 @@ ZEND_METHOD(SharpExcel_Worksheet, applyStyle) {
     run(return_value, owner, Use::Change, [&] {
         Worksheet& sheet = resolve(object);
         Style checked;
-        sharpexcel_php::applyStyle(checked, style, 15);  // geçersiz değer, hücreler değişmeden anlaşılsın
+        sharpexcel_php::applyStyle(checked, style, 15);  // detect an invalid value before any cell is changed
         sheet.getStyle(rangesOf(viewOf(ranges))).modifyWithEdges([&](Style& s, unsigned edges) { sharpexcel_php::applyStyle(s, style, edges); });
     });
 }
@@ -476,7 +477,7 @@ ZEND_METHOD(SharpExcel_Worksheet, setStyleIndex) {
     });
 }
 
-// --- Satır ve sütunlar --------------------------------------------------------------------------------------
+// --- Rows and columns ---------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Worksheet, getRows) {
     SHARPEXCEL_SHEET;
@@ -575,7 +576,8 @@ ZEND_METHOD(SharpExcel_Worksheet, unmerge) {
     run(return_value, owner, Use::Change, [&] { resolve(object).unmergeCells(viewOf(range)); });
 }
 
-// --- Ayarlar ve bağlı nesneler ------------------------------------------------------------------------------------
+// --- Settings and attached objects
+// --------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Worksheet, get) {
     SHARPEXCEL_SHEET;
@@ -649,7 +651,7 @@ ZEND_METHOD(SharpExcel_Worksheet, getValidations) {
 }
 
 namespace {
-/// Listenin tamamı çevrildikten sonra eskisinin yerine geçer.
+/// The new list replaces the old one only after all of it has been converted.
 template <class List, class F>
 void replaceAll(List& target, HashTable* items, F&& convert) {
     List converted;
@@ -754,7 +756,8 @@ ZEND_METHOD(SharpExcel_Worksheet, setCharts) {
     run(return_value, owner, Use::Change, [&] { replaceAll(resolve(object).getCharts(), list, chartOf); });
 }
 
-// --- Yapı değişiklikleri --------------------------------------------------------------------------------------------------
+// --- Structural changes
+// ---------------------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Worksheet, insertRows) {
     SHARPEXCEL_SHEET;

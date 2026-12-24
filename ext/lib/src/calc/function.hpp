@@ -1,4 +1,4 @@
-// Fonksiyon kütüphanesinin arayüzü: kayıt tablosu ve fonksiyonlara verilen çağrı nesnesi.
+// Interface of the function library: the registry and the call object passed to functions.
 #pragma once
 
 #include <cstddef>
@@ -16,33 +16,33 @@ namespace sharpexcel::calc {
 
 class Engine;
 
-/// Formülün bulunduğu yer ve değerlendirme kipi.
+/// Where the formula is, and the evaluation mode.
 struct Context {
     Engine& engine;
     const Worksheet& sheet;
     CellAddress cell;
-    /// Dizi formülü içinde: aralıklar kesişim yerine öğe öğe işlenir.
+    /// Inside an array formula: ranges are processed element by element instead of intersected.
     bool arrayMode = false;
 };
 
 struct Call;
 
-/// Parametre sınıfları (classes alanı). Son harf kalan argümanlar için yinelenir; '*' varsa
-/// ardındaki grup sırayla yinelenir: "R*RV" → R, R, V, R, V, ...
-///   V  tek değer; aralık verilirse örtük kesişim, dizi verilirse öğe öğe çağrı
-///   R  başvuru ya da dizi olduğu gibi
-///   A  dizi kipinde değerlendirilir (SUMPRODUCT, MMULT...)
+/// Parameter classes (the classes field). The last letter repeats for the remaining arguments; with '*' the
+/// group after it repeats in order: "R*RV" → R, R, V, R, V, ...
+///   V  single value; implicit intersection for a range, one call per element for an array
+///   R  reference or array as it is
+///   A  evaluated in array mode (SUMPRODUCT, MMULT...)
 struct FunctionInfo {
     const char* name;
     int minimum;
-    int maximum;  ///< -1: sınırsız
+    int maximum;  ///< -1: unlimited
     const char* classes;
     Value (*call)(Call&);
     enum Flag : unsigned {
         None = 0,
-        Lazy = 1,          ///< argümanlar istenince değerlendirilir (IF, CHOOSE...)
-        AcceptsErrors = 2, ///< V argümanındaki hata çağrıyı kesmez (ISERROR...)
-        NoBooleans = 4     ///< DOĞRU/YANLIŞ #DEĞER! verir (eski Çözümleme Araç Takımı işlevleri)
+        Lazy = 1,          ///< arguments are evaluated on demand (IF, CHOOSE...)
+        AcceptsErrors = 2, ///< an error in a V argument does not stop the call (ISERROR...)
+        NoBooleans = 4     ///< TRUE/FALSE give #VALUE! (functions of the old Analysis ToolPak)
     };
     unsigned flags = None;
 
@@ -68,53 +68,55 @@ struct Call {
     std::vector<Value> args;
 
     std::size_t size() const noexcept { return args.size(); }
-    /// Argüman yazılmış mı? "IF(A1,)" içindeki boş argüman yazılmamış sayılır.
+    /// Was the argument written? The empty argument in "IF(A1,)" counts as not written.
     bool has(std::size_t i) const noexcept { return i < args.size() && !args[i].isMissing(); }
-    /// Ayracı konmuş mu? "DÜŞEYARA(x;A:B;2;)" son argümanı boş verir: varsayılan değil, 0 ya da YANLIŞ sayılır.
+    /// Was its separator written? "VLOOKUP(x,A:B,2,)" passes an empty last argument: it counts as 0 or FALSE,
+    /// not as the default.
     bool given(std::size_t i) const noexcept { return i < args.size(); }
-    /// Verilmemiş argümanı okumak #DEĞER! verir. Dizin denetlenmediğinde =TOPLAMA(14;1;A1:A5) gibi dördüncü
-    /// argümanı eksik bir formül dizinin dışını okuyordu.
+    /// Reading an argument that was not given returns #VALUE!. Without the index check, a formula missing its
+    /// fourth argument, such as =AGGREGATE(14,1,A1:A5), read past the end of the array.
     const Value& operator[](std::size_t i) const {
         if (i >= args.size()) fail(ErrorCode::Value);
         return args[i];
     }
 
-    // Tek değer okuma; tür uymuyorsa FormulaError
+    // Reads a single value; FormulaError if the type does not match
     double number(std::size_t i) const { return toNumber(scalar(i)); }
     double number(std::size_t i, double fallback) const { return has(i) ? number(i) : fallback; }
-    /// Sıfıra doğru kesilmiş tamsayı; int sınırını aşarsa #NUM!
+    /// Integer truncated towards zero; #NUM! if it does not fit in an int
     int integer(std::size_t i) const;
     int integer(std::size_t i, int fallback) const { return has(i) ? integer(i) : fallback; }
     bool boolean(std::size_t i) const { return toBoolean(scalar(i)); }
     bool boolean(std::size_t i, bool fallback) const { return has(i) ? boolean(i) : fallback; }
-    /// Tarih argümanı: saati atılmış, 1900 takvimine çevrilmiş gün. Excel'in tarih aralığı dışında #NUM!
+    /// Date argument: a day without its time, converted to the 1900 calendar. #NUM! outside Excel's date range
     double day(std::size_t i) const;
     double day(const Value& v) const;
-    /// Hesaplanan günü kitabın takvimine geri çevirir.
+    /// Converts a calculated day back to the workbook's calendar.
     Value fromDay(double day) const;
     std::string text(std::size_t i) const { return toText(scalar(i)); }
     std::string text(std::size_t i, const char* fallback) const { return has(i) ? text(i) : std::string(fallback); }
-    /// R argümanından tek değer (başvuruysa kesişim uygulanır).
+    /// Single value from an R argument (intersected if it is a reference).
     Value scalar(std::size_t i) const;
 
-    /// Lazy fonksiyonlarda argümanı değerlendirir.
+    /// Evaluates the argument of a lazy function.
     Value evaluate(std::size_t i) const;
     Value evaluateScalar(std::size_t i) const;
 
-    /// Dolu değerleri gezer: f(değer, başvurudan mı). Boş hücreler atlanır.
+    /// Visits non-empty values: f(value, from a reference?). Empty cells are skipped.
     void forEach(std::size_t i, const std::function<void(const Value&, bool fromReference)>& f) const;
-    /// SUM kuralı: başvuru/dizideki metin ve mantıksallar atlanır, doğrudan yazılanlar çevrilir.
+    /// The SUM rule: text and booleans in references/arrays are skipped, those written directly are converted.
     std::vector<double> numbers(std::size_t from = 0, std::size_t to = static_cast<std::size_t>(-1)) const;
-    /// Aralık ya da diziyi matrise açar.
+    /// Expands a range or array into a matrix.
     Array array(std::size_t i) const;
-    /// Matrisi sayılara çevirir; sayı olmayan öğede #VALUE!
+    /// Converts the matrix to numbers; #VALUE! for an element that is not a number
     std::vector<double> matrix(std::size_t i, std::uint32_t& rows, std::uint32_t& columns) const;
-    /// İki dizinin karşılıklı sayısal öğeleri; biri sayı değilse çift atlanır. Boyut farkında #N/A.
+    /// Paired numeric elements of two arrays; the pair is skipped if either is not a number. #N/A if the sizes
+    /// differ.
     void pairs(std::size_t a, std::size_t b, std::vector<double>& x, std::vector<double>& y) const;
     const Areas& areas(std::size_t i) const;
 };
 
-// Konulara göre fonksiyon tabloları
+// Function tables by topic
 std::vector<FunctionInfo> mathFunctions();
 std::vector<FunctionInfo> statisticalFunctions();
 std::vector<FunctionInfo> distributionFunctions();
@@ -126,7 +128,7 @@ std::vector<FunctionInfo> financialFunctions();
 std::vector<FunctionInfo> engineeringFunctions();
 std::vector<FunctionInfo> databaseFunctions();
 
-/// SUMIF, COUNTIF, D* fonksiyonlarının ">=10", "a*", "<>" gibi ölçütleri.
+/// Criteria of SUMIF, COUNTIF and the D* functions, such as ">=10", "a*" and "<>".
 class Criterion {
 public:
     explicit Criterion(const Value& criterion);
@@ -138,8 +140,8 @@ private:
     Value operand_;
     std::string pattern_;
     std::optional<detail::Wildcard> wildcard_;
-    bool blank_ = false;       ///< "=" ya da "<>": yalnızca gerçekten boş hücre
-    bool emptyText_ = false;   ///< "": boş hücre ya da boş metin
+    bool blank_ = false;       ///< "=" or "<>": only a truly empty cell
+    bool emptyText_ = false;   ///< "": an empty cell or empty text
 };
 
 }  // namespace sharpexcel::calc

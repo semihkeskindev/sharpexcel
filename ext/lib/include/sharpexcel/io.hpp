@@ -1,4 +1,4 @@
-// Dosya okuma ve yazma: xlsx, xls, ods, csv ve html (yalnızca yazma).
+// Reading and writing files: xlsx, xls, ods, csv and html (write only).
 #pragma once
 
 #include <cstdint>
@@ -16,28 +16,28 @@ namespace sharpexcel {
 
 enum class FileFormat : std::uint8_t { Unknown, Xlsx, Xls, Ods, Csv, Html };
 
-// --- Okuyucular ----------------------------------------------------------------------
+// --- Readers -------------------------------------------------------------------------
 
 class Reader {
 public:
     virtual ~Reader() = default;
 
-    /// Yalnızca değerleri ve formülleri okur; stil, resim, grafik ve yorumları atlar.
+    /// Reads values and formulas only; skips styles, pictures, charts and comments.
     Reader& setReadDataOnly(bool on = true) { readDataOnly_ = on; return *this; }
-    /// Yalnızca adı verilen sayfaları okur.
+    /// Reads only the named sheets.
     Reader& setLoadSheetsOnly(std::vector<std::string> names) { onlySheets_ = std::move(names); return *this; }
-    /// Büyük dosyanın bir bölümünü okumak için: false dönen hücreler atlanır.
+    /// For reading part of a large file: cells for which it returns false are skipped.
     using CellFilter = std::function<bool(std::uint32_t column, std::uint32_t row, const std::string& sheet)>;
     Reader& setReadFilter(CellFilter filter) { filter_ = std::move(filter); return *this; }
 
-    /// Dosyanın bellekte açılabileceği en büyük boy (varsayılan 2 GB). Sıkıştırılmış içerik,
-    /// paylaşılan formüller ve yinelenen hücreler buna sayılır; aşılırsa LimitException fırlatılır.
-    /// Dışarıdan yüklenen dosyalarda sunucunun belleğine göre küçültün.
+    /// Largest size the file may take up in memory once expanded (default 2 GB). Decompressed content, shared
+    /// formulas and repeated cells all count towards it; LimitException is thrown when it is exceeded. Lower it
+    /// to suit your server's memory when reading uploaded files.
     Reader& setMaxExpandedSize(std::uint64_t bytes) { maxExpandedSize_ = bytes; return *this; }
 
     std::unique_ptr<Workbook> load(const std::filesystem::path& path);
     virtual std::unique_ptr<Workbook> loadFromMemory(std::string_view data) = 0;
-    /// Hücreleri okumadan sayfa adlarını döndürür.
+    /// Returns the sheet names without reading the cells.
     std::vector<std::string> listWorksheetNames(const std::filesystem::path& path);
     virtual std::vector<std::string> listWorksheetNamesFromMemory(std::string_view data) = 0;
 
@@ -58,7 +58,7 @@ public:
     std::vector<std::string> listWorksheetNamesFromMemory(std::string_view data) override;
 };
 
-/// Excel 97-2003 (BIFF8). Excel 5/95 dosyalarını da değerleriyle açar.
+/// Excel 97-2003 (BIFF8). Also opens Excel 5/95 files, values only.
 class XlsReader : public Reader {
 public:
     std::unique_ptr<Workbook> loadFromMemory(std::string_view data) override;
@@ -73,15 +73,15 @@ public:
 
 class CsvReader : public Reader {
 public:
-    /// '\0': içerikten bulunur (virgül, noktalı virgül, sekme ya da dikey çizgi).
+    /// '\0': detected from the content (comma, semicolon, tab or vertical bar).
     CsvReader& setDelimiter(char c) { delimiter_ = c; return *this; }
     CsvReader& setEnclosure(char c) { enclosure_ = c; return *this; }
-    /// "UTF-8", "UTF-16", "windows-1254", "ISO-8859-9", "windows-1252"... Boşsa BOM'a ve
-    /// içeriğe bakılır; UTF-8 değilse Türkçe Windows kodlaması (1254) varsayılır.
+    /// "UTF-8", "UTF-16", "windows-1252", "ISO-8859-9", "windows-1254"... If empty, the BOM and the content
+    /// decide; anything that is not valid UTF-8 is read as windows-1252.
     CsvReader& setInputEncoding(std::string name) { encoding_ = std::move(name); return *this; }
-    /// Sayı ve tarihleri hangi dile göre yorumlayacağı: "tr" → 1.250,50. Boşsa düz sayı.
+    /// Language used to interpret numbers and dates: "de" → 1.250,50. If empty, plain numbers.
     CsvReader& setLocale(std::string language) { language_ = std::move(language); return *this; }
-    /// false: her alan metin olarak okunur.
+    /// false: every field is read as text.
     CsvReader& setConvertValues(bool on) { convert_ = on; return *this; }
 
     std::unique_ptr<Workbook> loadFromMemory(std::string_view data) override;
@@ -95,14 +95,14 @@ private:
     bool convert_ = true;
 };
 
-// --- Yazıcılar -----------------------------------------------------------------------------
+// --- Writers -------------------------------------------------------------------------------
 
 class Writer {
 public:
     explicit Writer(Workbook& workbook) : workbook_(workbook) {}
     virtual ~Writer() = default;
 
-    /// Formül sonuçları dosyaya yazılsın mı? Kapalıysa Excel açılışta hesaplar.
+    /// Should formula results be written to the file? If not, Excel calculates them on opening.
     Writer& setPreCalculateFormulas(bool on) { precalculate_ = on; return *this; }
 
     void save(const std::filesystem::path& path);
@@ -110,7 +110,7 @@ public:
     virtual std::string saveToMemory() = 0;
 
 protected:
-    /// Formül sonucunu verir; hesaplanamıyorsa hücrenin eski sonucuna düşer.
+    /// Returns the result of the formula, or the cell's previous result if it cannot be calculated.
     CellValue resultOf(const Cell& cell) const;
     Workbook& workbook_;
     bool precalculate_ = true;
@@ -122,7 +122,7 @@ public:
     std::string saveToMemory() override;
 };
 
-/// Excel 97-2003: en çok 65.536 satır ve 256 sütun. Grafikler yazılmaz.
+/// Excel 97-2003: at most 65,536 rows and 256 columns. Charts are not written.
 class XlsWriter : public Writer {
 public:
     using Writer::Writer;
@@ -135,29 +135,29 @@ public:
     std::string saveToMemory() override;
 };
 
-/// Tek sayfayı yazar (varsayılan: etkin sayfa).
+/// Writes a single sheet (default: the active one).
 class CsvWriter : public Writer {
 public:
     using Writer::Writer;
     CsvWriter& setDelimiter(char c) { delimiter_ = c; return *this; }
     CsvWriter& setEnclosure(char c) { enclosure_ = c; return *this; }
-    /// true: gerekmese de her alan (boşlar dahil) tırnak içine alınır.
+    /// true: every field, empty ones included, is quoted even when not necessary.
     CsvWriter& setEncloseAll(bool on = true) { encloseAll_ = on; return *this; }
-    /// Dosyanın başına Excel'in ayracı okuduğu "sep=;" satırını koyar.
+    /// Puts a "sep=;" line at the top of the file, from which Excel reads the delimiter.
     CsvWriter& setSeparatorLine(bool on = true) { separatorLine_ = on; return *this; }
     CsvWriter& setLineEnding(std::string s) { lineEnding_ = std::move(s); return *this; }
     CsvWriter& setSheetIndex(int index) { sheetIndex_ = index; return *this; }
-    /// Excel'in Türkçe karakterleri doğru açması için UTF-8 BOM ekler.
+    /// Adds a UTF-8 BOM so that Excel shows non-ASCII characters correctly.
     CsvWriter& setUseBom(bool on = true) { bom_ = on; return *this; }
-    /// Türkçe Excel'in çift tıklamayla doğru açtığı düzen: noktalı virgül, ondalık virgül,
-    /// DOĞRU/YANLIŞ ve BOM.
+    /// The layout that Turkish Excel opens correctly with a double click: semicolons, decimal commas,
+    /// translated TRUE/FALSE and a BOM.
     CsvWriter& setTurkishExcel();
     CsvWriter& setDecimalSeparator(char c) { decimal_ = c; return *this; }
-    /// false: sayıları biçimsiz (1234.5), true: ekranda göründüğü gibi ("1.234,50 ₺") yazar.
+    /// false: numbers are written plain (1234.5), true: as shown on screen ("$1,234.50").
     CsvWriter& setFormatValues(bool on) { format_ = on; return *this; }
-    /// "windows-1254" gibi; varsayılan UTF-8
+    /// such as "windows-1252"; default UTF-8
     CsvWriter& setOutputEncoding(std::string name) { encoding_ = std::move(name); return *this; }
-    /// Formül enjeksiyonuna karşı: = + - @ ile başlayan metinlerin başına tek tırnak koyar.
+    /// Against formula injection: puts an apostrophe before text starting with = + - @.
     CsvWriter& setEscapeFormulas(bool on = true) { escapeFormulas_ = on; return *this; }
     std::string saveToMemory() override;
 
@@ -179,9 +179,9 @@ private:
 class HtmlWriter : public Writer {
 public:
     using Writer::Writer;
-    /// -1: tüm görünür sayfalar
+    /// -1: all visible sheets
     HtmlWriter& setSheetIndex(int index) { sheetIndex_ = index; return *this; }
-    /// true: yalnızca <table> üretir; <html>, <head> ve stil bloğu olmadan (satır içi stille).
+    /// true: produces only the <table>, without <html>, <head> and the style block (styles are inlined).
     HtmlWriter& setFragment(bool on = true) { fragment_ = on; return *this; }
     std::string saveToMemory() override;
 
@@ -190,15 +190,15 @@ private:
     bool fragment_ = false;
 };
 
-// --- Fabrika ---------------------------------------------------------------------------------
+// --- Factory ---------------------------------------------------------------------------------
 
 namespace IOFactory {
 
-/// İçeriğe bakarak türü bulur; uzantıya güvenmez.
+/// Detects the type from the content; does not trust the extension.
 FileFormat identify(const std::filesystem::path& path);
 FileFormat identifyData(std::string_view data);
 
-/// "Xlsx", "Xls", "Ods", "Csv", "Html" ya da PHPExcel adları: "Excel2007", "Excel5", "OOCalc"
+/// "Xlsx", "Xls", "Ods", "Csv", "Html" or the PHPExcel names: "Excel2007", "Excel5", "OOCalc"
 FileFormat formatFromName(std::string_view name) noexcept;
 FileFormat formatFromExtension(const std::filesystem::path& path);
 
@@ -209,7 +209,7 @@ std::unique_ptr<Workbook> load(const std::filesystem::path& path);
 
 std::unique_ptr<Writer> createWriter(Workbook& workbook, std::string_view type);
 std::unique_ptr<Writer> createWriter(Workbook& workbook, FileFormat format);
-/// Türü uzantıdan seçerek kaydeder.
+/// Saves, choosing the type from the extension.
 void save(Workbook& workbook, const std::filesystem::path& path);
 
 }  // namespace IOFactory

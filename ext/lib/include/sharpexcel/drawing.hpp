@@ -1,4 +1,4 @@
-// Sayfaya yerleştirilen resimler ve grafikler.
+// Pictures and charts placed on a sheet.
 #pragma once
 
 #include <cstdint>
@@ -13,10 +13,10 @@
 
 namespace sharpexcel {
 
-/// Resim. Ölçüler 96 DPI'da pikseldir.
+/// Picture. Sizes are in pixels at 96 DPI.
 class Drawing {
 public:
-    /// PNG, JPEG, GIF ya da BMP; tür ve boyut içerikten okunur.
+    /// PNG, JPEG, GIF or BMP; type and size are read from the content.
     static Drawing fromFile(const std::filesystem::path& path);
     static Drawing fromMemory(std::string bytes);
 
@@ -25,15 +25,15 @@ public:
     Drawing& setCoordinates(std::string_view cell) { anchor = CellAddress::parse(cell); return *this; }
     Drawing& setOffset(int x, int y) { offsetX = x; offsetY = y; return *this; }
     Drawing& setRotation(int degrees) { rotation = degrees; return *this; }
-    /// En-boy oranını koruyarak ölçekler.
+    /// Scales while keeping the aspect ratio.
     Drawing& setWidth(int pixels);
     Drawing& setHeight(int pixels);
-    /// Oranı korumadan ölçekler.
+    /// Scales without keeping the aspect ratio.
     Drawing& setSize(int widthPixels, int heightPixels) { width = widthPixels; height = heightPixels; return *this; }
 
     std::string name;
     std::string description;
-    std::string data;       ///< dosyanın ham içeriği
+    std::string data;       ///< raw content of the file
     std::string extension;  ///< "png", "jpeg", "gif", "bmp"...
     CellAddress anchor;
     int offsetX = 0;
@@ -47,17 +47,17 @@ enum class ChartType : std::uint8_t {
     Column, ColumnStacked, ColumnPercent, Bar, BarStacked, BarPercent,
     Line, LineMarkers, LineStacked, Area, AreaStacked, AreaPercent,
     Pie, Doughnut, Scatter, ScatterLines, ScatterSmooth, Radar, RadarFilled,
-    Stock  ///< serileri sırasıyla: (açılış,) en yüksek, en düşük, kapanış
+    Stock  ///< its series, in order: (open,) high, low, close
 };
 
 enum class LegendPosition : std::uint8_t { None, Right, Left, Top, Bottom, TopRight };
 
 struct ChartSeries {
-    std::string name;        ///< "Satış" ya da hücre başvurusu: "Veri!$B$1"
-    std::string categories;  ///< "Veri!$A$2:$A$5" (dağılım grafiğinde X değerleri)
-    std::string values;      ///< "Veri!$B$2:$B$5"
+    std::string name;        ///< "Sales" or a cell reference: "Data!$B$1"
+    std::string categories;  ///< "Data!$A$2:$A$5" (X values in a scatter chart)
+    std::string values;      ///< "Data!$B$2:$B$5"
     std::optional<Color> color = {};
-    /// Karma grafikte serinin kendi türü; sütun, çizgi ve alan aynı eksenlerde birleşebilir.
+    /// The series' own type in a combination chart; column, line and area can share the same axes.
     std::optional<ChartType> type = {};
 };
 
@@ -67,10 +67,10 @@ struct Chart {
     std::vector<ChartSeries> series;
     std::string xAxisTitle;
     std::string yAxisTitle;
-    std::string yAxisFormat;  ///< değer ekseninin sayı biçimi; boşsa veriden alınır
+    std::string yAxisFormat;  ///< number format of the value axis; taken from the data if empty
     LegendPosition legend = LegendPosition::Right;
     bool showValues = false;
-    bool showPercent = false;  ///< pasta ve halka grafiklerinde
+    bool showPercent = false;  ///< in pie and doughnut charts
     std::string name;
     CellAddress topLeft{1, 1};
     CellAddress bottomRight{9, 16};
@@ -78,8 +78,8 @@ struct Chart {
     Chart() = default;
     Chart(ChartType chartType, std::string chartTitle) : type(chartType), title(std::move(chartTitle)) {}
     Chart& addSeries(ChartSeries s) { series.push_back(std::move(s)); return *this; }
-    /// Grafik ilk hücrenin sol üst köşesinde başlar, ikinci hücrenin sol üst köşesinde biter:
-    /// setPosition("E2", "M18") → E2:L17 alanı
+    /// The chart starts at the top left corner of the first cell and ends at the top left corner of the second:
+    /// setPosition("E2", "M18") → covers E2:L17
     Chart& setPosition(std::string_view from, std::string_view to) {
         topLeft = CellAddress::parse(from);
         bottomRight = CellAddress::parse(to);

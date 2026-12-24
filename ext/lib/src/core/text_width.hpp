@@ -1,4 +1,4 @@
-// Otomatik sütun genişliği için yaklaşık metin ölçümü (96 DPI piksel).
+// Approximate text measurement for automatic column widths (pixels at 96 DPI).
 #pragma once
 
 #include <string_view>
@@ -7,10 +7,10 @@
 
 namespace sharpexcel::detail {
 
-/// Birden çok satır varsa en genişi.
+/// The widest line if there are several.
 double textWidth(std::string_view text, const Font& font);
 double richTextWidth(const RichText& text, const Font& base);
-/// Sütun genişliği biriminin temeli olan "0" karakterinin genişliği.
+/// Width of the "0" character, on which the column width unit is based.
 double maxDigitWidth(const Font& font);
 
 }  // namespace sharpexcel::detail

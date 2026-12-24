@@ -1,4 +1,4 @@
-// Çakışmayan aralıklar kümesi (dizi formüllerinin kapladığı alanlar için).
+// A set of ranges that do not overlap (for the areas covered by array formulas).
 #pragma once
 
 #include <cstddef>
@@ -10,30 +10,31 @@
 
 namespace sharpexcel::detail {
 
-/// Hücreden aralığa arama, aralık sayısından bağımsız hızdadır: her aralığın satırları, boyu
-/// ikinin kuvveti olan bloklara bölünür; arama bir satırı içeren en çok 21 bloğa bakar.
+/// Looking up the range of a cell does not slow down with the number of ranges: the rows of each range are
+/// split into blocks whose sizes are powers of two, and a lookup checks the at most 21 blocks that contain the
+/// row.
 class RangeSet {
 public:
     const std::vector<CellRange>& items() const noexcept { return items_; }
     bool empty() const noexcept { return items_.empty(); }
     void add(const CellRange& range);
     void assign(std::vector<CellRange> items);
-    /// Aralık kümedeyse çıkarır; sondaki öğe onun yerine geçer.
+    /// Removes the range if it is in the set; the last item takes its place.
     void erase(const CellRange& range);
-    /// Verilen aralıkla çakışan bir öğe; yoksa nullptr.
+    /// An item that overlaps the given range, or nullptr.
     const CellRange* overlapping(const CellRange& range) const noexcept;
-    /// Hücreyi içeren aralık; yoksa nullptr. Küme değişene kadar geçerlidir.
+    /// The range that contains the cell, or nullptr. Valid until the set changes.
     const CellRange* find(CellAddress address) const noexcept;
 
 private:
     void index(std::size_t item);
     void unindex(std::size_t item);
     std::vector<CellRange> items_;
-    std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> blocks_;  ///< blok → sütuna göre sıralı öğeler
-    std::uint32_t levels_ = 0;  ///< kullanılan blok boylarının bit maskesi
+    std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> blocks_;  ///< block → items ordered by column
+    std::uint32_t levels_ = 0;  ///< bit mask of the block sizes in use
 };
 
-/// Çakışanlardan ilk gelen satırdakini tutar; kalanların sırası korunur.
+/// Of overlapping items, keeps the one on the earliest row; the order of the rest is preserved.
 std::vector<CellRange> keepDisjoint(std::vector<CellRange> ranges);
 
 }  // namespace sharpexcel::detail

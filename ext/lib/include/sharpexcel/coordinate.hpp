@@ -1,4 +1,4 @@
-// Hücre adresleri ve aralıklar. Satır ve sütunlar her yerde 1'den başlar.
+// Cell addresses and ranges. Rows and columns start at 1 everywhere.
 #pragma once
 
 #include <cstdint>
@@ -16,14 +16,14 @@ inline constexpr std::uint32_t kMaxColumn = 16384;
 /// 1 → "A", 28 → "AB"
 std::string columnLetter(std::uint32_t column);
 
-/// "A" → 1, "XFD" → 16384. Geçersiz metinde istisna fırlatır.
+/// "A" → 1, "XFD" → 16384. Throws on invalid text.
 std::uint32_t columnIndex(std::string_view letters);
 
 struct CellAddress {
     std::uint32_t column = 1;
     std::uint32_t row = 1;
 
-    /// "B7" ya da "$B$7" biçimini çözer.
+    /// Parses "B7" or "$B$7".
     static CellAddress parse(std::string_view text);
     static std::optional<CellAddress> tryParse(std::string_view text) noexcept;
 
@@ -34,7 +34,7 @@ struct CellAddress {
         return a.column == b.column && a.row == b.row;
     }
     friend bool operator!=(const CellAddress& a, const CellAddress& b) noexcept { return !(a == b); }
-    /// Satır öncelikli sıralama (dosyaya yazma sırası).
+    /// Row-major order (the order used when writing files).
     friend bool operator<(const CellAddress& a, const CellAddress& b) noexcept {
         return a.row != b.row ? a.row < b.row : a.column < b.column;
     }
@@ -48,7 +48,7 @@ struct CellRange {
     CellRange(CellAddress a, CellAddress b);
     CellRange(std::uint32_t column1, std::uint32_t row1, std::uint32_t column2, std::uint32_t row2);
 
-    /// "A1:C5", "A1", "B:D" (tam sütun) ve "2:4" (tam satır) biçimlerini çözer.
+    /// Parses "A1:C5", "A1", "B:D" (whole columns) and "2:4" (whole rows).
     static CellRange parse(std::string_view text);
     static std::optional<CellRange> tryParse(std::string_view text) noexcept;
 
@@ -66,7 +66,7 @@ struct CellRange {
     bool intersects(const CellRange& other) const noexcept;
     std::optional<CellRange> intersection(const CellRange& other) const noexcept;
 
-    std::string toString() const;    ///< "A1:C5"; tek hücrede "A1"
+    std::string toString() const;    ///< "A1:C5"; "A1" for a single cell
     std::string toAbsolute() const;  ///< "$A$1:$C$5"
 
     friend bool operator==(const CellRange& a, const CellRange& b) noexcept {
@@ -75,14 +75,14 @@ struct CellRange {
     friend bool operator!=(const CellRange& a, const CellRange& b) noexcept { return !(a == b); }
 };
 
-/// Boşluk ya da virgülle ayrılmış aralık listesi: "A1:B2 D4,F6:F9"
+/// List of ranges separated by spaces or commas: "A1:B2 D4,F6:F9"
 std::vector<CellRange> parseRangeList(std::string_view text);
 std::string rangeListToString(const std::vector<CellRange>& ranges);
 
-/// Sayfa adını formülde kullanılacak hale getirir: Gelir 2026 → 'Gelir 2026'
+/// Quotes a sheet name for use in a formula: Sales 2026 → 'Sales 2026'
 std::string quoteSheetName(std::string_view name);
 
-/// "'Gelir 2026'!A1:B2" → {"Gelir 2026", "A1:B2"}. Sayfa yoksa ilk alan boştur.
+/// "'Sales 2026'!A1:B2" → {"Sales 2026", "A1:B2"}. The first field is empty if there is no sheet.
 std::pair<std::string, std::string> splitSheetReference(std::string_view text);
 
 }  // namespace sharpexcel

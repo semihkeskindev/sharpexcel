@@ -1,4 +1,4 @@
-// OOXML ve ODF paketleri için ZIP okuma/yazma.
+// Reading and writing ZIP for OOXML and ODF packages.
 #pragma once
 
 #include <cstdint>
@@ -15,14 +15,15 @@ namespace sharpexcel::zip {
 
 class ZipReader {
 public:
-    /// data ve budget, okuyucu yaşadığı sürece geçerli kalmalıdır. Açılan her girdi bütçeden
-    /// düşülür; aynı girdiyi yüzlerce kez gösteren bir arşiv de sınırsız iş çıkaramaz.
+    /// data and budget must stay valid for as long as the reader lives. Every expanded entry is deducted from
+    /// the budget, so an archive that lists the same entry hundreds of times cannot create unlimited work
+    /// either.
     explicit ZipReader(std::string_view data, detail::Budget* budget = nullptr);
 
     static bool looksLikeZip(std::string_view data) noexcept;
 
     bool contains(std::string_view name) const;
-    /// Girdiyi açar ve CRC'sini doğrular. Girdi yoksa istisna fırlatır.
+    /// Expands an entry and verifies its CRC. Throws if there is no such entry.
     std::string read(std::string_view name) const;
     const std::vector<std::string>& names() const noexcept { return names_; }
 
@@ -39,21 +40,21 @@ private:
 
     std::string_view data_;
     detail::Budget* budget_;
-    std::unordered_map<std::string, Entry, detail::TextHash> entries_;  ///< anahtar: küçük harfli ad
+    std::unordered_map<std::string, Entry, detail::TextHash> entries_;  ///< key: lowercase name
     std::vector<std::string> names_;
 };
 
 class ZipWriter {
 public:
-    /// Tek seferde yaz. compress = false: PNG/JPEG gibi zaten sıkışık veriler için.
+    /// Writes in one go. compress = false: for data that is compressed already, such as PNG/JPEG.
     void add(std::string name, std::string_view data, bool compress = true);
 
-    /// Akış halinde yaz: begin → write... → end
+    /// Writes as a stream: begin → write... → end
     void begin(std::string name);
     void write(std::string_view data);
     void end();
 
-    /// Merkezi dizini ekler ve arşivin tamamını döndürür.
+    /// Appends the central directory and returns the whole archive.
     std::string finish();
 
 private:

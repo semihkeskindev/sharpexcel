@@ -23,7 +23,7 @@ int littleEndian(const std::string& s, std::size_t i, int bytes) {
     return static_cast<int>(v);
 }
 
-/// JPEG boyutu, ilk SOF (çerçeve başlangıcı) bölümündedir.
+/// The size of a JPEG is in the first SOF (start of frame) segment.
 bool jpegSize(const std::string& s, int& width, int& height) {
     std::size_t i = 2;
     while (i + 9 < s.size()) {

@@ -1,11 +1,11 @@
-dnl SharpExcel PHP eklentisi. Dışarıdan kitaplık gerekmez; C++17 derleyicisi yeter (GCC 9, 13 ve Clang 17 ile denendi).
+dnl SharpExcel PHP extension. Needs no external libraries, only a C++17 compiler (tested with GCC 9, 13 and Clang 17).
 
 PHP_ARG_ENABLE([sharpexcel],
   [whether to enable sharpexcel support],
   [AS_HELP_STRING([--enable-sharpexcel], [Enable sharpexcel support])],
   [no])
 
-dnl SHARPEXCEL_TRY_FLAG(bayrak, değişken [, bağlama bayrağı mı]): derleyici destekliyorsa değişkene ekler.
+dnl SHARPEXCEL_TRY_FLAG(flag, variable [, link]): adds the flag to the variable if the compiler supports it.
 AC_DEFUN([SHARPEXCEL_TRY_FLAG], [
   AC_MSG_CHECKING([whether $CXX accepts $1])
   AC_LANG_PUSH([C++])
@@ -49,13 +49,13 @@ if test "$PHP_SHARPEXCEL" != "no"; then
   CXXFLAGS="$sharpexcel_saved_flags"
   AC_LANG_POP([C++])
 
-  dnl Şablonlar eklentinin içinde derlensin ki bellek ayırmaları memory_limit hesabına girsin.
+  dnl Compile templates inside the extension, so that their allocations count towards memory_limit.
   SHARPEXCEL_FLAGS="-std=c++17 -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -D_GLIBCXX_EXTERN_TEMPLATE=0 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_DISABLE_EXTERN_TEMPLATE -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST"
-  dnl Paylaşılan kitaplıkta tanımsız kalabilecek simgeleri ve gereksiz kodu dışarıda bırak.
+  dnl Leave out unneeded code and symbols that could stay undefined in a shared library.
   for flag in -fvisibility=hidden -fvisibility-inlines-hidden -fno-gnu-unique -ffunction-sections -fdata-sections -fno-strict-overflow; do
     SHARPEXCEL_TRY_FLAG([$flag], [SHARPEXCEL_FLAGS])
   done
-  dnl Sertleştirme
+  dnl Hardening
   for flag in -fstack-protector-strong -fstack-clash-protection -fcf-protection -mbranch-protection=standard; do
     SHARPEXCEL_TRY_FLAG([$flag], [SHARPEXCEL_FLAGS])
   done
@@ -78,7 +78,7 @@ if test "$PHP_SHARPEXCEL" != "no"; then
   PHP_ADD_LIBRARY(stdc++, 1, SHARPEXCEL_SHARED_LIBADD)
   SHARPEXCEL_SHARED_LIBADD="$SHARPEXCEL_SHARED_LIBADD $SHARPEXCEL_LINK"
   if test "$ext_shared" = "yes"; then
-    dnl Dışarıya yalnızca get_module açılır; operator new gibi iç tanımlar başka eklentileri etkilemez.
+    dnl Only get_module is exported; internal definitions such as operator new do not affect other extensions.
     SHARPEXCEL_EXPORTS=
     SHARPEXCEL_TRY_FLAG([-Wl,--version-script=$sharpexcel_srcdir/sharpexcel.map], [SHARPEXCEL_EXPORTS], [link])
     SHARPEXCEL_SHARED_LIBADD="$SHARPEXCEL_SHARED_LIBADD $SHARPEXCEL_EXPORTS"

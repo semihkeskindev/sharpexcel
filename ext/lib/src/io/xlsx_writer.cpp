@@ -1,4 +1,4 @@
-// Excel 2007+ (.xlsx) yazıcısı.
+// Writer for Excel 2007+ (.xlsx).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -39,7 +39,7 @@ void writeColor(xml::Writer& w, std::string_view element, const Color& color) {
     w.close();
 }
 
-/// Yinelenmeyen XML parçaları; sıra numarası ilk eklenişe göredir.
+/// XML fragments without duplicates; numbered in the order they were first added.
 class XmlPool {
 public:
     std::uint32_t add(std::string xml) {
@@ -59,16 +59,16 @@ private:
     std::vector<const std::string*> items_;
 };
 
-// --- Stiller ------------------------------------------------------------------------
+// --- Styles -------------------------------------------------------------------------
 
-/// Havuzdaki stillerden yalnızca kullanılanları styles.xml'e taşır.
+/// Moves only the styles in use from the pool to styles.xml.
 class StyleTable {
 public:
     explicit StyleTable(const Workbook& workbook) : workbook_(workbook) {
         Fill gray;
         gray.type = FillType::Gray125;
         fillId(Fill());
-        fillId(gray);  // Excel ilk iki dolgunun bunlar olmasını bekler
+        fillId(gray);  // Excel expects the first two fills to be these
         index(0);
     }
 
@@ -137,7 +137,7 @@ public:
         return w.take();
     }
 
-    /// element: styles.xml'de "font"/"name", zengin metinde "rPr"/"rFont"
+    /// element: "font"/"name" in styles.xml, "rPr"/"rFont" in rich text
     static void font(xml::Writer& w, std::string_view element, std::string_view nameElement, const Font& f) {
         w.open(element);
         if (f.bold) w.open("b").close();
@@ -196,7 +196,7 @@ private:
             w.open("patternFill").attr("patternType", toName(kPatterns, f.type));
             if (f.type != FillType::None && f.type != FillType::Gray125) {
                 if (!f.startColor.isAuto()) writeColor(w, "fgColor", f.startColor);
-                // Koşullu biçimde düz dolgunun rengi, tuhaf biçimde bgColor'dan okunur.
+                // In a conditional format the color of a solid fill is, oddly, read from bgColor.
                 if (differential && f.type == FillType::Solid) writeColor(w, "bgColor", f.startColor);
                 else if (!f.endColor.isAuto()) writeColor(w, "bgColor", f.endColor);
                 else if (f.type == FillType::Solid) writeColor(w, "bgColor", Color::indexed(64));
@@ -262,7 +262,7 @@ private:
     std::unordered_map<std::string, int, detail::TextHash> formats_;
 };
 
-// --- Paylaşılan metinler ----------------------------------------------------------------
+// --- Shared strings ---------------------------------------------------------------------
 
 class StringTable {
 public:
@@ -319,9 +319,9 @@ private:
     xml::Writer body_;
 };
 
-// --- Paket ---------------------------------------------------------------------------------
+// --- Package -------------------------------------------------------------------------------
 
-/// Bir parçanın ilişkileri: ekle, sonra _rels/...rels olarak yaz.
+/// Relationships of a part: add them, then write them as _rels/...rels.
 class Relations {
 public:
     std::string add(std::string_view type, std::string target, bool external = false) {
@@ -416,7 +416,7 @@ private:
         return w.take();
     }
 
-    // --- Sayfa ---
+    // --- Sheet ---
 
     void sheet(Worksheet& sheet, std::size_t index) {
         sheet.calculateColumnWidths();
@@ -621,9 +621,10 @@ private:
             io::requireBalanced(cell);
             value = result_(cell);
         } else {
-            value = result_(cell);  // dizi formülünün yayıldığı hücrede ana hücrenin sonucu
+            value = result_(cell);  // in a cell an array formula spills into, the result of the main cell
         }
-        // Bağlantı parçası olmayan dış başvuru dosyayı bozar; öyle bir hücrenin yalnızca sonucu yazılır.
+        // An external reference without its link part damages the file; only the result of such a cell is
+        // written.
         if (stored.isFormula() && isLinked(stored.formula().text)) {
             const Formula& f = stored.formula();
             const std::string text = escapeText(formula::addFunctionPrefixes(f.text));
@@ -821,7 +822,7 @@ private:
             const bool compares = v.type != DataValidation::Type::List && v.type != DataValidation::Type::Custom && v.type != DataValidation::Type::None;
             if (compares && v.op != DataValidation::Operator::Between) w.attr("operator", toName(kOperators, v.op));
             if (v.allowBlank) w.attr("allowBlank", true);
-            if (!v.showDropDown) w.attr("showDropDown", true);  // XML'de anlamı ters: "1" oku gizler
+            if (!v.showDropDown) w.attr("showDropDown", true);  // reversed in the XML: "1" hides the arrow
             if (v.showInputMessage) w.attr("showInputMessage", true);
             if (v.showErrorMessage) w.attr("showErrorMessage", true);
             if (!v.errorTitle.empty()) w.attr("errorTitle", escapeText(v.errorTitle));
@@ -898,7 +899,7 @@ private:
         w.close();
     }
 
-    // --- Resim ve grafikler ---
+    // --- Pictures and charts ---
 
     void anchorPoint(xml::Writer& w, std::string_view element, const io::GridPoint& p) {
         w.open(element);
@@ -962,7 +963,7 @@ private:
         zip_.add("xl/drawings/_rels/drawing" + number + ".xml.rels", relations.xml());
     }
 
-    // --- Yorumlar ---
+    // --- Comments ---
 
     static std::string commentsXml(const Worksheet& sheet) {
         std::vector<std::string> authors;
@@ -991,7 +992,7 @@ private:
         return w.take();
     }
 
-    /// Yorum kutuları hâlâ eski VML biçimiyle tanımlanır; Excel başka türlü göstermez.
+    /// Comment boxes are still defined with the old VML format; Excel does not show them otherwise.
     static std::string commentShapes(const Worksheet& sheet, std::size_t index) {
         xml::Writer w;
         w.open("xml").attr("xmlns:v", "urn:schemas-microsoft-com:vml").attr("xmlns:o", "urn:schemas-microsoft-com:office:office").attr("xmlns:x", "urn:schemas-microsoft-com:office:excel");
@@ -1027,7 +1028,7 @@ private:
         return w.take();
     }
 
-    // --- Kitap düzeyi parçalar ---
+    // --- Workbook-level parts ----
 
     std::string workbookXml() const {
         xml::Writer w;

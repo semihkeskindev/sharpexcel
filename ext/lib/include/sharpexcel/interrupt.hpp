@@ -1,11 +1,11 @@
-// Uzun süren işlemleri dışarıdan durdurma.
+// Stopping long operations from outside.
 #pragma once
 
 namespace sharpexcel {
 
-/// Okuma, yazma ve hesaplama sırasında düzenli aralıklarla çağrılır; istisna fırlatırsa işlem
-/// yarıda kesilir ve istisna, işlemi başlatan çağrıdan dışarı çıkar. Süre sınırı ya da iptal
-/// düğmesi için kullanılır. Her iş parçacığının kendi işleyicisi vardır; nullptr kapatır.
+/// Called at regular intervals while reading, writing and calculating. If it throws, the operation stops and
+/// the exception leaves the call that started it. Use it for time limits or a cancel button. Each thread has
+/// its own handler; nullptr turns it off.
 using InterruptHandler = void (*)();
 void setInterruptHandler(InterruptHandler handler) noexcept;
 

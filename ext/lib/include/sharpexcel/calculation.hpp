@@ -1,4 +1,4 @@
-// Formül motoru. Çoğu zaman doğrudan gerekmez; Cell::getCalculatedValue() bunu kullanır.
+// Formula engine. Rarely needed directly; Cell::getCalculatedValue() uses it.
 #pragma once
 
 #include <functional>
@@ -19,7 +19,7 @@ class Worksheet;
 
 class Calculation {
 public:
-    /// Her argüman bir dizidir; tek değer 1×1 dizi olarak gelir.
+    /// Every argument is an array; a single value arrives as a 1×1 array.
     using UserFunction = std::function<CellValue(const std::vector<CellArray>& arguments)>;
 
     explicit Calculation(Workbook& workbook);
@@ -28,25 +28,26 @@ public:
     Calculation& operator=(const Calculation&) = delete;
 
     CellValue calculateCell(const Cell& cell);
-    /// Hücreye yazmadan formül hesaplar: calculate("=SUM(A1:A5)*1.2", sheet)
+    /// Calculates a formula without writing it to a cell: calculate("=SUM(A1:A5)*1.2", sheet)
     CellValue calculate(std::string_view formula, const Worksheet& sheet, CellAddress at = {});
-    /// Sonucu dizi olan formüller için.
+    /// For formulas whose result is an array.
     CellArray calculateArray(std::string_view formula, const Worksheet& sheet, CellAddress at = {});
 
-    /// Formüllerde kullanılabilecek yeni fonksiyon ekler. maxArguments = -1: sınırsız. Tek değerli bir
-    /// argüman hata ise fonksiyon çağrılmaz, hata sonuç olur; aralıklardaki hatalar olduğu gibi verilir.
+    /// Adds a new function that formulas can use. maxArguments = -1: unlimited. If a single-value argument is
+    /// an error, the function is not called and the error becomes the result; errors inside ranges are passed
+    /// through as they are.
     void registerFunction(std::string name, int minArguments, int maxArguments, UserFunction function);
 
-    /// Önbellek, kitap değiştikçe kendiliğinden yenilenir; buna yalnızca NOW/RAND gibi
-    /// fonksiyonları değişiklik olmadan yeniden hesaplatmak için ihtiyaç duyulur.
+    /// The cache refreshes itself whenever the workbook changes; this is only needed to recalculate functions
+    /// such as NOW/RAND without a change.
     void clearCache();
 
     static std::vector<std::string> getFunctionNames();
     static bool isFunctionSupported(std::string_view name);
-    /// En az ve en çok argüman sayısı; sınırsızsa ikincisi -1. Bilinmeyen adda boş.
+    /// Minimum and maximum number of arguments; the second is -1 if unlimited. Empty for an unknown name.
     static std::optional<std::pair<int, int>> getFunctionArguments(std::string_view name);
 
-    /// Türkçe Excel formülünü dosyalarda saklanan İngilizce biçime çevirir:
+    /// Translates a formula written for Turkish Excel to the English notation stored in files:
     /// "=EĞER(A1>0;TOPLA(B1:B5);0,5)" → "=IF(A1>0,SUM(B1:B5),0.5)"
     static std::string fromTurkish(std::string_view formula);
     static std::string toTurkish(std::string_view formula);

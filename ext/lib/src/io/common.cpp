@@ -15,7 +15,7 @@
 
 namespace sharpexcel {
 
-// --- Ortak yardımcılar ---------------------------------------------------------------
+// --- Shared helpers ------------------------------------------------------------------
 
 namespace io {
 
@@ -37,7 +37,8 @@ Worksheet& SheetSet::add(const std::string& name) {
         return workbook_.getSheet(0);
     }
     if (workbook_.getSheetByName(title)) {
-        // Aynı adı taşıyan binlerce sayfada her seferinde baştan saymamak için sıra numarası saklanır.
+        // The next number is remembered so that thousands of sheets with the same name are not counted from the
+        // start every time.
         int& number = repeated_.emplace(text::lower(title), 1).first->second;
         const std::u32string base = text::toUtf32(title);
         do {
@@ -62,7 +63,7 @@ std::string imageExtension(std::string_view data, std::string_view path) {
     if (starts(std::string_view("II*\0", 4)) || starts(std::string_view("MM\0*", 4))) return "tiff";
     if (starts(std::string_view("\x01\0\0\0", 4)) && data.substr(0, 64).find(" EMF") != std::string_view::npos) return "emf";
     if (starts("\xD7\xCD\xC6\x9A")) return "wmf";
-    // Tanınmayan içerikte uzantı ancak birkaç harften oluşuyorsa korunur.
+    // If the content is not recognized, the extension is kept only if it consists of a few letters.
     const std::string extension = text::lower(path.substr(path.rfind('.') + 1));
     const bool plain = !extension.empty() && extension.size() <= 5 &&
                        std::all_of(extension.begin(), extension.end(), [](char c) { return (c >= 'a' && c <= 'z') || text::isDigit(c); });
@@ -104,7 +105,7 @@ void requireBalanced(const Cell& cell) {
     for (std::size_t i = 0; i < f.size() && valid; ++i) {
         const char c = f[i];
         if (c == '"' || c == '\'') {
-            const std::size_t end = f.find(c, i + 1);  // iki tırnak yan yana: kapanıp yeniden açılır
+            const std::size_t end = f.find(c, i + 1);  // two quotes side by side: closed and opened again
             valid = end != std::string::npos;
             i = end;
         } else if (c == '(' || c == '{') {
@@ -155,7 +156,7 @@ bool Reader::wantsSheet(const std::string& name) const {
 }
 
 void Writer::save(const std::filesystem::path& path) {
-    // Önce bellekte üret: yazma sırasında hata olursa var olan dosya bozulmaz.
+    // Build it in memory first: an existing file is not damaged if writing fails.
     const std::string data = saveToMemory();
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out) throw WriterException("Cannot create file: " + text::pathText(path));
@@ -176,13 +177,13 @@ CellValue Writer::resultOf(const Cell& cell) const {
         try {
             return cell.getCalculatedValue();
         } catch (const CalculationException&) {
-            // Hesaplanamayan formül dosyaya yine de yazılır; sonucu Excel bulur.
+            // A formula that cannot be calculated is written to the file anyway; Excel finds the result.
         }
     }
     return cell.getOldCalculatedValue();
 }
 
-// --- Fabrika --------------------------------------------------------------------------------
+// --- Factory --------------------------------------------------------------------------------
 
 namespace IOFactory {
 
@@ -201,14 +202,15 @@ FileFormat identifyData(std::string_view data) {
         }
         return FileFormat::Unknown;
     }
-    // Kabı olmayan BIFF akışı (Excel 4 ve öncesi ya da çıplak BIFF5)
+    // BIFF stream without a container (Excel 4 and earlier, or bare BIFF5)
     if (data.size() > 8 && data[0] == '\x09' && (data[1] == '\x08' || data[1] == '\x04' || data[1] == '\x02') && data[3] == '\0')
         return FileFormat::Xls;
     if (data.empty()) return FileFormat::Unknown;
     if (text::startsWith(data, "\xFF\xFE") || text::startsWith(data, "\xFE\xFF")) return FileFormat::Csv;
     const std::string_view head = data.substr(0, 4096);
-    // Denetim karakteri taşıyan veri düz metin değildir: bozuk xlsx, PDF, resim... CSV sanılıp çöp okunmasın.
-    // Tek istisna, eski DOS dosyalarının sonundaki 0x1A.
+    // Data with control characters is not plain text: a damaged xlsx, a PDF, a picture... Do not read garbage
+    // by taking it for CSV.
+    // The only exception is the 0x1A at the end of old DOS files.
     const auto binary = [](char c) { return (c >= 0 && c < 9) || (c > 13 && c < 32); };
     const auto found = std::find_if(head.begin(), head.end(), binary);
     if (found != head.end() && !(*found == 26 && head.size() == data.size() && found + 1 == head.end())) return FileFormat::Unknown;
@@ -293,7 +295,7 @@ std::unique_ptr<Writer> createWriter(Workbook& workbook, std::string_view type) 
 
 void save(Workbook& workbook, const std::filesystem::path& path) {
     const FileFormat format = formatFromExtension(path);
-    // Excel, uzantısıyla içeriği uyuşmayan makrolu dosya ve şablonları açmaz.
+    // Excel does not open macro files and templates whose extension does not match the content.
     const std::string extension = text::lower(text::pathText(path.extension()));
     if (extension == ".xlsm" || extension == ".xltx" || extension == ".xltm" || extension == ".xlt")
         throw WriterException("Cannot write " + extension + " files (macros and templates are not supported); save as .xlsx instead: " + text::pathText(path));

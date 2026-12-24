@@ -11,7 +11,7 @@ namespace sharpexcel_php {
 
 using namespace sharpexcel;
 
-// --- Tek değerler -------------------------------------------------------------------------------
+// --- Single values ------------------------------------------------------------------------------
 
 namespace {
 
@@ -30,7 +30,7 @@ std::string textOf(const zval* value) {
     switch (Z_TYPE_P(value)) {
         case IS_STRING: return std::string(Z_STRVAL_P(value), Z_STRLEN_P(value));
         case IS_LONG: return std::to_string(Z_LVAL_P(value));
-        case IS_DOUBLE: return text::numberToText(Z_DVAL_P(value));  // yerel ayarın virgülünden etkilenmez
+        case IS_DOUBLE: return text::numberToText(Z_DVAL_P(value));  // not affected by the decimal comma of the locale
         case IS_TRUE: return "1";
         case IS_FALSE:
         case IS_NULL:
@@ -94,7 +94,7 @@ void setRichText(zval* out, const RichText& rich, const Workbook* book) {
 }
 
 void setNumber(zval* out, double value) {
-    // PHPExcel gibi: 120 hücresi int 120 olur, 120.0 değil (json_encode ve === için fark eder).
+    // Like PHPExcel: a cell with 120 becomes int 120, not 120.0 (it matters for json_encode and ===).
     if (std::fabs(value) <= 9007199254740992.0 && value == std::floor(value) && sizeof(zend_long) == 8) {
         ZVAL_LONG(out, static_cast<zend_long>(value));
     } else {
@@ -116,8 +116,8 @@ void setValue(zval* out, const CellValue& value, const Workbook* book) {
 
 bool isAutomatic(std::string_view type) noexcept { return type == "auto"; }
 
-/// PHPExcel'in varsayılan kuralı: "12.5" ve "1e5" sayıdır; "007" ve 19 basamaktan uzun
-/// tamsayılar (kart, IBAN) metin kalır.
+/// PHPExcel's default rule: "12.5" and "1e5" are numbers; "007" and integers longer than 19 digits (card
+/// numbers, IBANs) stay text.
 std::optional<double> numericText(std::string_view s) {
     const std::string_view body = !s.empty() && (s[0] == '+' || s[0] == '-') ? s.substr(1) : s;
     if (body.empty() || !(text::isDigit(body[0]) || body[0] == '.')) return std::nullopt;
@@ -130,7 +130,7 @@ std::optional<double> numericText(std::string_view s) {
 
 namespace {
 
-/// Excel'in hücre başına sınırı; PHPExcel de daha uzun metni sessizce keser.
+/// Excel's limit per cell; PHPExcel silently cuts longer text too.
 std::string cellText(std::string s) {
     constexpr std::size_t kLimit = 32767;
     if (s.size() > kLimit && text::utf16Length(s) > kLimit) {
@@ -188,7 +188,7 @@ CellValue valueOf(const zval* value, std::string_view type) {
     throw Exception("Invalid data type: '" + std::string(type) + "'");
 }
 
-// --- Diziler ----------------------------------------------------------------------------------------------
+// --- Arrays -----------------------------------------------------------------------------------------------
 
 ArrayOut::ArrayOut(zval* out, std::uint32_t size) : out_(out) {
     protect([&] { array_init_size(out, size); });
@@ -274,7 +274,7 @@ void each(HashTable* table, F&& f) {
     } ZEND_HASH_FOREACH_END();
 }
 
-/// Seçenek adını numaralandırmaya çevirir; tanınmayan ad hatadır.
+/// Converts the name of an option to its enumerator; an unknown name is an error.
 template <class E, std::size_t N>
 void choose(const ArrayIn& in, const char* key, E& target, const std::string_view (&names)[N]) {
     std::string name;
@@ -307,11 +307,12 @@ std::vector<CellRange> rangesOf(std::string_view s) {
     return out;
 }
 
-// --- Stiller ---------------------------------------------------------------------------------------------------
+// --- Styles
+// ----------------------------------------------------------------------------------------------------
 
 namespace {
 
-/// PHPExcel'de geçişli dolgular da desen adları arasındadır.
+/// In PHPExcel, gradient fills are among the pattern names too.
 std::string_view fillName(FillType type) {
     if (type == FillType::GradientLinear) return "linear";
     if (type == FillType::GradientPath) return "path";
@@ -327,7 +328,7 @@ FillType fillOf(const std::string& name) {
     throw Exception("Invalid fill type: '" + name + "'");
 }
 
-/// ["rgb" => "FF0000"], ["argb" => "FFFF0000"] ya da doğrudan "FFFF0000". Boş değer otomatik renktir.
+/// ["rgb" => "FF0000"], ["argb" => "FFFF0000"] or just "FFFF0000". An empty value is the automatic color.
 bool readColor(const ArrayIn& in, const char* key, Color& target) {
     const zval* v = in.find(key);
     if (!v || Z_TYPE_P(v) == IS_NULL) return false;
@@ -356,7 +357,7 @@ void readBorder(const zval* values, Border& border) {
     readColor(in, "color", border.color);
 }
 
-/// "protected" / "unprotected" / "inherit" ya da mantıksal değer.
+/// "protected" / "unprotected" / "inherit" or a boolean.
 void readProtection(const ArrayIn& in, const char* key, bool& target, bool inherited) {
     const zval* v = in.find(key);
     if (!v || Z_TYPE_P(v) == IS_NULL) return;
@@ -371,7 +372,7 @@ void readProtection(const ArrayIn& in, const char* key, bool& target, bool inher
 }  // namespace
 
 void setColor(ArrayOut& out, const char* key, const Color& color, const Workbook& book) {
-    // Tema renkleri de sonuç rengiyle verilir; PHPExcel temayı okurken aynısını yapar.
+    // Theme colors are returned as the resulting color too; PHPExcel does the same when it reads the theme.
     out.array(key, 1).text("argb", text::hex(color.resolve(book.theme.colors.data()), 8));
 }
 
@@ -412,7 +413,7 @@ void setStyle(zval* out, const Style& s, const Workbook& book) {
         ArrayOut alignment = a.array("alignment", 7);
         alignment.text("horizontal", ooxml::toName(ooxml::kHorizontal, s.alignment.horizontal));
         alignment.text("vertical", ooxml::toName(ooxml::kVertical, s.alignment.vertical));
-        // PHPExcel dikey yığılmış metni -165 ile gösterir.
+        // PHPExcel represents vertically stacked text as -165.
         alignment.integer("rotation", s.alignment.textRotation == 255 ? -165 : s.alignment.textRotation);
         alignment.boolean("wrap", s.alignment.wrapText);
         alignment.boolean("shrinkToFit", s.alignment.shrinkToFit);
@@ -428,7 +429,7 @@ void setStyle(zval* out, const Style& s, const Workbook& book) {
     a.boolean("quotePrefix", s.quotePrefix);
 }
 
-/// Alt dizi; verilmemişse ya da null ise nullptr. Dizi olmayan değer sessizce atlanmaz.
+/// Nested array; nullptr if missing or null. A value that is not an array is not skipped silently.
 static const zval* subarray(const ArrayIn& in, const char* key) {
     const zval* v = in.find(key);
     if (!v || Z_TYPE_P(v) == IS_NULL) return nullptr;
@@ -470,8 +471,8 @@ void applyStyle(Style& s, const zval* values, unsigned edges) {
     }
     if (const zval* borders = subarray(in, "borders")) {
         const ArrayIn b(borders);
-        // Her kenar için en özel tanım geçerlidir: left, sonra outline, sonra allborders. Tek kenar
-        // aralığın her hücresine değil dış kenarına uygulanır (PHPExcel'in davranışı).
+        // The most specific definition of each edge applies: left, then outline, then allborders. A single edge
+        // is applied to the outer border of the range, not to every cell in it (PHPExcel's behavior).
         const auto side = [&](unsigned edge, const char* own, const char* inner, Border& target) {
             const bool outer = edges & edge;
             for (const char* key : {outer ? own : inner, outer ? "outline" : "inside", "allborders", "allBorders"}) {
@@ -555,8 +556,8 @@ DifferentialStyle differentialOf(const zval* values) {
         if (f.read("type", type) && !type.empty()) result.type = fillOf(type);
         const bool start = readColor(f, "startcolor", result.startColor), end = readColor(f, "endcolor", result.endColor), both = readColor(f, "color", result.startColor);
         if (start || end || both || result.type != FillType::None) {
-            // Excel koşullu biçimdeki düz dolguyu "bitiş" renginden okur; PHPExcel kodları da
-            // çoğunlukla yalnızca onu verir.
+            // Excel reads the solid fill of a conditional format from the "end" color, and PHPExcel code mostly
+            // sets only that one too.
             if (result.type == FillType::None) result.type = FillType::Solid;
             if (result.type == FillType::Solid && end && (!start || result.startColor.isAuto())) result.startColor = result.endColor;
             d.fill = result;
@@ -592,7 +593,8 @@ RichText richTextOf(const zval* runs) {
     return rich;
 }
 
-// --- Ayar grupları ------------------------------------------------------------------------------------------------
+// --- Groups of settings
+// -------------------------------------------------------------------------------------------
 
 namespace {
 
@@ -634,7 +636,7 @@ void setSheet(Worksheet& s, const ArrayIn& in) {
     in.read("summaryRight", s.summaryRight);
     const auto size = [&](const char* key, double& target, double most) {
         double v = 0;
-        if (in.read(key, v)) target = v >= 0 ? std::min(v, most) : -1;  // NaN de -1 olur
+        if (in.read(key, v)) target = v >= 0 ? std::min(v, most) : -1;  // NaN becomes -1 too
     };
     size("defaultColumnWidth", s.defaultColumnWidth, 255);
     size("defaultRowHeight", s.defaultRowHeight, 409.5);
@@ -724,7 +726,7 @@ void getProtection(zval* out, const SheetProtection& p) {
     a.boolean("objects", p.protectObjects);
     a.boolean("scenarios", p.protectScenarios);
     a.text("password", p.passwordHash);
-    // Bayraklar dosyadaki anlamlarıyla: true = yasak (PHPExcel de böyle tutar).
+    // Flags have the same meaning as in the file: true = forbidden (PHPExcel stores them this way too).
     for (const ooxml::ProtectionFlag& flag : ooxml::kProtectionFlags) a.boolean(std::string(flag.name).c_str(), !(p.*flag.allow));
 }
 
@@ -967,7 +969,8 @@ void setBookSettings(Workbook& book, std::string_view group, const zval* values)
     unknownGroup(group);
 }
 
-// --- Satır ve sütunlar -----------------------------------------------------------------------------------------------
+// --- Rows and columns
+// ------------------------------------------------------------------------------------------------
 
 namespace {
 
@@ -1017,7 +1020,8 @@ void applyColumnInfo(ColumnDimension& column, const zval* values, const Workbook
     readCommon(column, in, book);
 }
 
-// --- Hücreye bağlı nesneler ---------------------------------------------------------------------------------------------
+// --- Objects attached to cells
+// ------------------------------------------------------------------------------------------
 
 void setComment(zval* out, const Comment& c, const Workbook& book) {
     ArrayOut a(out, 6);
@@ -1188,7 +1192,8 @@ ConditionalFormat conditionalOf(const zval* values) {
     return format;
 }
 
-// --- Otomatik filtre ----------------------------------------------------------------------------------------------------------
+// --- AutoFilter
+// ---------------------------------------------------------------------------------------------------------------
 
 namespace {
 constexpr std::pair<const char*, int AutoFilter::DateGroup::*> kDateFields[] = {
@@ -1290,7 +1295,8 @@ void applyFilter(Worksheet& sheet, const zval* values) {
     sheet.getAutoFilter() = std::move(filter);
 }
 
-// --- Resim ve grafikler ----------------------------------------------------------------------------------------------------------
+// --- Pictures and charts
+// ---------------------------------------------------------------------------------------------------------
 
 void setDrawing(zval* out, const Drawing& d) {
     ArrayOut a(out, 10);
@@ -1310,7 +1316,7 @@ Drawing drawingOf(const zval* values) {
     const ArrayIn in(values, "drawing");
     std::string data, cell = "A1";
     in.read("data", data);
-    Drawing d = Drawing::fromMemory(std::move(data));  // tür ve boyut içerikten doğrulanır
+    Drawing d = Drawing::fromMemory(std::move(data));  // type and size are verified from the content
     in.read("name", d.name);
     in.read("description", d.description);
     in.read("cell", cell);

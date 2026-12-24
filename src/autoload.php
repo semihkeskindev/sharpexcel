@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Composer kullanmayan projeler için: eski `require 'Classes/PHPExcel.php'` satırının yerine
- * bu dosyayı ekleyin. Composer projelerinde gerek yoktur.
+ * For projects that do not use Composer: include this file instead of the old line `require
+ * 'Classes/PHPExcel.php'`. Not needed in Composer projects.
  */
 spl_autoload_register(static function (string $class): void {
     static $files = [
@@ -23,7 +23,7 @@ spl_autoload_register(static function (string $class): void {
     if (strncmp($class, 'SharpExcel\\Compat\\', 18) === 0) {
         $file = 'Compat/' . substr($class, 18);
     } elseif (strncmp($class, 'SharpExcel\\', 11) === 0) {
-        $file = 'Compat/MissingExtension';  // eklenti yüklüyse bu sınıflar zaten tanımlıdır
+        $file = 'Compat/MissingExtension';  // if the extension is loaded, these classes are already defined
     } elseif (isset($files[$class])) {
         $file = $files[$class];
     } elseif (strncmp($class, 'PHPExcel_', 9) === 0) {

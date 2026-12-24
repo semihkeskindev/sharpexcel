@@ -2,7 +2,7 @@
 
 use SharpExcel\Compat\Files;
 
-/** Süreç genelindeki ayarlar. */
+/** Settings for the whole process. */
 class PHPExcel_Settings
 {
     const PCLZIP = 'PHPExcel_Shared_ZipArchive';
@@ -33,15 +33,15 @@ class PHPExcel_Settings
     private static $libXmlLoaderOptions;
 
     /**
-     * Dosya okuma ve yazmada yerel yollar dışında kabul edilecek akış sarmalayıcısı: "s3", "vfs"...
-     * Varsayılan olarak hepsi kapalıdır; yolun kullanıcıdan geldiği yerlerde phar ve http açmayın.
+     * A stream wrapper to accept besides local paths when reading and writing files: "s3", "vfs"...
+     * All of them are off by default; do not allow phar and http where the path comes from the user.
      */
     public static function allowStreamWrapper(string $scheme): void
     {
         Files::allowWrapper($scheme);
     }
 
-    /** ZIP işlemlerini motor yapar; bu ayar yalnızca saklanır. */
+    /** The engine handles ZIP itself; this setting is only stored. */
     public static function setZipClass($zipClass)
     {
         if ($zipClass !== self::PCLZIP && $zipClass !== self::ZIPARCHIVE) {
@@ -67,19 +67,19 @@ class PHPExcel_Settings
         return PHPExcel_CachedObjectStorageFactory::getCacheStorageClass();
     }
 
-    /** Hücreler zaten PHP belleğinin dışında, motorda durur; önbellek seçimi bir şey değiştirmez. */
+    /** Cells already live outside PHP's memory, in the engine; the choice of cache changes nothing. */
     public static function setCacheStorageMethod($method = PHPExcel_CachedObjectStorageFactory::cache_in_memory, $arguments = [])
     {
         return PHPExcel_CachedObjectStorageFactory::initialize($method, $arguments);
     }
 
-    /** Formüllerin yazılacağı dil: "tr" ile TOPLA, EĞER ve noktalı virgül. */
+    /** The language in which formulas are written: with "tr", TOPLA, EĞER and semicolons. */
     public static function setLocale($locale = 'en_us')
     {
         return PHPExcel_Calculation::getInstance()->setLocale($locale);
     }
 
-    /** Grafikleri resim olarak çizmek desteklenmez; ayar yalnızca saklanır. */
+    /** Rendering charts as pictures is not supported; the setting is only stored. */
     public static function setChartRenderer($libraryName, $libraryBaseDir)
     {
         return self::setChartRendererName($libraryName) && self::setChartRendererPath($libraryBaseDir);
@@ -115,7 +115,7 @@ class PHPExcel_Settings
         return self::$chartRendererPath;
     }
 
-    /** Kitaplık Composer ile kurulmuş olmalıdır; $libraryBaseDir kullanılmaz. */
+    /** The library has to be installed with Composer; $libraryBaseDir is not used. */
     public static function setPdfRenderer($libraryName, $libraryBaseDir)
     {
         return self::setPdfRendererName($libraryName) && self::setPdfRendererPath($libraryBaseDir);
@@ -148,7 +148,7 @@ class PHPExcel_Settings
         return self::$pdfRendererPath;
     }
 
-    /** XML'i motor kendi çözümleyicisiyle okur; dış varlıklar hiçbir ayarla açılmaz. */
+    /** The engine reads XML with a parser of its own; no setting can turn external entities on. */
     public static function setLibXmlLoaderOptions($options = null)
     {
         self::$libXmlLoaderOptions = $options;
@@ -160,7 +160,7 @@ class PHPExcel_Settings
     }
 }
 
-/** Eski kodun önbellek ayarları hata vermeden çalışsın diye; hepsi etkisizdir. */
+/** So that the cache settings of old code run without errors; none of them has any effect. */
 class PHPExcel_CachedObjectStorageFactory
 {
     const cache_in_memory = 'Memory';
@@ -219,7 +219,7 @@ class PHPExcel_CachedObjectStorageFactory
     }
 }
 
-/** Sınıfları Composer yükler; eski kodun Register() çağrısı zararsızca geçer. */
+/** Composer loads the classes; a call to Register() in old code does no harm. */
 class PHPExcel_Autoloader
 {
     public static function register()
@@ -233,7 +233,7 @@ class PHPExcel_Autoloader
     }
 }
 
-/** Özetine göre erişilen nesne listesi. */
+/** List of objects accessed by their hash. */
 class PHPExcel_HashTable
 {
     /** @var array<string, PHPExcel_IComparable> */

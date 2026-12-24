@@ -10,7 +10,7 @@ namespace sharpexcel::detail {
 
 namespace {
 
-constexpr std::uint32_t kLeaves = 1u << 20;  // satır sayısı (1.048.576)
+constexpr std::uint32_t kLeaves = 1u << 20;  // number of rows (1,048,576)
 static_assert(kMaxRow == kLeaves);
 
 int levelOf(std::uint32_t node) noexcept {
@@ -19,7 +19,7 @@ int levelOf(std::uint32_t node) noexcept {
     return level;
 }
 
-/// Satır aralığını oluşturan blokların numaraları (kökü 1 olan ikili ağaç).
+/// Numbers of the blocks that make up a range of rows (binary tree with root 1).
 template <class F>
 void forEachBlock(const CellRange& range, F&& f) {
     std::uint32_t low = range.first.row - 1 + kLeaves, high = range.last.row + kLeaves;
@@ -98,7 +98,8 @@ const CellRange* RangeSet::find(CellAddress address) const noexcept {
 }
 
 const CellRange* RangeSet::overlapping(const CellRange& range) const noexcept {
-    // Az satırlı aralıkta her satırın bloklarına bakılır; çok satırlıda öğeleri gezmek daha ucuzdur.
+    // For a range with few rows, look at the blocks of each row; with many rows it is cheaper to go through the
+    // items.
     if (static_cast<std::uint64_t>(range.rowCount()) * 4 >= items_.size()) {
         for (const CellRange& item : items_) {
             if (item.intersects(range)) return &item;
@@ -126,9 +127,9 @@ std::vector<CellRange> keepDisjoint(std::vector<CellRange> ranges) {
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return ranges[a].first.row < ranges[b].first.row; });
     std::vector<bool> kept(ranges.size());
-    // Yukarıdan aşağıya süpür: o satırda açık olan aralıklar ilk sütunlarına göre sıralı durur.
+    // Sweep from top to bottom: the ranges open on the current row are kept ordered by their first column.
     std::map<std::uint32_t, std::size_t> open;
-    using Ending = std::pair<std::uint32_t, std::uint32_t>;  // son satır, ilk sütun
+    using Ending = std::pair<std::uint32_t, std::uint32_t>;  // last row, first column
     std::priority_queue<Ending, std::vector<Ending>, std::greater<>> endings;
     for (const std::size_t i : order) {
         const CellRange& range = ranges[i];

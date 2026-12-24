@@ -9,9 +9,9 @@ namespace sharpexcel::detail {
 
 namespace {
 
-/// Karakter genişliği, yazı tipi boyutunun yüzdesi olarak (dar bir sans-serif için).
+/// Character width as a percentage of the font size (for a narrow sans-serif).
 double characterWidth(char32_t c) noexcept {
-    // Aksanlı Latin harfleri temel harfleriyle aynı genişliktedir.
+    // Accented Latin letters are as wide as their base letters.
     switch (c) {
         case U'ı': case U'İ': case U'í': case U'ì': case U'î': case U'ï': return 24;
         case U'ğ': return 47;
@@ -23,7 +23,7 @@ double characterWidth(char32_t c) noexcept {
     }
     if (c >= 0x1100 && (c <= 0x11FF || (c >= 0x2E80 && c <= 0xD7FF) || (c >= 0xF900 && c <= 0xFAFF) ||
                         (c >= 0xFF00 && c <= 0xFF60) || c >= 0x1F300))
-        return 100;  // Doğu Asya karakterleri ve emoji
+        return 100;  // East Asian characters and emoji
     if (c >= 0x80) return c >= 0xC0 && c <= 0xDE ? 60 : 52;
     if (c >= '0' && c <= '9') return 51;
     static constexpr char narrow[] = " .,:;'|!il()[]{}jI";
@@ -45,7 +45,7 @@ struct Metrics {
     bool fixed;
 };
 
-/// Bilinen yazı tiplerinin Calibri'ye göre genişlik oranı.
+/// Width of well-known fonts relative to Calibri.
 Metrics metricsOf(const Font& font) {
     const std::string name = text::lower(font.name);
     const auto has = [&](std::string_view part) { return name.find(part) != std::string::npos; };

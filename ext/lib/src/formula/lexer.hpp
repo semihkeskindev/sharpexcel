@@ -1,5 +1,5 @@
-// Formül metnini sözcüklere ayırır. Hesaplama, dosya biçimleri ve başvuru güncelleme
-// (satır ekleme, sayfa adı değiştirme) hep bu tek çözümleyiciyi kullanır.
+// Splits formula text into tokens. Calculation, the file formats and reference updates (inserting rows,
+// renaming sheets) all use this one lexer.
 #pragma once
 
 #include <cstdint>
@@ -13,16 +13,16 @@
 namespace sharpexcel::formula {
 
 struct CellRef {
-    std::uint32_t column = 0;  ///< 0: tam satır başvurusu (2:5)
-    std::uint32_t row = 0;     ///< 0: tam sütun başvurusu (A:C)
+    std::uint32_t column = 0;  ///< 0: whole row reference (2:5)
+    std::uint32_t row = 0;     ///< 0: whole column reference (A:C)
     bool absoluteColumn = false;
     bool absoluteRow = false;
 };
 
 struct Reference {
-    std::string sheet;      ///< boşsa formülün bulunduğu sayfa
-    std::string lastSheet;  ///< 3B başvuruda son sayfa (Ocak:Mart!A1)
-    bool external = false;  ///< [1]Sayfa1!A1 gibi başka dosyaya başvuru
+    std::string sheet;      ///< if empty, the sheet the formula is on
+    std::string lastSheet;  ///< last sheet of a 3D reference (Jan:Mar!A1)
+    bool external = false;  ///< reference to another file, such as [1]Sheet1!A1
     bool isRange = false;
     CellRef first;
     CellRef last;
@@ -34,23 +34,23 @@ struct Reference {
 enum class TokenType : std::uint8_t {
     Number, String, Error, Reference, Name, Function, Operator, OpenParen, CloseParen,
     OpenBrace, CloseBrace, Comma, Semicolon, Intersection,
-    Unsupported  ///< yapılandırılmış başvuru (SharpExcel1[Sütun]) ya da taşma (A1#)
+    Unsupported  ///< structured reference (Table1[Column]) or spill reference (A1#)
 };
 
 struct Token {
     TokenType type;
-    std::size_t begin = 0;  ///< kaynak metindeki yeri
+    std::size_t begin = 0;  ///< its position in the source text
     std::size_t end = 0;
     double number = 0;
     ErrorCode error = ErrorCode::Null;
-    std::string text;  ///< çözülmüş metin sabiti, ad, fonksiyon adı ya da işleç
+    std::string text;  ///< unescaped text constant, name, function name or operator
     Reference reference;
 };
 
-/// Baştaki "=" isteğe bağlıdır. Sözdizimi hatasında CalculationException fırlatır.
+/// The leading "=" is optional. Throws CalculationException on a syntax error.
 std::vector<Token> tokenize(std::string_view formula);
 
-/// "$B$7", "B7", "$B" ya da "7" parçasını çözer.
+/// Parses "$B$7", "B7", "$B" or "7".
 bool parseCellRef(std::string_view text, CellRef& out) noexcept;
 std::string cellRefToString(const CellRef& ref);
 

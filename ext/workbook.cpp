@@ -1,4 +1,4 @@
-// SharpExcel\Workbook yöntemleri.
+// Methods of SharpExcel\Workbook.
 #include <algorithm>
 #include <climits>
 
@@ -16,10 +16,10 @@ int indexOf(zend_long index) {
     return static_cast<int>(index);
 }
 
-/// -1 ve sınırın ötesi: sona ekle.
+/// -1 and anything beyond the end: append.
 int positionOf(zend_long index) noexcept { return index < 0 || index > INT_MAX ? -1 : static_cast<int>(index); }
 
-/// Bu kitaba ait sayfa; tutamak verilmemişse nullptr.
+/// A sheet of this workbook; nullptr if no handle was given.
 Worksheet* sheetIn(BookObject* book, zval* sheet) {
     if (!sheet || Z_TYPE_P(sheet) != IS_OBJECT) return nullptr;
     SheetObject* const object = sheetOf(Z_OBJ_P(sheet));
@@ -86,7 +86,7 @@ void applyReaderOptions(Reader& reader, const ArrayIn& options, zval* filter) {
     }
 }
 
-/// Okuma bittikten sonra uygulanan seçenekler.
+/// Options that are applied after reading.
 void finishReading(Workbook& book, FileFormat format, const ArrayIn& options) {
     bool emptyCells = true;
     options.read("emptyCells", emptyCells);
@@ -134,7 +134,7 @@ void applyWriterOptions(Writer& writer, const ArrayIn& options) {
     }
 }
 
-/// Seçenek dizisindeki öğe; yöntemin çerçevesinde tutulmak üzere kopyalanır.
+/// An element of the options array; copied so that it can be kept in the frame of the method.
 void copyOption(zval* target, HashTable* options, const char* key) {
     ZVAL_UNDEF(target);
     zval* const found = options ? zend_hash_str_find(options, key, std::strlen(key)) : nullptr;
@@ -143,9 +143,9 @@ void copyOption(zval* target, HashTable* options, const char* key) {
 
 HashTable* orEmpty(HashTable* options) { return options ? options : const_cast<HashTable*>(&zend_empty_array); }
 
-// --- Özel işlevler ---------------------------------------------------------------------------------
+// --- Custom functions ------------------------------------------------------------------------------
 
-/// Tek değer skaler, aralık satır satır dizi olarak verilir.
+/// A single value is passed as a scalar, a range as an array of rows.
 void setArgument(zval* out, const CellArray& argument) {
     if (argument.rows == 1 && argument.columns == 1) return setValue(out, argument.values[0]);
     ListOut rows(out, argument.rows);
@@ -162,14 +162,14 @@ CellValue callFunction(BookObject* object, std::size_t slot, const std::vector<C
             for (zval& item : items) ZVAL_NULL(&item);
         }
         ~Arguments() {
-            for (zval& item : items) zval_ptr_dtor(&item);  // yalnızca bizim ürettiğimiz diziler
+            for (zval& item : items) zval_ptr_dtor(&item);  // only the arrays we created
         }
     } values(arguments.size());
     for (std::size_t i = 0; i < arguments.size(); ++i) setArgument(&values.items[i], arguments[i]);
     zval result;
     {
         std::vector<zval> given = values.items;
-        for (zval& item : values.items) ZVAL_NULL(&item);  // sahiplik call()'a geçti
+        for (zval& item : values.items) ZVAL_NULL(&item);  // call() owns it now
         call(&require(object).callables[slot], given.data(), static_cast<std::uint32_t>(given.size()), &result);
     }
     CellValue value;
@@ -189,7 +189,7 @@ CellValue callFunction(BookObject* object, std::size_t slot, const std::vector<C
         }
         default: scalar = false;
     }
-    protect([&] { zval_ptr_dtor(&result); });  // nesneyse yıkıcısı PHP kodu çalıştırabilir
+    protect([&] { zval_ptr_dtor(&result); });  // if it is an object, its destructor may run PHP code
     if (EG(exception)) throw PhpException();
     if (!scalar) throw CalculationException("Custom functions must return a scalar value");
     return value;
@@ -217,7 +217,7 @@ ZEND_METHOD(SharpExcel_Workbook, setExceptionClasses) {
     for (std::size_t i = 0; i < kFailures; ++i) {
         zval* const name = zend_hash_str_find_deref(classes, kNames[i], std::strlen(kNames[i]));
         if (!name || Z_TYPE_P(name) == IS_NULL) continue;
-        zend_class_entry* const type = Z_TYPE_P(name) == IS_STRING ? zend_lookup_class(Z_STR_P(name)) : nullptr;  // otomatik yükleme PHP kodu çalıştırabilir
+        zend_class_entry* const type = Z_TYPE_P(name) == IS_STRING ? zend_lookup_class(Z_STR_P(name)) : nullptr;  // autoloading may run PHP code
         if (EG(exception)) return;
         if (!type || !instanceof_function(type, exceptionClass) || (type->ce_flags & (ZEND_ACC_EXPLICIT_ABSTRACT_CLASS | ZEND_ACC_IMPLICIT_ABSTRACT_CLASS))) {
             zend_throw_exception(exceptionClass, "Exception classes must be concrete subclasses of SharpExcel\\Exception", 0);
@@ -286,7 +286,7 @@ ZEND_METHOD(SharpExcel_Workbook, sheetNames) {
     });
 }
 
-// --- Sayfalar -----------------------------------------------------------------------------------------
+// --- Sheets -------------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Workbook, getSheetCount) {
     SHARPEXCEL_BOOK;
@@ -341,7 +341,7 @@ ZEND_METHOD(SharpExcel_Workbook, removeSheet) {
     run(return_value, object, Use::Change, [&] {
         Book& book = require(object);
         const Worksheet& sheet = book.workbook->getSheet(indexOf(index));
-        if (book.workbook->getSheetCount() > 1) book.forget(sheet);  // sonuncusu silinemez, istisna aşağıda
+        if (book.workbook->getSheetCount() > 1) book.forget(sheet);  // the last one cannot be deleted; the exception is thrown below
         book.workbook->removeSheetByIndex(indexOf(index));
     });
 }
@@ -366,7 +366,7 @@ ZEND_METHOD(SharpExcel_Workbook, setActiveSheetIndex) {
     run(return_value, object, Use::Change, [&] { require(object).workbook->setActiveSheetIndex(indexOf(index)); });
 }
 
-// --- Adlar ve ayarlar --------------------------------------------------------------------------------------
+// --- Names and settings ------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Workbook, getNames) {
     SHARPEXCEL_BOOK;
@@ -422,7 +422,8 @@ ZEND_METHOD(SharpExcel_Workbook, set) {
     run(return_value, object, Use::Change, [&] { setBookSettings(*require(object).workbook, viewOf(group), values); });
 }
 
-// --- Stiller ---------------------------------------------------------------------------------------------------
+// --- Styles
+// ----------------------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Workbook, getDefaultStyle) {
     SHARPEXCEL_BOOK;
@@ -462,7 +463,8 @@ ZEND_METHOD(SharpExcel_Workbook, getStyleByIndex) {
     });
 }
 
-// --- Hesaplama ------------------------------------------------------------------------------------------------------
+// --- Calculation
+// ----------------------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Workbook, calculate) {
     SHARPEXCEL_BOOK;
@@ -531,7 +533,8 @@ ZEND_METHOD(SharpExcel_Workbook, registerFunction) {
     zval_ptr_dtor(&replaced);
 }
 
-// --- Kitaptan bağımsız işlemler -----------------------------------------------------------------------------------------
+// --- Operations without a workbook
+// --------------------------------------------------------------------------------------
 
 ZEND_METHOD(SharpExcel_Workbook, getFunctionNames) {
     if (zend_parse_parameters_none() == FAILURE) return;

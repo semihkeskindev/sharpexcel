@@ -1,4 +1,4 @@
-// Otomatik filtre: ölçütlere uymayan satırları gizler.
+// AutoFilter: hides the rows that do not match the criteria.
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -40,7 +40,8 @@ bool holds(const AutoFilter::Condition& condition, const detail::Wildcard& patte
     return condition.op == Op::Less ? order < 0 : order <= 0;
 }
 
-/// Sütunun tamamına bakmayı gerektiren ölçüt: sayının düşmesi gereken aralık ya da ay/çeyrek.
+/// A criterion that requires looking at the whole column: the interval a number has to fall in, or a
+/// month/quarter.
 struct NumberTest {
     double low = -HUGE_VAL, high = HUGE_VAL;
     bool lowOpen = false, highOpen = false;
@@ -57,7 +58,7 @@ struct NumberTest {
     }
 };
 
-/// "thisMonth", "lastWeek"... → [başlangıç, bitiş). Hafta pazar günü başlar (Excel'deki gibi).
+/// "thisMonth", "lastWeek"... → [start, end). The week starts on Sunday (as in Excel).
 std::optional<NumberTest> dateSpan(const std::string& type, bool date1904) {
     const double today = std::floor(Date::now(date1904));
     const DateTime t = Date::fromSerial(today, date1904);
@@ -130,7 +131,7 @@ void Worksheet::applyAutoFilter() {
     const bool date1904 = workbook_->isDate1904();
     detail::Poll poll;
 
-    // Ortalama ve ilk N gibi ölçütler önce sütunun tamamını görmek zorundadır.
+    // Criteria such as averages and top N have to see the whole column first.
     std::map<std::uint32_t, NumberTest> tests;
     std::map<std::uint32_t, std::vector<detail::Wildcard>> patterns;
     for (const auto& [column, rule] : autoFilter_->columns) {

@@ -13,7 +13,7 @@ int hexValue(char c) noexcept {
     return -1;
 }
 
-/// s, at konumunda _xHHHH_ kalıbını taşıyorsa kod noktasını verir; değilse -1.
+/// Returns the code point if s has the pattern _xHHHH_ at position at; -1 otherwise.
 int escapeAt(std::string_view s, std::size_t at) noexcept {
     if (at + 7 > s.size() || s[at] != '_' || s[at + 1] != 'x' || s[at + 6] != '_') return -1;
     int value = 0;
@@ -35,7 +35,7 @@ std::string escapeText(std::string_view s) {
         if (c < 0x20 && c != '\n' && c != '\t') {
             out += "_x" + text::hex(c, 4) + "_";
         } else {
-            // Kullanıcının gerçekten "_x000D_" yazdığı metin olduğu gibi kalsın.
+            // Keep text in which the user really typed "_x000D_" as it is.
             if (c == '_' && escapeAt(s, i) >= 0) out += "_x005F";
             out += s[i];
         }

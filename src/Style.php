@@ -6,25 +6,25 @@ use SharpExcel\Compat\DefaultStyle;
 use SharpExcel\Compat\RangeStyle;
 use SharpExcel\Compat\StyleStore;
 
-/** Aynı içerikteki iki nesnenin özeti aynıdır. */
+/** Two objects with the same content have the same hash. */
 interface PHPExcel_IComparable
 {
     public function getHashCode();
 }
 
 /**
- * Stil nesnelerinin ortak tabanı. Hücre stillerinde okuma ve yazma doğrudan motora gider;
- * `new` ile kurulan ya da kopyalanan nesneler değerini kendi içinde tutar.
+ * Common base of the style objects. For cell styles, reads and writes go directly to the engine; objects
+ * created with `new` or cloned keep their values themselves.
  */
 abstract class PHPExcel_Style_Supervisor
 {
-    /** Kök stilde bu nesnenin dalı */
+    /** The branch of this object in the root style */
     protected const BRANCH = [];
 
     /** @var StyleStore */
     protected $store;
 
-    /** @var string[] kökten bu nesneye giden anahtarlar */
+    /** @var string[] the keys that lead from the root to this object */
     protected $path;
 
     /** @var PHPExcel_Style|PHPExcel_Style_Supervisor|null */
@@ -39,7 +39,7 @@ abstract class PHPExcel_Style_Supervisor
         $this->path = static::BRANCH;
     }
 
-    /** Aynı depoya bakan başka bir stil nesnesi. */
+    /** Another style object that looks at the same store. */
     protected function part(string $class, array $path): self
     {
         $reflection = self::$classes[$class] ?? self::$classes[$class] = new ReflectionClass($class);
@@ -52,7 +52,7 @@ abstract class PHPExcel_Style_Supervisor
     }
 
     /**
-     * Nesnenin dalındaki değerler.
+     * Values in the branch of the object.
      *
      * @internal
      */
@@ -66,7 +66,7 @@ abstract class PHPExcel_Style_Supervisor
         return $values;
     }
 
-    /** @return mixed koşullu biçimde verilmemiş özellik null */
+    /** @return mixed null for a property not given in a conditional format */
     protected function get(string $name)
     {
         return $this->export()[$name] ?? null;
@@ -86,7 +86,7 @@ abstract class PHPExcel_Style_Supervisor
         return $this;
     }
 
-    /** Değerleri kök stildeki yerine sarar: Font için ['font' => $array]. */
+    /** Wraps values into their place in the root style: ['font' => $array] for Font. */
     public function getStyleArray($array)
     {
         foreach (array_reverse($this->path) as $key) {
@@ -112,7 +112,7 @@ abstract class PHPExcel_Style_Supervisor
         return $this;
     }
 
-    /** Hücre aralığına mı bağlı? */
+    /** Is it attached to a range of cells? */
     public function getIsSupervisor()
     {
         return $this->store instanceof RangeStyle;
@@ -143,7 +143,7 @@ abstract class PHPExcel_Style_Supervisor
         return md5(serialize($this->export()) . static::class);
     }
 
-    /** Kopya, kaynağın o anki değerlerini alır ve hücreden bağımsızlaşır. */
+    /** A clone takes the current values of the source and becomes independent of the cell. */
     public function __clone()
     {
         $conditional = $this->store instanceof ArrayStyle && $this->store->conditional;
@@ -197,7 +197,8 @@ class PHPExcel_Style extends PHPExcel_Style_Supervisor implements PHPExcel_IComp
 
     /**
      * ['font' => [...], 'fill' => [...], 'borders' => [...], 'alignment' => [...], 'numberformat' => [...],
-     * 'protection' => [...]]. Aralıkta 'outline' dış çerçeveye, 'inside' iç çizgilere uygulanır.
+     * 'protection' => [...]]. For a range, 'outline' applies to the outer border and 'inside' to the inner
+     * lines.
      */
     public function applyFromArray($pStyles = null, $pAdvanced = true)
     {
@@ -244,7 +245,7 @@ class PHPExcel_Style extends PHPExcel_Style_Supervisor implements PHPExcel_IComp
         return $this->get('quotePrefix');
     }
 
-    /** İçerik "=" ile başlasa da metin olarak kalsın. */
+    /** The content stays text even if it starts with "=". */
     public function setQuotePrefix($pValue)
     {
         return $this->set('quotePrefix', (bool) $pValue);
@@ -297,7 +298,7 @@ class PHPExcel_Style_Color extends PHPExcel_Style_Supervisor implements PHPExcel
 
     protected const BRANCH = ['color'];
 
-    /** Excel'in 1-56 numaralı palet renkleri */
+    /** Excel's palette colors with the numbers 1-56 */
     private const PALETTE = [
         1 => 'FF000000', 'FFFFFFFF', 'FFFF0000', 'FF00FF00', 'FF0000FF', 'FFFFFF00', 'FFFF00FF', 'FF00FFFF',
         'FF800000', 'FF008000', 'FF000080', 'FF808000', 'FF800080', 'FF008080', 'FFC0C0C0', 'FF808080',
@@ -369,7 +370,7 @@ class PHPExcel_Style_Color extends PHPExcel_Style_Supervisor implements PHPExcel
         return self::component($RGB, 4, $hex);
     }
 
-    /** @param float $adjustPercentage -1 (siyaha) ile 1 (beyaza) arası */
+    /** @param float $adjustPercentage from -1 (towards black) to 1 (towards white) */
     public static function changeBrightness($hex, $adjustPercentage)
     {
         $result = strlen($hex) === 8 ? substr($hex, 0, 2) : '';
@@ -463,7 +464,7 @@ class PHPExcel_Style_Font extends PHPExcel_Style_Supervisor implements PHPExcel_
         return $this->get('underline');
     }
 
-    /** @param string|bool $pValue true: tek çizgi */
+    /** @param string|bool $pValue true: single underline */
     public function setUnderline($pValue = self::UNDERLINE_NONE)
     {
         if (!is_string($pValue)) {
@@ -600,19 +601,19 @@ class PHPExcel_Style_Borders extends PHPExcel_Style_Supervisor implements PHPExc
         return $this->border('diagonal');
     }
 
-    /** Aralıktaki her hücrenin dört kenarı. */
+    /** All four edges of every cell in the range. */
     public function getAllBorders()
     {
         return $this->border('allborders');
     }
 
-    /** Aralığın dış çerçevesi. */
+    /** The outline of the range. */
     public function getOutline()
     {
         return $this->border('outline');
     }
 
-    /** Aralığın içindeki çizgiler. */
+    /** The lines inside the range. */
     public function getInside()
     {
         return $this->border('inside');
@@ -658,7 +659,7 @@ class PHPExcel_Style_Border extends PHPExcel_Style_Supervisor implements PHPExce
 
     protected const BRANCH = ['borders', 'left'];
 
-    /** Toplu kenarlıklar yalnızca yazılır; okurken sol kenar gösterilir. */
+    /** Collective borders can only be written; reading them gives the left edge. */
     public function export(): array
     {
         $values = parent::export();
@@ -671,7 +672,7 @@ class PHPExcel_Style_Border extends PHPExcel_Style_Supervisor implements PHPExce
         return $this->get('style');
     }
 
-    /** @param string|bool $pValue true: orta kalınlıkta çizgi */
+    /** @param string|bool $pValue true: a line of medium thickness */
     public function setBorderStyle($pValue = self::BORDER_NONE)
     {
         if (is_bool($pValue)) {
@@ -740,7 +741,7 @@ class PHPExcel_Style_Alignment extends PHPExcel_Style_Supervisor implements PHPE
         return $this->get('rotation');
     }
 
-    /** -90 ile 90 derece arası; 255 ya da -165 harfleri alt alta dizer. */
+    /** From -90 to 90 degrees; 255 or -165 stacks the letters vertically. */
     public function setTextRotation($pValue = 0)
     {
         return $this->set('rotation', $pValue == 255 ? -165 : (int) $pValue);
@@ -854,7 +855,7 @@ class PHPExcel_Style_NumberFormat extends PHPExcel_Style_Supervisor implements P
 
     protected const BRANCH = ['numberformat'];
 
-    /** Excel'in numarayla andığı yerleşik biçimler (ECMA-376 18.8.30) */
+    /** Built-in formats that Excel refers to by number (ECMA-376 18.8.30) */
     private const BUILT_IN = [
         0 => 'General', 1 => '0', 2 => '0.00', 3 => '#,##0', 4 => '#,##0.00', 9 => '0%', 10 => '0.00%', 11 => '0.00E+00',
         12 => '# ?/?', 13 => '# ??/??', 14 => 'm/d/yyyy', 15 => 'd-mmm-yy', 16 => 'd-mmm', 17 => 'mmm-yy', 18 => 'h:mm AM/PM',
@@ -873,7 +874,7 @@ class PHPExcel_Style_NumberFormat extends PHPExcel_Style_Supervisor implements P
         return $this->set('code', $pValue == '' ? self::FORMAT_GENERAL : (string) $pValue);
     }
 
-    /** Biçimin yerleşik numarası; yerleşik değilse false. */
+    /** Built-in number of the format; false if it is not built in. */
     public function getBuiltInFormatCode()
     {
         return self::builtInFormatCodeIndex((string) $this->getFormatCode());
@@ -895,9 +896,10 @@ class PHPExcel_Style_NumberFormat extends PHPExcel_Style_Supervisor implements P
     }
 
     /**
-     * Sayıyı biçim koduna göre metne çevirir. Sayı olmayan değerler ve "General" olduğu gibi döner.
+     * Converts a number to text according to a format code. Values that are not numbers, and "General", are
+     * returned as they are.
      *
-     * @param callable|null $callBack ($metin, $kod) alıp son metni verir
+     * @param callable|null $callBack receives ($text, $code) and returns the final text
      */
     public static function toFormattedString($value = '0', $format = self::FORMAT_GENERAL, $callBack = null)
     {
@@ -917,7 +919,7 @@ class PHPExcel_Style_NumberFormat extends PHPExcel_Style_Supervisor implements P
     }
 }
 
-/** Koşullu biçimlendirme kuralı. */
+/** Conditional formatting rule. */
 class PHPExcel_Style_Conditional implements PHPExcel_IComparable
 {
     const CONDITION_NONE = 'none';
@@ -938,7 +940,7 @@ class PHPExcel_Style_Conditional implements PHPExcel_IComparable
     const OPERATOR_NOTCONTAINS = 'notContains';
     const OPERATOR_BETWEEN = 'between';
 
-    /** Metin kuralları: işleç → motordaki kural türü */
+    /** Text rules: operator → rule type in the engine */
     private const TEXT_RULES = [
         self::OPERATOR_CONTAINSTEXT => 'containsText', self::OPERATOR_NOTCONTAINS => 'notContainsText',
         self::OPERATOR_BEGINSWITH => 'beginsWith', self::OPERATOR_ENDSWITH => 'endsWith',
@@ -959,7 +961,7 @@ class PHPExcel_Style_Conditional implements PHPExcel_IComparable
     /** @var PHPExcel_Style */
     private $style;
 
-    /** @var array dosyadan okunan, bu sınıfın göstermediği özellikler (renk ölçeği, simge kümesi...) */
+    /** @var array properties read from the file that this class does not expose (color scale, icon set...) */
     private $extra = [];
 
     public function __construct()
@@ -1052,7 +1054,7 @@ class PHPExcel_Style_Conditional implements PHPExcel_IComparable
         return $this->condition;
     }
 
-    /** @param string|string[] $pValue "=" olmadan formüller; "between" için iki tane */
+    /** @param string|string[] $pValue formulas without "="; two of them for "between" */
     public function setConditions($pValue)
     {
         $this->condition = is_array($pValue) ? array_values($pValue) : [$pValue];

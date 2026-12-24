@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.15)
 project(sharpexcel VERSION 1.0.0 LANGUAGES CXX)
 
 if(CMAKE_SIZEOF_VOID_P LESS 8)
-    message(FATAL_ERROR "sharpexcel 64 bit hedef ister")
+    message(FATAL_ERROR "sharpexcel needs a 64-bit target")
 endif()
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
@@ -11,13 +11,13 @@ else()
     set(SHARPEXCEL_TOPLEVEL OFF)
 endif()
 
-option(SHARPEXCEL_BUILD_TESTS "Testleri derle" ${SHARPEXCEL_TOPLEVEL})
-option(SHARPEXCEL_BUILD_EXAMPLES "Örnekleri derle" ${SHARPEXCEL_TOPLEVEL})
-option(SHARPEXCEL_SANITIZE "Address ve UB sanitizer ile derle (GCC/Clang)" OFF)
-option(SHARPEXCEL_HARDEN "Standart kitaplığın sınır denetimleri açık kalsın: gözden kaçmış bir taşma belleği bozmak yerine süreci durdurur" ON)
+option(SHARPEXCEL_BUILD_TESTS "Build the tests" ${SHARPEXCEL_TOPLEVEL})
+option(SHARPEXCEL_BUILD_EXAMPLES "Build the examples" ${SHARPEXCEL_TOPLEVEL})
+option(SHARPEXCEL_SANITIZE "Build with the address and UB sanitizers (GCC/Clang)" OFF)
+option(SHARPEXCEL_HARDEN "Keep the bounds checks of the standard library on: an overflow that was missed stops the process instead of corrupting memory" ON)
 
 if(SHARPEXCEL_TOPLEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE Release CACHE STRING "Derleme türü" FORCE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
 file(GLOB_RECURSE SHARPEXCEL_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
@@ -32,12 +32,12 @@ target_include_directories(sharpexcel
 set_target_properties(sharpexcel PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 if(MSVC)
-    # Kaynaklar UTF-8; /utf-8 olmadan Türkçe karakterler bozulur.
+    # The sources are UTF-8; without /utf-8, non-ASCII characters would be garbled.
     target_compile_options(sharpexcel PUBLIC /utf-8 PRIVATE /W4 /bigobj)
     target_compile_definitions(sharpexcel PRIVATE NOMINMAX _USE_MATH_DEFINES)
 else()
     target_compile_options(sharpexcel PRIVATE -Wall -Wextra -Wpedantic -Wshadow
-        # GCC 12+ std::variant için yanlış alarm veriyor.
+        # GCC 12+ gives false alarms for std::variant.
         $<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>)
 endif()
 

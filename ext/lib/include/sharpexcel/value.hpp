@@ -1,4 +1,4 @@
-// Hücrede saklanabilen değerler.
+// Values that can be stored in a cell.
 #pragma once
 
 #include <cstddef>
@@ -25,20 +25,20 @@ std::optional<ErrorCode> parseErrorText(std::string_view text) noexcept;
 
 enum class DataType : std::uint8_t { Null, Number, Boolean, String, Error, RichText, Formula };
 
-/// Parçaları farklı yazı tipinde olabilen metin.
+/// Text whose parts can have different fonts.
 class RichText {
 public:
     struct Run {
         std::string text;
-        std::optional<Font> font;  ///< boşsa hücrenin yazı tipi kullanılır
+        std::optional<Font> font;  ///< the cell's font is used if empty
     };
 
     RichText() = default;
     explicit RichText(std::string text) { addText(std::move(text)); }
 
     RichText& addText(std::string text);
-    /// Biçimli parça ekler; dönen yazı tipi sonradan değiştirilebilir:
-    /// rt.addRun("önemli").bold = true;
+    /// Appends a formatted run; the returned font can be changed later:
+    /// rt.addRun("important").bold = true;
     Font& addRun(std::string text, Font font = {});
 
     const std::deque<Run>& runs() const noexcept { return runs_; }
@@ -53,10 +53,10 @@ private:
 
 class CellValue;
 
-/// Değişmez ve paylaşılan metin: aynı metni gösteren binlerce hücre tek kopyayı kullanır.
+/// Immutable, shared text: thousands of cells showing the same text use a single copy.
 using SharedText = std::shared_ptr<const std::string>;
 
-/// Formül metni ("=" olmadan) ve dosyadan okunan ya da hesaplanan son sonuç.
+/// Formula text (without "=") and the last result, read from the file or calculated.
 struct Formula {
     using Result = std::variant<std::monostate, double, bool, std::string, ErrorCode>;
 
@@ -67,7 +67,7 @@ struct Formula {
 
     std::string text;
     Result cached;
-    std::optional<CellRange> arrayRange;  ///< dizi formülüyse {=...} kapladığı alan
+    std::optional<CellRange> arrayRange;  ///< the area covered, if it is an array formula {=...}
 };
 
 class CellValue {
@@ -95,7 +95,7 @@ public:
     bool isRichText() const noexcept { return type() == DataType::RichText; }
     bool isFormula() const noexcept { return type() == DataType::Formula; }
 
-    // Tür uymuyorsa Exception fırlatır; dönüşümlü okuma için toNumber()/toString() var.
+    // Throws Exception if the type does not match; use toNumber()/toString() to convert.
     double number() const;
     bool boolean() const;
     const std::string& string() const;
@@ -104,9 +104,9 @@ public:
     const RichText& richText() const;
     const Formula& formula() const;
 
-    /// Sayı, mantıksal ya da sayı içeren metin; değilse fallback.
+    /// Number, boolean or text containing a number; otherwise fallback.
     double toNumber(double fallback = 0) const noexcept;
-    /// Biçimsiz metin karşılığı. Formülde "=..." döner.
+    /// Unformatted text. "=..." for a formula.
     std::string toString() const;
 
     friend bool operator==(const CellValue& a, const CellValue& b) noexcept;
@@ -121,7 +121,7 @@ private:
         data_;
 };
 
-/// Satır öncelikli iki boyutlu değer dizisi (toArray sonucu, kullanıcı fonksiyonu girdisi).
+/// Two-dimensional array of values in row-major order (result of toArray, input of custom functions).
 struct CellArray {
     std::uint32_t rows = 0;
     std::uint32_t columns = 0;
@@ -131,7 +131,7 @@ struct CellArray {
     CellArray(std::uint32_t r, std::uint32_t c)
         : rows(r), columns(c), values(static_cast<std::size_t>(r) * c) {}
 
-    /// 0'dan başlayan dizinler.
+    /// Indexes start at 0.
     CellValue& at(std::uint32_t row, std::uint32_t column) {
         return values.at(static_cast<std::size_t>(row) * columns + column);
     }

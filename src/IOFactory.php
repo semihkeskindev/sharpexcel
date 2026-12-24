@@ -3,13 +3,13 @@
 use SharpExcel\Compat\Book;
 use SharpExcel\Compat\Files;
 
-/** Dosya türüne göre okuyucu ve yazıcı seçer. */
+/** Selects the reader and writer for a file type. */
 class PHPExcel_IOFactory
 {
-    /** Motorun verdiği tür → PHPExcel okuyucusu */
+    /** Type reported by the engine → PHPExcel reader */
     private const READERS = ['Xlsx' => 'Excel2007', 'Xls' => 'Excel5', 'Ods' => 'OOCalc', 'Csv' => 'CSV', 'Html' => 'HTML'];
 
-    /** @var array[] kendi okuyucu ve yazıcılarını eklemek için; {0} tür adının yeridir */
+    /** @var array[] for adding your own readers and writers; {0} is the place of the type name */
     private static $searchLocations = [
         ['type' => 'IWriter', 'path' => 'PHPExcel/Writer/{0}.php', 'class' => 'PHPExcel_Writer_{0}'],
         ['type' => 'IReader', 'path' => 'PHPExcel/Reader/{0}.php', 'class' => 'PHPExcel_Reader_{0}'],
@@ -33,7 +33,10 @@ class PHPExcel_IOFactory
         self::$searchLocations[] = ['type' => $type, 'path' => $location, 'class' => $classname];
     }
 
-    /** Tür adı kullanıcıdan gelebilir: yalnızca harf, rakam ve alt çizgi, yalnızca beklenen arayüz. */
+    /**
+     * The type name may come from the user: letters, digits and underscores only, and only the expected
+     * interface.
+     */
     private static function findClass(string $kind, string $type, string $interface): ?string
     {
         if (!preg_match('/^\w+$/D', $type)) {
@@ -51,7 +54,7 @@ class PHPExcel_IOFactory
         return null;
     }
 
-    /** @param string $writerType "Excel2007", "Excel5", "OpenDocument", "CSV", "HTML" ya da "PDF" */
+    /** @param string $writerType "Excel2007", "Excel5", "OpenDocument", "CSV", "HTML" or "PDF" */
     public static function createWriter(PHPExcel $phpExcel, $writerType = '')
     {
         $class = self::findClass('IWriter', (string) $writerType, PHPExcel_Writer_IWriter::class);
@@ -62,7 +65,7 @@ class PHPExcel_IOFactory
         return new $class($phpExcel);
     }
 
-    /** @param string $readerType "Excel2007", "Excel5", "OOCalc", "CSV", "HTML" ya da "Excel2003XML" */
+    /** @param string $readerType "Excel2007", "Excel5", "OOCalc", "CSV", "HTML" or "Excel2003XML" */
     public static function createReader($readerType = '')
     {
         $class = self::findClass('IReader', (string) $readerType, PHPExcel_Reader_IReader::class);
@@ -78,7 +81,7 @@ class PHPExcel_IOFactory
         return self::loadString(Files::read((string) $pFilename));
     }
 
-    /** Dosya yerine içeriğinden okur; türünü içerikten bulur. */
+    /** Reads from the content instead of a file; detects the type from the content. */
     public static function loadString(string $data): PHPExcel
     {
         return self::createReader(self::identifyData($data))->loadString($data);
@@ -89,7 +92,7 @@ class PHPExcel_IOFactory
         return self::identifyData(Files::read((string) $pFilename));
     }
 
-    /** İçeriğe bakar; uzantıya güvenmez. */
+    /** Looks at the content; does not trust the extension. */
     public static function identifyData(string $data): string
     {
         $start = ltrim(substr($data, 0, 4096), "\xEF\xBB\xBF \t\r\n");

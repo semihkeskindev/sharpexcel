@@ -3,7 +3,7 @@
 use SharpExcel\Compat\Coordinates;
 use SharpExcel\Compat\Values;
 
-/** Kâğıt, yön, ölçek, yazdırma alanı ve yinelenen başlıklar. */
+/** Paper, orientation, scale, print area and repeated titles. */
 class PHPExcel_Worksheet_PageSetup
 {
     use Values;
@@ -93,7 +93,7 @@ class PHPExcel_Worksheet_PageSetup
     {
     }
 
-    /** Hiç ayarlanmadıysa PHPExcel'in varsayılanı (Letter) döner; dosyaya kâğıt boyu yazılmaz. */
+    /** If it was never set, PHPExcel's default (Letter) is returned; no paper size is written to the file. */
     public function getPaperSize()
     {
         return $this->values['paperSize'] ?: self::PAPERSIZE_LETTER;
@@ -146,7 +146,7 @@ class PHPExcel_Worksheet_PageSetup
         return $this->values['fitToHeight'];
     }
 
-    /** 0: o yönde sınırsız sayfa. */
+    /** 0: no page limit in that direction. */
     public function setFitToHeight($pValue = 1, $pUpdate = true)
     {
         if ($pUpdate) {
@@ -175,7 +175,7 @@ class PHPExcel_Worksheet_PageSetup
         return $this->values['repeatColumns'] !== null;
     }
 
-    /** ["A", "C"]; ayarlanmadıysa ["", ""] */
+    /** ["A", "C"]; ["", ""] if not set */
     public function getColumnsToRepeatAtLeft()
     {
         $columns = $this->values['repeatColumns'];
@@ -198,7 +198,7 @@ class PHPExcel_Worksheet_PageSetup
         return $this->values['repeatRows'] !== null;
     }
 
-    /** [1, 3]; ayarlanmadıysa [0, 0] */
+    /** [1, 3]; [0, 0] if not set */
     public function getRowsToRepeatAtTop()
     {
         return $this->values['repeatRows'] ?? [0, 0];
@@ -234,7 +234,7 @@ class PHPExcel_Worksheet_PageSetup
         return $this->set('verticalCentered', (bool) $value);
     }
 
-    /** @param int $index 0: hepsi ("A1:B5,D1:E5"), 1'den başlayarak tek tek alanlar */
+    /** @param int $index 0: all of them ("A1:B5,D1:E5"), from 1 on: the individual areas */
     public function getPrintArea($index = 0)
     {
         $areas = $this->values['printArea'];
@@ -261,7 +261,10 @@ class PHPExcel_Worksheet_PageSetup
         return $this->set('printArea', $index == 0 ? [] : array_values($areas));
     }
 
-    /** @param int $index 0: tüm alanların yerine; pozitif: o sıradaki alan; negatif: sondan */
+    /**
+     * @param int $index 0: instead of all areas; positive: the area at that position; negative: counted from
+     *     the end
+     */
     public function setPrintArea($value, $index = 0, $method = self::SETPRINTRANGE_OVERWRITE)
     {
         if (strpos((string) $value, '!') !== false) {
@@ -329,7 +332,7 @@ class PHPExcel_Worksheet_PageSetup
     }
 }
 
-/** Kenar boşlukları (inç). */
+/** Margins (inches). */
 class PHPExcel_Worksheet_PageMargins
 {
     use Values;
@@ -402,7 +405,7 @@ class PHPExcel_Worksheet_PageMargins
     }
 }
 
-/** Üst ve alt bilgi. &L sol, &C orta, &R sağ, &P sayfa no, &N toplam sayfa, &D tarih, &A sayfa adı. */
+/** Header and footer. &L left, &C center, &R right, &P page number, &N page count, &D date, &A sheet name. */
 class PHPExcel_Worksheet_HeaderFooter
 {
     use Values;
@@ -426,7 +429,7 @@ class PHPExcel_Worksheet_HeaderFooter
     /** @var bool */
     private $alignWithMargins = true;
 
-    /** @var PHPExcel_Worksheet_HeaderFooterDrawing[] yalnızca saklanır, dosyaya yazılmaz */
+    /** @var PHPExcel_Worksheet_HeaderFooterDrawing[] only stored, not written to the file */
     private $images = [];
 
     public function __construct()
@@ -567,7 +570,7 @@ class PHPExcel_Worksheet_HeaderFooter
     }
 }
 
-/** Yakınlaştırma ve görünüm biçimi. */
+/** Zoom and view mode. */
 class PHPExcel_Worksheet_SheetView
 {
     use Values;
@@ -627,8 +630,8 @@ class PHPExcel_Worksheet_SheetView
 }
 
 /**
- * Sayfa koruması. setSheet(true) korumayı açar; diğer ayarlarda true, o işlemi yasaklar.
- * Parola düzenlemeyi engeller, içeriği şifrelemez.
+ * Sheet protection. setSheet(true) turns protection on; for the other settings true forbids the operation.
+ * The password prevents editing; it does not encrypt the content.
  */
 class PHPExcel_Worksheet_Protection
 {
@@ -810,7 +813,7 @@ class PHPExcel_Worksheet_Protection
         return $this->set('selectUnlockedCells', (bool) $pValue);
     }
 
-    /** Parolanın 16 bitlik özeti. */
+    /** 16-bit hash of the password. */
     public function getPassword()
     {
         return $this->values['password'];
@@ -822,16 +825,16 @@ class PHPExcel_Worksheet_Protection
     }
 }
 
-/** Satır ve sütun özelliklerinin ortak bölümü; sayfaya bağlıysa değerler motorda durur. */
+/** What row and column properties have in common; if attached to a sheet, the values live in the engine. */
 abstract class PHPExcel_Worksheet_Dimension
 {
     /** @var PHPExcel_Worksheet|null */
     protected $worksheet;
 
-    /** @var int|null 1'den başlayan sıra; null sayfanın varsayılanı */
+    /** @var int|null number starting at 1; null is the default of the sheet */
     protected $index;
 
-    /** @var array sayfaya bağlı değilken */
+    /** @var array while not attached to a sheet */
     protected $values = [];
 
     public function __construct($initialValue = null)
@@ -884,7 +887,7 @@ abstract class PHPExcel_Worksheet_Dimension
         return $this->get('outlineLevel', 0);
     }
 
-    /** Gruplama düzeyi: 0-7 */
+    /** Outline level: 0-7 */
     public function setOutlineLevel($pValue)
     {
         if ($pValue < 0 || $pValue > 7) {
@@ -960,7 +963,7 @@ class PHPExcel_Worksheet_RowDimension extends PHPExcel_Worksheet_Dimension
         return $this;
     }
 
-    /** Punto; -1 otomatik */
+    /** Points; -1 is automatic */
     public function getRowHeight()
     {
         return $this->get('height', -1);
@@ -971,13 +974,13 @@ class PHPExcel_Worksheet_RowDimension extends PHPExcel_Worksheet_Dimension
         return $this->set('height', (float) $pValue);
     }
 
-    /** Varsayılan satır yüksekliğinde: ayarlanmayan satırlar gizli mi? */
+    /** For the default row height: are the rows that were not set hidden? */
     public function getZeroHeight()
     {
         return $this->values['zeroHeight'] ?? false;
     }
 
-    /** Yalnızca saklanır, dosyaya yazılmaz. */
+    /** Only stored, not written to the file. */
     public function setZeroHeight($pValue = false)
     {
         $this->values['zeroHeight'] = (bool) $pValue;
@@ -1023,7 +1026,7 @@ class PHPExcel_Worksheet_ColumnDimension extends PHPExcel_Worksheet_Dimension
         return $this;
     }
 
-    /** Karakter genişliği; -1 varsayılan */
+    /** Width in characters; -1 is the default */
     public function getWidth()
     {
         return $this->get('width', -1);
@@ -1039,7 +1042,7 @@ class PHPExcel_Worksheet_ColumnDimension extends PHPExcel_Worksheet_Dimension
         return $this->get('autoSize', false);
     }
 
-    /** Genişlik, dosya yazılırken içeriğe göre hesaplanır. */
+    /** The width is calculated from the content when the file is written. */
     public function setAutoSize($pValue = false)
     {
         return $this->set('autoSize', (bool) $pValue);

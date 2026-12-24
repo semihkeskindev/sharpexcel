@@ -7,16 +7,16 @@ interface PHPExcel_Writer_IWriter
     public function save($pFilename = null);
 }
 
-/** Yazıcıların ortak ayarları. */
+/** Settings shared by the writers. */
 abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
 {
-    /** Motordaki biçim adı */
+    /** Name of the format in the engine */
     protected const FORMAT = '';
 
     /** @var PHPExcel */
     protected $phpExcel;
 
-    /** @var bool|null null: hiç ayarlanmadı, grafikler yazılır */
+    /** @var bool|null null: never set, charts are written */
     protected $includeCharts;
 
     /** @var bool */
@@ -38,7 +38,7 @@ abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
         return (bool) $this->includeCharts;
     }
 
-    /** Grafikler varsayılan olarak yazılır; açıkça false verilirse yazılmaz. */
+    /** Charts are written by default; they are left out only if false is given explicitly. */
     public function setIncludeCharts($pValue = false)
     {
         $this->includeCharts = (bool) $pValue;
@@ -51,7 +51,7 @@ abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
         return $this->preCalculateFormulas;
     }
 
-    /** false: formül sonuçları dosyaya yazılmaz, Excel açılışta hesaplar. */
+    /** false: formula results are not written to the file, Excel calculates them on opening. */
     public function setPreCalculateFormulas($pValue = true)
     {
         $this->preCalculateFormulas = (bool) $pValue;
@@ -64,7 +64,7 @@ abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
         return $this->useDiskCaching;
     }
 
-    /** Dosya bellekte hazırlanır; bu ayar yalnızca saklanır. */
+    /** The file is prepared in memory; this setting is only stored. */
     public function setUseDiskCaching($pValue = false, $pDirectory = null)
     {
         $this->useDiskCaching = (bool) $pValue;
@@ -99,13 +99,13 @@ abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
         return $this;
     }
 
-    /** Motorun yazma seçenekleri. */
+    /** Write options for the engine. */
     protected function options(): array
     {
         return ['calculate' => $this->preCalculateFormulas];
     }
 
-    /** Dosyanın içeriği: veritabanına, e-postaya ya da HTTP yanıtına doğrudan koymak için. */
+    /** The content of the file: to put it directly into a database, an e-mail or an HTTP response. */
     public function toString(): string
     {
         $excel = $this->getPHPExcel();
@@ -132,7 +132,7 @@ abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
         return $excel;
     }
 
-    /** @param string $pFilename dosya yolu ya da "php://output" */
+    /** @param string $pFilename a file path or "php://output" */
     public function save($pFilename = null)
     {
         Files::write((string) $pFilename, $this->toString());
@@ -152,7 +152,7 @@ class PHPExcel_Writer_Excel2007 extends PHPExcel_Writer_Abstract implements PHPE
         return $this->office2003Compatibility;
     }
 
-    /** Yalnızca saklanır. */
+    /** Only stored. */
     public function setOffice2003Compatibility($pValue = false)
     {
         $this->office2003Compatibility = (bool) $pValue;
@@ -161,7 +161,7 @@ class PHPExcel_Writer_Excel2007 extends PHPExcel_Writer_Abstract implements PHPE
     }
 }
 
-/** .xls: en çok 65.536 satır ve 256 sütun. Grafikler yazılmaz. */
+/** .xls: at most 65,536 rows and 256 columns. Charts are not written. */
 class PHPExcel_Writer_Excel5 extends PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
 {
     protected const FORMAT = 'Xls';
@@ -260,7 +260,7 @@ class PHPExcel_Writer_CSV extends PHPExcel_Writer_Abstract implements PHPExcel_W
         return $this->useBOM;
     }
 
-    /** Excel'in Türkçe karakterleri doğru açması için. */
+    /** So that Excel shows non-ASCII characters correctly. */
     public function setUseBOM($pValue = false)
     {
         $this->useBOM = (bool) $pValue;
@@ -285,7 +285,7 @@ class PHPExcel_Writer_CSV extends PHPExcel_Writer_Abstract implements PHPExcel_W
         return $this->excelCompatibility;
     }
 
-    /** BOM, "sep=;" satırı, noktalı virgül ve CRLF ile yazar. */
+    /** Writes with a BOM, a "sep=;" line, semicolons and CRLF. */
     public function setExcelCompatibility($pValue = false)
     {
         $this->excelCompatibility = (bool) $pValue;
@@ -306,8 +306,8 @@ class PHPExcel_Writer_CSV extends PHPExcel_Writer_Abstract implements PHPExcel_W
     }
 
     /**
-     * Formül enjeksiyonuna karşı: = + - @ ile başlayan metinlerin başına tek tırnak koyar.
-     * Kullanıcıdan gelen verileri Excel'de açılacak CSV'ye yazarken açın.
+     * Against formula injection: puts an apostrophe before text starting with = + - @.
+     * Turn it on when writing data that comes from users to a CSV that will be opened in Excel.
      */
     public function setEscapeFormulas(bool $on = true): self
     {
@@ -365,7 +365,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return $this->generateSheetNavigationBlock;
     }
 
-    /** Yalnızca saklanır; sayfalar başlıklarıyla alt alta yazılır. */
+    /** Only stored; the sheets are written below each other with their titles. */
     public function setGenerateSheetNavigationBlock($pValue = true)
     {
         $this->generateSheetNavigationBlock = (bool) $pValue;
@@ -378,7 +378,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return $this->imagesRoot;
     }
 
-    /** Resimler her zaman HTML'in içine gömülür; bu ayar yalnızca saklanır. */
+    /** Pictures are always embedded in the HTML; this setting is only stored. */
     public function setImagesRoot($pValue = '.')
     {
         $this->imagesRoot = $pValue;
@@ -410,7 +410,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return $this;
     }
 
-    /** Belgenin verilen iki etiket arasındaki bölümü. */
+    /** The part of the document between the two given tags. */
     private function between(string $from, string $to, bool $inclusive): string
     {
         $html = $this->toString();
@@ -430,7 +430,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return $pIncludeStyles ? $header : (string) preg_replace('~<style.*?</style>\s*~s', '', $header);
     }
 
-    /** Yalnızca tablolar; stiller generateStyles() ile alınır. */
+    /** Only the tables; get the styles with generateStyles(). */
     public function generateSheetData()
     {
         return $this->between('<body>', '</body>', false);
@@ -446,7 +446,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return $this->between('<style>', '</style>', (bool) $generateSurroundingHTML);
     }
 
-    /** @return array<string, array<string, string>> seçici → [özellik → değer] */
+    /** @return array<string, array<string, string>> selector → [property → value] */
     public function buildCSS($generateSurroundingHTML = true)
     {
         $css = [];
@@ -466,7 +466,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
         return "</body>\n</html>\n";
     }
 
-    /** Biçim kodundaki [Red] gibi rengi metne uygular. */
+    /** Applies a color from the format code, such as [Red], to the text. */
     public function formatColor($pValue, $pFormat)
     {
         $color = preg_match('/^\[(Black|Blue|Cyan|Green|Magenta|Red|White|Yellow)\]/i', $pFormat, $m) ? strtolower($m[1]) : null;

@@ -136,13 +136,13 @@ bool isAscii(std::string_view s) noexcept {
 bool isValidUtf8(std::string_view s) noexcept {
     for (std::size_t i = 0; i < s.size();) {
         const std::size_t at = i;
-        // Metinde gerçekten yazılı bir U+FFFD (EF BF BD) hata sayılmaz.
+        // A U+FFFD that is really written in the text (EF BF BD) does not count as an error.
         if (decodeUtf8(s, i) == 0xFFFD && s.substr(at, 3) != "\xEF\xBF\xBD") return false;
     }
     return true;
 }
 
-// --- Büyük/küçük harf ----------------------------------------------------------
+// --- Upper and lower case ------------------------------------------------------
 
 char32_t toUpper(char32_t c) noexcept {
     if (c < 0x80) return (c >= 'a' && c <= 'z') ? c - 32 : c;
@@ -246,7 +246,7 @@ bool iequals(std::string_view a, std::string_view b) noexcept {
 
 namespace {
 
-/// Küçük harfe çevrilmiş aksanlı Latin harfinin temel harfi. Diğerleri olduğu gibi döner.
+/// Base letter of an accented Latin letter that is already in lower case. Others are returned unchanged.
 char32_t baseLetter(char32_t c) noexcept {
     if (c == 0xDF) return 's';
     if (c < 0xE0 || c > 0x17F || c == 0xF7) return c;
@@ -278,7 +278,7 @@ int compare(std::string_view a, std::string_view b) noexcept {
     return accent;
 }
 
-// --- Genel ---------------------------------------------------------------------
+// --- General -------------------------------------------------------------------
 
 std::string_view trim(std::string_view s) noexcept {
     const auto space = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
@@ -305,7 +305,7 @@ std::string replaceAll(std::string s, std::string_view from, std::string_view to
     if (from.empty()) return s;
     std::size_t at = s.find(from);
     if (at == std::string::npos) return s;
-    // Yerinde değiştirmek her eşleşmede kalanı kaydırırdı; uzun metinde karesel sürerdi.
+    // Replacing in place would shift the rest at every match, which is quadratic for long text.
     std::string out;
     out.reserve(s.size());
     std::size_t copied = 0;
@@ -318,7 +318,7 @@ std::string replaceAll(std::string s, std::string_view from, std::string_view to
     return out;
 }
 
-// --- Sayılar ---------------------------------------------------------------------
+// --- Numbers ---------------------------------------------------------------------
 
 #if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
 #define SHARPEXCEL_FLOAT_CHARCONV 1
@@ -326,10 +326,10 @@ std::string replaceAll(std::string s, std::string_view from, std::string_view to
 
 namespace {
 
-/// Bundan uzun "sayılar" metin sayılır; double'ın en uzun tam açılımı 1074 basamaktır.
+/// "Numbers" longer than this are treated as text; the longest full expansion of a double has 1074 digits.
 constexpr std::size_t kMaxNumberLength = 1100;
 
-/// Yalnızca [işaret] rakamlar [. rakamlar] [E işaret rakamlar] biçimini kabul eder.
+/// Accepts only [sign] digits [. digits] [E sign digits].
 bool looksNumeric(std::string_view s) noexcept {
     std::size_t i = 0;
     if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
@@ -359,7 +359,7 @@ std::optional<double> parseNumber(std::string_view s) noexcept {
     double value = 0;
     const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
     if (result.ec == std::errc::result_out_of_range) {
-        // Alt taşma sıfıra gider; üst taşma sayı olarak kabul edilmez.
+        // Underflow goes to zero; overflow is not accepted as a number.
         const std::size_t e = s.find_first_of("eE");
         if (e != std::string_view::npos && e + 1 < s.size() && s[e + 1] == '-') return 0.0;
         return std::nullopt;
@@ -367,11 +367,11 @@ std::optional<double> parseNumber(std::string_view s) noexcept {
     if (result.ec != std::errc()) return std::nullopt;
     return value;
 #else
-    // strtod yerel ayarın ondalık ayracını bekler; noktayı ona çeviriyoruz.
+    // strtod expects the decimal separator of the current locale; convert the dot to it.
     char probe[8];
     std::snprintf(probe, sizeof probe, "%.1f", 0.5);
     const char point = probe[1];
-    char copy[kMaxNumberLength + 1];  // noexcept: burada bellek ayrılamaz
+    char copy[kMaxNumberLength + 1];  // noexcept: no memory may be allocated here
     std::replace_copy(s.begin(), s.end(), copy, '.', point);
     copy[s.size()] = '\0';
     char* end = nullptr;
@@ -485,7 +485,7 @@ std::string numberToText(double value) {
     return out + d.digits.substr(0, point) + "." + d.digits.substr(point);
 }
 
-// --- Kodlamalar --------------------------------------------------------------------
+// --- Encodings ---------------------------------------------------------------------
 
 namespace {
 

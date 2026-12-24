@@ -1,4 +1,4 @@
-// OpenDocument elektronik tablo (.ods) okuyucusu.
+// Reader for OpenDocument spreadsheets (.ods).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -22,7 +22,7 @@ namespace {
 
 using Event = xml::Reader::Event;
 
-/// "2.5cm", "0.75pt", "1in" → punto
+/// "2.5cm", "0.75pt", "1in" → points
 std::optional<double> points(std::string_view s) {
     std::size_t n = 0;
     while (n < s.size() && (text::isDigit(s[n]) || s[n] == '.' || s[n] == '-')) ++n;
@@ -46,7 +46,7 @@ std::optional<Color> colorOf(const std::string& s) {
     }
 }
 
-/// Belgedeki bir stil: yalnızca kendisinde yazılı özellikler; kalanı üst stilden gelir.
+/// A style in the document: only the properties written in it; the rest come from the parent style.
 struct RawStyle {
     std::string family, parent, dataStyle;
     std::map<std::string, std::string> properties;
@@ -54,7 +54,7 @@ struct RawStyle {
 
 struct NumberStyle {
     std::string code;
-    std::vector<std::pair<std::string, std::string>> maps;  ///< koşul, stil adı
+    std::vector<std::pair<std::string, std::string>> maps;  ///< condition, style name
 };
 
 std::string quoteLiteral(const std::string& s) {
@@ -105,7 +105,7 @@ public:
                 std::string formula = expression.empty() ? ods::fromOpenFormula("of:=[" + range + "]") : ods::fromOpenFormula(expression);
                 workbook->addDefinedName({name, formula});
             } catch (const Exception&) {
-                // Geçersiz ad atlanır.
+                // Invalid names are skipped.
             }
         }
         if (!dataOnly_) {
@@ -118,7 +118,7 @@ public:
     }
 
 private:
-    // --- Stiller ----------------------------------------------------------------------
+    // --- Styles -----------------------------------------------------------------------
 
     void readStyles(const std::string& xml) {
         xml::Reader r(xml);
@@ -134,7 +134,7 @@ private:
                 s.dataStyle = r.attr("style:data-style-name", "");
                 const int depth = r.depth();
                 while (r.nextChild(depth)) {
-                    // Özellik adları aileler arasında çakışmaz; hepsi tek tabloda toplanabilir.
+                    // Property names do not clash between families; all of them can go into one table.
                     static constexpr std::string_view kAttributes[] = {
                         "fo:background-color", "fo:border", "fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom", "style:diagonal-bl-tr",
                         "style:diagonal-tl-br", "style:vertical-align", "fo:wrap-option", "style:shrink-to-fit", "style:rotation-angle", "style:direction",
@@ -145,7 +145,7 @@ private:
                     if (r.name() == "table-cell-properties" || r.name() == "text-properties" || r.name() == "paragraph-properties" ||
                         r.name() == "table-column-properties" || r.name() == "table-row-properties" || r.name() == "table-properties") {
                         for (std::string_view a : kAttributes) {
-                            // Stil özellikleri kısadır; uzun değer her kullanımda yeniden kopyalanırdı.
+                            // Style properties are short; a long value would be copied again at every use.
                             if (auto value = r.attr(a); value && value->size() <= 256) s.properties[std::string(a)] = *value;
                         }
                     }
@@ -248,14 +248,14 @@ private:
         numbers_[name] = std::move(out);
     }
 
-    /// Koşullu parçaları Excel'in "pozitif;negatif;sıfır" bölümlerine birleştirir.
+    /// Merges conditional parts into Excel's "positive;negative;zero" sections.
     std::string formatCode(const std::string& name) const {
         const auto it = numbers_.find(name);
         if (it == numbers_.end()) return "General";
         std::string code;
         std::size_t used = 0;
         for (const auto& [condition, target] : it->second.maps) {
-            if (++used > 3) break;  // Excel biçiminde en çok üç koşullu bölüm olur
+            if (++used > 3) break;  // an Excel format has at most three conditional sections
             const auto part = numbers_.find(target);
             if (part == numbers_.end()) continue;
             const bool usual = condition == "value()>=0" || condition == "value()>0" || condition == "value()<0";
@@ -390,14 +390,14 @@ private:
         return it == p.end() ? "" : it->second;
     }
 
-    // --- Tablo ----------------------------------------------------------------------------
+    // --- Table ----------------------------------------------------------------------------
 
     void table(xml::Reader& r, Worksheet& sheet, const std::string& name, const WantsCell& wantsCell) {
         const std::string style = r.attr("table:style-name", "");
         if (property("table", style, "table:display") == "false") hidden_.push_back(&sheet);
         if (property("table", style, "style:writing-mode") == "rl-tb") sheet.rightToLeft = true;
         if (const std::string print = r.attr("table:print-ranges", ""); !print.empty() && !dataOnly_) {
-            // Aralıklar boşlukla ayrılır; tırnak içindeki boşluk sayfa adınındır.
+            // Ranges are separated by spaces; a space inside quotes belongs to the sheet name.
             std::vector<std::string> ranges(1);
             bool quoted = false;
             for (char c : print) {
@@ -420,7 +420,7 @@ private:
             if (event == Event::Eof || (event == Event::End && r.depth() < depth)) break;
             if (event != Event::Start) continue;
             const std::string_view tag = r.qualifiedName();
-            // Başlık ve grup kapları (table-header-rows, table-row-group...) saydamdır.
+            // Header and group containers (table-header-rows, table-row-group...) are transparent.
             if (tag == "table:table-column") {
                 const auto repeat = static_cast<std::uint32_t>(std::clamp(r.intAttr("table:number-columns-repeated", 1), 1, static_cast<int>(kMaxColumn)));
                 const std::string columnStyle = r.attr("table:style-name", ""), cellStyle = r.attr("table:default-cell-style-name", "");
@@ -429,7 +429,7 @@ private:
                 budget_.spend(repeat * std::uint64_t{32});
                 for (std::uint32_t i = 0; i < repeat && column <= kMaxColumn; ++i, ++column) {
                     if (columnStyles.size() < 1024) columnStyles.push_back(cellStyle);
-                    // Sayfa sonuna kadar uzanan varsayılan sütunları tek tek kaydetme.
+                    // Do not record the default columns up to the end of the sheet one by one.
                     if (dataOnly_ || (repeat > 256 && visible)) continue;
                     ColumnDimension& d = sheet.getColumnDimension(column);
                     if (width) d.width = std::round(*width * 4 / 3 / detail::maxDigitWidth(workbook_->getStyleByIndex(0).font) * 256) / 256;
@@ -461,13 +461,13 @@ private:
         const bool visible = r.attr("table:visibility", "visible") == "visible";
         struct Placed {
             std::uint32_t column;
-            std::size_t content;  ///< contents içindeki yeri; yinelenen hücreler aynı içeriği gösterir
+            std::size_t content;  ///< position in contents; repeated cells show the same content
         };
         std::vector<CellContent> contents;
         std::vector<Placed> cells;
         bool hasContent = false;
         std::uint32_t column = 1;
-        std::uint64_t written = 0;  // dosyada gerçekten yazılı hücreler; gerisi yinelemedir
+        std::uint64_t written = 0;  // cells really written in the file; the rest is repetition
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             if (r.name() != "table-cell" && r.name() != "covered-table-cell") {
@@ -487,9 +487,9 @@ private:
             column = std::min(kMaxColumn + 1, column + times);
         }
         if (row > kMaxRow) return;
-        // Milyonlarca kez yinelenen boş satır yalnızca sayfayı doldurmak içindir.
+        // An empty row repeated millions of times is only there to fill the sheet.
         bool padding = !hasContent && repeat > 1024;
-        // Birkaç baytlık dosya, yineleme sayılarıyla milyarlarca hücreye açılmamalı.
+        // A file of a few bytes must not expand to billions of cells through repeat counts.
         const std::uint64_t copies = static_cast<std::uint64_t>(cells.size()) * repeat;
         if (!padding && copies > written) repeated_ += copies - written;
         if (repeated_ > kMaxRepeatedCells) {
@@ -551,7 +551,7 @@ private:
             budget_.spend(c.link.size());
             sheet.setHyperlink(at.toString(), {c.link});
         }
-        // Not ve resim, hücre yinelense de bir tanedir.
+        // A note or picture exists once even if its cell is repeated.
         if (c.comment) sheet.getComments()[at] = std::move(*c.comment);
         c.comment.reset();
         for (Drawing& d : c.drawings) {
@@ -608,7 +608,7 @@ private:
             }
         }
         if (calculated == "error") {
-            // LibreOffice kendi hatalarını "Err:502" gibi numarayla gösterir.
+            // LibreOffice shows its own errors with a number, such as "Err:502".
             const auto code = parseErrorText(plain);
             out.value = code ? *code : plain == "Err:503" ? ErrorCode::Num : ErrorCode::Value;
         } else if (isText && (type == "string" || !plain.empty())) {
@@ -622,7 +622,7 @@ private:
         const int depth = r.depth();
         std::vector<std::string> spans;
         std::vector<bool> isSpan;
-        std::string piece;  // aynı biçimdeki ardışık metin, boşluk ve sekmeler
+        std::string piece;  // consecutive text, spaces and tabs with the same formatting
         const auto flush = [&] {
             if (piece.empty()) return;
             plain += piece;
@@ -639,7 +639,7 @@ private:
             const Event event = r.next();
             if (event == Event::Eof || (event == Event::End && r.depth() < depth)) return flush();
             if (event == Event::Text) {
-                // XML'deki satır sonu ve girintiler tek boşluğa iner.
+                // Line breaks and indentation in the XML collapse into a single space.
                 std::string s;
                 for (char c : r.text()) {
                     if (c == '\n' || c == '\t' || c == '\r') c = ' ';
@@ -668,7 +668,7 @@ private:
                 else if (tag == "text:a") {
                     link = r.attr("xlink:href", "");
                     if (text::startsWith(link, "#")) {
-                        // "#'Sayfa 1'.A1" → sheet://'Sayfa 1'!A1
+                        // "#'Sheet 1'.A1" → sheet://'Sheet 1'!A1
                         const std::size_t dot = link.rfind('.');
                         link = "sheet://" + (dot == std::string::npos ? link.substr(1) : link.substr(1, dot - 1) + "!" + link.substr(dot + 1));
                     }
@@ -677,7 +677,7 @@ private:
         }
     }
 
-    /// "PT14H30M05.5S" → gün kesri
+    /// "PT14H30M05.5S" → fraction of a day
     static std::optional<double> duration(std::string_view s) {
         bool negative = false;
         if (text::startsWith(s, "-")) negative = true, s.remove_prefix(1);
@@ -742,7 +742,7 @@ private:
             if (r.name() == "object" || r.name() == "object-ole") isObject = true;
             r.skip();
         }
-        if (isObject) return std::nullopt;  // grafik: resim yalnızca onun önizlemesidir
+        if (isObject) return std::nullopt;  // chart: the picture is only its preview
         if (text::startsWith(href, "./")) href.erase(0, 2);
         if (href.empty() || !archive_.contains(href)) return std::nullopt;
         d.data = archive_.read(href);
@@ -751,7 +751,7 @@ private:
         return d;
     }
 
-    // --- Kitap düzeyi -------------------------------------------------------------------------
+    // --- Workbook level -----------------------------------------------------------------------
 
     void databaseRange(xml::Reader& r) {
         if (r.attr("table:display-filter-buttons", "false") != "true") return;
@@ -829,7 +829,7 @@ private:
     }
 
     static constexpr std::uint64_t kMaxRepeatedCells = 4000000;
-    static constexpr std::uint64_t kRowCost = 96;  ///< bir satır kaydının bellekteki yaklaşık boyu
+    static constexpr std::uint64_t kRowCost = 96;  ///< approximate size of a row record in memory
 
     const zip::ZipReader& archive_;
     detail::Budget& budget_;

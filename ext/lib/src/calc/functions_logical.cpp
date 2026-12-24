@@ -1,4 +1,4 @@
-// Mantıksal fonksiyonlar ve IS... ailesi.
+// Logical functions and the IS... family.
 #include <algorithm>
 #include <cmath>
 
@@ -9,7 +9,7 @@ namespace sharpexcel::calc {
 
 namespace {
 
-/// Argümanlardaki mantıksal değerler; aralıktaki metinler atlanır.
+/// Boolean values of the arguments; text in ranges is skipped.
 std::vector<bool> booleans(const Call& c) {
     std::vector<bool> out;
     for (std::size_t i = 0; i < c.size(); ++i) {
@@ -131,7 +131,7 @@ std::vector<FunctionInfo> logicalFunctions() {
              return i < n ? branch(c, i, 0) : Value(ErrorCode::NA);
          }, kLazy},
 
-        // --- Bilgi ---
+        // --- Information ---
         {"NA", 0, 0, "", [](Call&) -> Value { return ErrorCode::NA; }},
         {"ISBLANK", 1, 1, "V", [](Call& c) -> Value { return c[0].isEmpty(); }, kErrors},
         {"ISERROR", 1, 1, "V", [](Call& c) -> Value { return c[0].isError(); }, kErrors},

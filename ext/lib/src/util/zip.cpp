@@ -15,7 +15,7 @@ constexpr std::uint32_t kEndOfDirectory = 0x06054B50;
 constexpr std::uint32_t kZip64Locator = 0x07064B50;
 constexpr std::uint32_t kZip64End = 0x06064B50;
 constexpr std::uint16_t kUtf8Names = 0x0800;
-constexpr std::uint16_t kDosDate = 0x0021;  // 1980-01-01: aynı girdi hep aynı dosyayı üretsin
+constexpr std::uint16_t kDosDate = 0x0021;  // 1980-01-01: the same input should always produce the same file
 
 std::uint64_t readInteger(std::string_view data, std::uint64_t at, int bytes) {
     if (at > data.size() || data.size() - at < static_cast<std::size_t>(bytes))
@@ -47,7 +47,7 @@ bool ZipReader::looksLikeZip(std::string_view data) noexcept {
 
 ZipReader::ZipReader(std::string_view data, detail::Budget* budget) : data_(data), budget_(budget) {
     if (data.size() < 22) throw ReaderException("Not a ZIP archive");
-    // Dizin sonu kaydı dosyanın son 64 KB'sindedir (arkasında yorum olabilir).
+    // The end of central directory record is within the last 64 KB of the file (a comment may follow it).
     std::size_t at = data.size() - 22;
     const std::size_t lowest = at > 65535 ? at - 65535 : 0;
     while (readInteger(data, at, 4) != kEndOfDirectory) {
@@ -77,10 +77,10 @@ ZipReader::ZipReader(std::string_view data, detail::Budget* budget) : data_(data
         const std::uint64_t nameLength = readInteger(data, p + 28, 2);
         const std::uint64_t extraLength = readInteger(data, p + 30, 2);
         const std::uint64_t commentLength = readInteger(data, p + 32, 2);
-        readInteger(data, p + 46 + nameLength + extraLength, 0);  // sınır denetimi
+        readInteger(data, p + 46 + nameLength + extraLength, 0);  // bounds check
         std::string name(data.substr(static_cast<std::size_t>(p) + 46, static_cast<std::size_t>(nameLength)));
 
-        // ZIP64 ek alanı yalnızca 0xFFFFFFFF yazılmış alanların gerçek değerini taşır.
+        // The ZIP64 extra field only carries the real values of the fields written as 0xFFFFFFFF.
         std::uint64_t extra = p + 46 + nameLength;
         const std::uint64_t extraEnd = extra + extraLength;
         while (extra + 4 <= extraEnd) {
@@ -116,14 +116,15 @@ std::string ZipReader::read(std::string_view name) const {
     if (entry->flags & 1) throw ReaderException("Encrypted ZIP entries are not supported");
     if (readInteger(data_, entry->offset, 4) != kLocalHeader)
         throw ReaderException("Corrupt ZIP entry: " + std::string(name));
-    // Yerel başlıktaki ek alan uzunluğu merkezi dizindekinden farklı olabilir.
+    // The length of the extra field in the local header may differ from the one in the central directory.
     const std::uint64_t start = entry->offset + 30 + readInteger(data_, entry->offset + 26, 2) +
                                 readInteger(data_, entry->offset + 28, 2);
     if (start > data_.size() || entry->compressedSize > data_.size() - start)
         throw ReaderException("Truncated ZIP entry: " + std::string(name));
     const std::string_view raw = data_.substr(static_cast<std::size_t>(start),
                                               static_cast<std::size_t>(entry->compressedSize));
-    // Zip bombası: gerçek tablolarda XML 10-30 kat sıkışır, tekrar dolu olanlarda 100'ü bulmaz.
+    // Zip bomb: XML compresses 10-30 times in real spreadsheets and stays below 100 even in very repetitive
+    // ones.
     if (budget_) budget_->spend(std::max(entry->size, entry->compressedSize));
     std::string out;
     if (entry->method == 0) {
@@ -211,8 +212,8 @@ std::string ZipWriter::finish() {
         put(out_, entry.compressedSize, 4);
         put(out_, entry.size, 4);
         put(out_, entry.name.size(), 2);
-        put(out_, 0, 8);  // ek alan, yorum, disk, iç öznitelik uzunlukları
-        put(out_, 0, 4);  // dış öznitelikler
+        put(out_, 0, 8);  // lengths of extra field and comment, disk, internal attributes
+        put(out_, 0, 4);  // external attributes
         put(out_, entry.offset, 4);
         out_ += entry.name;
     }

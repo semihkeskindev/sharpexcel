@@ -1,4 +1,4 @@
-// Formülü sözdizimi ağacına çevirir. Ağacı hem hesaplama motoru hem xls yazıcısı kullanır.
+// Turns a formula into a syntax tree. Both the calculation engine and the xls writer use the tree.
 #pragma once
 
 #include <cstdint>
@@ -15,7 +15,7 @@ struct FunctionInfo;
 
 namespace sharpexcel::formula {
 
-/// Sıra, BIFF8 işleç kodlarıyla (0x03-0x0E) aynıdır.
+/// The order matches the BIFF8 operator codes (0x03-0x0E).
 enum class BinaryOp : std::uint8_t {
     Add, Subtract, Multiply, Divide, Power, Concat, Less, LessEqual, Equal, GreaterEqual, Greater, NotEqual
 };
@@ -27,21 +27,21 @@ struct Node {
     };
 
     Kind kind = Kind::Missing;
-    /// Binary düğümü, soldan birleşen bir zincirdir: 1+2-3 → [1, 2, 3]. İşleç, sağındaki
-    /// operandda durur; böylece binlerce terimlik toplam derin bir ağaç oluşturmaz.
+    /// A Binary node is a left-associative chain: 1+2-3 → [1, 2, 3]. The operator is kept in the operand to its
+    /// right, so a sum of thousands of terms does not create a deep tree.
     BinaryOp op = BinaryOp::Add;
     bool boolean = false;
     ErrorCode error = ErrorCode::Null;
-    std::uint32_t rows = 0;     ///< Array: {1,2;3,4} → 2×2, satır öncelikli children
+    std::uint32_t rows = 0;     ///< Array: {1,2;3,4} → 2×2, children in row-major order
     std::uint32_t columns = 0;
     double number = 0;
-    std::string text;  ///< metin sabiti, ad ya da büyük harfli fonksiyon adı
+    std::string text;  ///< text constant, name or function name in upper case
     std::unique_ptr<Reference> reference;
-    const calc::FunctionInfo* function = nullptr;  ///< tanınmayan fonksiyonda nullptr
+    const calc::FunctionInfo* function = nullptr;  ///< nullptr for an unknown function
     std::vector<Node> children;
 };
 
-/// Sözdizimi hatasında CalculationException fırlatır.
+/// Throws CalculationException on a syntax error.
 Node parse(std::string_view formula);
 
 }  // namespace sharpexcel::formula

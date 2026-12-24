@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Grafik. Veriler hücre aralıklarından gelir; tür, başlıklar, gösterge ve konum motora aktarılır.
- * Eksen ve kılavuz çizgisi süslemeleri (gölge, parlama, çizgi biçimi) saklanır ama dosyaya yazılmaz.
+ * Chart. The data comes from cell ranges; type, titles, legend and position are passed to the engine.
+ * Decorations of axes and gridlines (shadow, glow, line style) are stored but not written to the file.
  */
 class PHPExcel_Chart
 {
@@ -95,7 +95,7 @@ class PHPExcel_Chart
             if ($text === '') {
                 return null;
             }
-            // Dosyadan okunan başlık PHPExcel'de zengin metin listesidir.
+            // A title read from a file is a list of rich text objects in PHPExcel.
             $caption = new PHPExcel_RichText();
             $caption->createText($text);
 
@@ -154,7 +154,7 @@ class PHPExcel_Chart
         ];
         [$left, $top] = PHPExcel_Cell::rangeBoundaries($this->topLeft['cell'])[0];
         [$right, $bottom] = PHPExcel_Cell::rangeBoundaries($this->bottomRight['cell'])[0];
-        if ($right <= $left || $bottom <= $top) {  // köşe verilmemiş: sekiz sütun, on beş satır
+        if ($right <= $left || $bottom <= $top) {  // no corner given: eight columns, fifteen rows
             [$right, $bottom] = [$left + 8, $top + 15];
         }
         $chart['bottomRight'] = PHPExcel_Cell::stringFromColumnIndex($right - 1) . $bottom;
@@ -279,7 +279,8 @@ class PHPExcel_Chart
         return $this->minorGridlines ?? $this->minorGridlines = new PHPExcel_Chart_GridLines();
     }
 
-    // --- Konum: grafik ilk hücrenin sol üst köşesinde başlar, ikincinin sol üst köşesinde biter -----------
+    // --- Position: the chart starts at the top left corner of the first cell and ends at that of the second
+    // ---
 
     public function setTopLeftPosition($cell, $xOffset = null, $yOffset = null)
     {
@@ -305,7 +306,7 @@ class PHPExcel_Chart
         return $this;
     }
 
-    /** Hücre içi kaydırma yalnızca saklanır. */
+    /** The offset within the cell is only stored. */
     public function setTopLeftOffset($xOffset = null, $yOffset = null)
     {
         $this->topLeft['xOffset'] = $xOffset ?? $this->topLeft['xOffset'];
@@ -403,7 +404,7 @@ class PHPExcel_Chart
         }
     }
 
-    /** Grafiği resim olarak çizmek desteklenmez. */
+    /** Rendering the chart as a picture is not supported. */
     public function render($outputDestination = null)
     {
         return false;
@@ -441,7 +442,7 @@ class PHPExcel_Chart_Title
         return $this->layout;
     }
 
-    /** Başlığın düz metni; zengin metin ve parça listeleri birleştirilir. */
+    /** Plain text of the title; rich text and lists of runs are joined. */
     public function getText(): string
     {
         $parts = is_array($this->caption) ? $this->caption : [$this->caption];
@@ -494,7 +495,7 @@ class PHPExcel_Chart_Legend
         return $this->position;
     }
 
-    /** @return bool konum geçerliyse true */
+    /** @return bool true if the position is valid */
     public function setPosition($position = self::POSITION_RIGHT)
     {
         if ($position === '??' || !in_array($position, self::POSITIONS, true)) {
@@ -513,7 +514,7 @@ class PHPExcel_Chart_Legend
     public function setPositionXL($positionXL = self::xlLegendPositionRight)
     {
         if ($positionXL === self::xlLegendPositionCustom) {
-            return true;  // özel yerleşim ayrı bir konum değildir, son konum kalır
+            return true;  // a custom layout is not a position of its own; the last position stays
         }
 
         return $this->setPosition(self::POSITIONS[$positionXL] ?? '??');
@@ -540,7 +541,7 @@ class PHPExcel_Chart_Legend
     }
 }
 
-/** Çizim alanının yeri ve veri etiketleri. Motora yalnızca showVal ve showPercent aktarılır. */
+/** Position of the plot area, and data labels. Only showVal and showPercent are passed to the engine. */
 class PHPExcel_Chart_Layout
 {
     /** @var array */
@@ -701,7 +702,7 @@ class PHPExcel_Chart_Layout
     }
 }
 
-/** Bir ya da birden çok çizim grubu; farklı türdeki gruplar karma grafik oluşturur. */
+/** One or more plot groups; groups of different types make a combination chart. */
 class PHPExcel_Chart_PlotArea
 {
     /** @var PHPExcel_Chart_Layout|null */
@@ -774,7 +775,7 @@ class PHPExcel_Chart_PlotArea
     }
 }
 
-/** Aynı türde çizilen seriler. */
+/** Series drawn with the same type. */
 class PHPExcel_Chart_DataSeries
 {
     const TYPE_BARCHART = 'barChart';
@@ -811,7 +812,7 @@ class PHPExcel_Chart_DataSeries
     const STYLE_MARKER = 'marker';
     const STYLE_FILLED = 'filled';
 
-    /** Motordaki tür → [tür, gruplama, yön, stil] */
+    /** Type in the engine → [type, grouping, direction, style] */
     private const ENGINE_TYPES = [
         'column' => [self::TYPE_BARCHART, self::GROUPING_CLUSTERED, self::DIRECTION_COL, null],
         'columnStacked' => [self::TYPE_BARCHART, self::GROUPING_STACKED, self::DIRECTION_COL, null],
@@ -847,7 +848,7 @@ class PHPExcel_Chart_DataSeries
     /** @var string|null */
     private $plotStyle;
 
-    /** @var int[] çizim sırası → serinin anahtarı */
+    /** @var int[] plot order → key of the series */
     private $plotOrder;
 
     /** @var PHPExcel_Chart_DataSeriesValues[] */
@@ -862,7 +863,7 @@ class PHPExcel_Chart_DataSeries
     /** @var bool|null */
     private $smoothLine;
 
-    /** @var string[] dosyadan okunan seri renkleri */
+    /** @var string[] series colors read from the file */
     private $colors = [];
 
     public function __construct($plotType = null, $plotGrouping = null, $plotOrder = [], $plotLabel = [], $plotCategory = [], $plotValues = [], $plotDirection = null, $smoothLine = null, $plotStyle = null)
@@ -878,7 +879,7 @@ class PHPExcel_Chart_DataSeries
         $this->plotStyle = $plotStyle;
     }
 
-    /** @internal @param array $list motordaki seriler */
+    /** @internal @param array $list series in the engine */
     public static function wrap(string $type, array $list): self
     {
         [$plotType, $grouping, $direction, $style] = self::ENGINE_TYPES[$type];
@@ -1087,7 +1088,7 @@ class PHPExcel_Chart_DataSeries
     }
 }
 
-/** Bir serinin adı, kategorileri ya da değerleri: "Worksheet!$B$2:$B$5" */
+/** Name, categories or values of a series: "Worksheet!$B$2:$B$5" */
 class PHPExcel_Chart_DataSeriesValues
 {
     const DATASERIES_TYPE_STRING = 'String';
@@ -1108,7 +1109,7 @@ class PHPExcel_Chart_DataSeriesValues
     /** @var int */
     private $pointCount;
 
-    /** @var array|null null: istenince hücrelerden okunur */
+    /** @var array|null null: read from the cells on demand */
     private $dataValues;
 
     /** @var PHPExcel|null */
@@ -1124,7 +1125,7 @@ class PHPExcel_Chart_DataSeriesValues
         $this->pointMarker = $marker;
     }
 
-    /** @internal hücre başvurusu ya da düz metin */
+    /** @internal cell reference or plain text */
     public static function reference(string $dataType, string $source): self
     {
         if (strpos($source, '!') === false) {
@@ -1360,7 +1361,7 @@ abstract class PHPExcel_Chart_Properties
     const SHADOW_PRESETS_PERSPECTIVE_LOWER_RIGHT = 22;
     const SHADOW_PRESETS_PERSPECTIVE_LOWER_LEFT = 23;
 
-    /** @var array<string, array> ayarlanan süslemeler; yalnızca saklanır */
+    /** @var array<string, array> decorations that were set; only stored */
     protected $decoration = [];
 
     /** @return $this */
@@ -1373,7 +1374,7 @@ abstract class PHPExcel_Chart_Properties
         return $this;
     }
 
-    /** @param string|string[] $elements "size" ya da ["color", "value"] */
+    /** @param string|string[] $elements "size" or ["color", "value"] */
     protected function stored(string $group, $elements)
     {
         $value = $this->decoration[$group] ?? [];
@@ -1421,7 +1422,7 @@ abstract class PHPExcel_Chart_Properties
     }
 }
 
-/** Grafik ekseni. Motora yalnızca değer ekseninin sayı biçimi aktarılır. */
+/** Chart axis. Only the number format of the value axis is passed to the engine. */
 class PHPExcel_Chart_Axis extends PHPExcel_Chart_Properties
 {
     /** @var string|null */
@@ -1508,7 +1509,7 @@ class PHPExcel_Chart_Axis extends PHPExcel_Chart_Properties
     }
 }
 
-/** Kılavuz çizgileri; süslemeleri yalnızca saklanır. */
+/** Gridlines; their decorations are only stored. */
 class PHPExcel_Chart_GridLines extends PHPExcel_Chart_Properties
 {
     public function getObjectState()

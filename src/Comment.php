@@ -1,9 +1,9 @@
 <?php
 
-/** Hücre notu. Ölçüler "96pt", "2cm", "120px" gibi birimlerle verilir. */
+/** Cell comment. Sizes are given with units, such as "96pt", "2cm" and "120px". */
 class PHPExcel_Comment implements PHPExcel_IComparable
 {
-    /** Birim → piksel */
+    /** Unit → pixels */
     private const UNITS = ['pt' => 96 / 72, 'px' => 1, 'in' => 96, 'cm' => 96 / 2.54, 'mm' => 96 / 25.4, 'pc' => 16];
 
     /** @var string */
@@ -124,7 +124,7 @@ class PHPExcel_Comment implements PHPExcel_IComparable
         return $this->marginLeft;
     }
 
-    /** Yalnızca saklanır; not kutusu her zaman hücrenin sağında açılır. */
+    /** Only stored; the comment box always opens to the right of the cell. */
     public function setMarginLeft($value = '59.25pt')
     {
         $this->marginLeft = $value;

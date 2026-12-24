@@ -1,4 +1,4 @@
-// PHP değerleri ↔ C++ yapıları. Dizilerdeki anahtar adları ve seçenek değerleri PHPExcel'inkilerdir.
+// PHP values ↔ C++ structures. Array keys and option values are those of PHPExcel.
 #pragma once
 
 #include <initializer_list>
@@ -11,39 +11,41 @@
 
 namespace sharpexcel_php {
 
-// --- Tek değerler -----------------------------------------------------------------------------
+// --- Single values ----------------------------------------------------------------------------
 
 inline std::string_view viewOf(const zend_string* s) noexcept { return {ZSTR_VAL(s), ZSTR_LEN(s)}; }
 
-// Yalnızca skaler kabul ederler; nesnenin __toString'i gibi PHP kodu çalıştırmazlar.
+// They accept scalars only; they never run PHP code such as an object's __toString.
 std::string textOf(const zval* value);
 double numberOf(const zval* value);
 zend_long integerOf(const zval* value);
 bool truthOf(const zval* value);
 
-/// Tam sayıları int, diğerlerini float olarak yazar.
+/// Writes whole numbers as int and others as float.
 void setNumber(zval* out, double value);
 
-/// Zend dizesi oluşturur; bellek yetmezse Bailout.
+/// Creates a Zend string; Bailout if there is not enough memory.
 void setText(zval* out, std::string_view text);
-/// Hücre değeri → PHP: sayı int ya da float, hata "#N/A" gibi metin, formül "=...", zengin metin parça
-/// listesi (yazı tipleri yalnızca book verilirse).
+/// Cell value → PHP: int or float for a number, text such as "#N/A" for an error, "=..." for a formula, a list
+/// of runs for rich text (with fonts only if book is given).
 void setValue(zval* out, const sharpexcel::CellValue& value, const sharpexcel::Workbook* book = nullptr);
-/// PHP'den açık türle ("s", "n"...) değer. Tür boşsa PHPExcel'in varsayılan kuralları uygulanır;
-/// "data" aynı kurallardır ama "=..." metni formül olmaz (güvenilmeyen kaynaktan gelen veriler).
+/// A value from PHP with an explicit type ("s", "n"...). If the type is empty, PHPExcel's default rules apply;
+/// "data" means the same rules except that text such as "=..." does not become a formula (for data from
+/// untrusted sources).
 sharpexcel::CellValue valueOf(const zval* value, std::string_view type);
-/// Metin, varsayılan kurala göre sayıysa değeri ("007" ve 19 basamaktan uzun numaralar değildir).
+/// The value of the text if it is a number by the default rule ("007" and numbers longer than 19 digits are
+/// not).
 std::optional<double> numericText(std::string_view s);
-/// "auto" türü: yerel ayara göre tarih, yüzde, mantıksal değer de tanınır.
+/// Type "auto": also recognizes dates, percentages and booleans according to the locale.
 bool isAutomatic(std::string_view type) noexcept;
 
-// --- Diziler --------------------------------------------------------------------------------------
+// --- Arrays ---------------------------------------------------------------------------------------
 
 class ListOut;
 
-/// Anahtarlı PHP dizisi yazar. İç diziler doldurulmadan önce yerlerine bağlanır; böylece yarıda
-/// istisna çıkarsa hepsi dönüş değeriyle birlikte serbest kalır. Bir iç dizi doldurulurken üst
-/// diziye yeni öğe eklenmemelidir (adresi değişebilir).
+/// Writes a PHP array with keys. Nested arrays are attached to their place before they are filled, so if an
+/// exception interrupts the work all of them are released together with the return value. While a nested array
+/// is being filled, no new elements may be added to its parent (its address could change).
 class ArrayOut {
 public:
     explicit ArrayOut(zval* out, std::uint32_t size = 8);
@@ -52,7 +54,7 @@ public:
     void integer(const char* key, zend_long value);
     void boolean(const char* key, bool value);
     void null(const char* key) { slot(key); }
-    /// Sonradan doldurulacak öğe; ilk değeri null.
+    /// An element to be filled later; initially null.
     zval* slot(const char* key);
     zval* slot(zend_ulong index);
     ArrayOut array(const char* key, std::uint32_t size = 8) { return ArrayOut(slot(key), size); }
@@ -62,7 +64,7 @@ private:
     zval* out_;
 };
 
-/// Sıralı PHP dizisi yazar.
+/// Writes a PHP list.
 class ListOut {
 public:
     explicit ListOut(zval* out, std::size_t size = 0);
@@ -76,13 +78,13 @@ private:
 
 inline ListOut ArrayOut::list(const char* key, std::size_t size) { return ListOut(slot(key), size); }
 
-/// PHP dizisinden okur; yalnızca verilen anahtarlar için true döner.
+/// Reads from a PHP array; returns true only for keys that were given.
 class ArrayIn {
 public:
     explicit ArrayIn(const zval* array, const char* what = "value");
     explicit ArrayIn(HashTable* table) : table_(table) {}
     zval* find(const char* key) const;
-    /// Verilmiş ve null değilse değeri okur.
+    /// Reads the value if it was given and is not null.
     bool read(const char* key, std::string& target) const;
     bool read(const char* key, bool& target) const;
     bool read(const char* key, int& target) const;
@@ -93,20 +95,20 @@ private:
     HashTable* table_;
 };
 
-// --- Yapılar -------------------------------------------------------------------------------------------
+// --- Structures ----------------------------------------------------------------------------------------
 
 void setColor(ArrayOut& out, const char* key, const sharpexcel::Color& color, const sharpexcel::Workbook& book);
 void setFont(zval* out, const sharpexcel::Font& font, const sharpexcel::Workbook& book);
 void setStyle(zval* out, const sharpexcel::Style& style, const sharpexcel::Workbook& book);
 void applyFont(sharpexcel::Font& font, const zval* values);
-/// Dizide verilen özellikleri stile işler; edges, hücrenin aralığın hangi kenarında olduğudur.
+/// Applies the properties given in the array to the style; edges tells which edges of the range the cell is on.
 void applyStyle(sharpexcel::Style& style, const zval* values, unsigned edges);
 sharpexcel::DifferentialStyle differentialOf(const zval* values);
 
 void setRichText(zval* out, const sharpexcel::RichText& text, const sharpexcel::Workbook* book);
 sharpexcel::RichText richTextOf(const zval* runs);
 
-/// Sayfa ayarları: grup adına göre okur ve yazar.
+/// Sheet settings: reads and writes them by group name.
 void getSheetSettings(zval* out, sharpexcel::Worksheet& sheet, std::string_view group);
 void setSheetSettings(sharpexcel::Worksheet& sheet, std::string_view group, const zval* values);
 void getBookSettings(zval* out, sharpexcel::Workbook& book, std::string_view group);
@@ -130,7 +132,7 @@ sharpexcel::Drawing drawingOf(const zval* values);
 void setChart(zval* out, const sharpexcel::Chart& chart, const sharpexcel::Workbook& book);
 sharpexcel::Chart chartOf(const zval* values);
 
-/// "A1:B2 D4" ya da "A1:B2,D4"
+/// "A1:B2 D4" or "A1:B2,D4"
 std::vector<sharpexcel::CellRange> rangesOf(std::string_view text);
 sharpexcel::FormatOptions formatOptionsOf(const zval* values, sharpexcel::FormatOptions options);
 

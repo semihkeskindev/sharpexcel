@@ -5,13 +5,13 @@ use SharpExcel\Compat\Coordinates;
 use SharpExcel\Compat\RangeMap;
 
 /**
- * Çalışma sayfası.
+ * Worksheet.
  *
- * Hücreler, stiller, birleştirmeler ve ölçüler doğrudan motora yazılır. Sayfa yapısı, notlar,
- * resimler gibi seyrek nesneler ilk istendiğinde PHP nesnesine çevrilir ve sync() ile geri yazılır;
- * böylece `$sheet->getPageSetup()` hep aynı nesneyi verir ve üzerindeki değişiklikler kaybolmaz.
+ * Cells, styles, merges and dimensions are written directly to the engine. Objects that are rarely used, such
+ * as page setup, comments and pictures, are turned into PHP objects when first requested and written back by
+ * sync(); this way `$sheet->getPageSetup()` always returns the same object and changes made to it are not lost.
  *
- * Bir kitaba henüz eklenmemiş sayfa, motorda kendi başına bir kitapta yaşar.
+ * A sheet that has not been added to a workbook yet lives in a workbook of its own in the engine.
  */
 class PHPExcel_Worksheet implements PHPExcel_IComparable
 {
@@ -27,10 +27,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
 
     private const INVALID_CHARACTERS = ['*', ':', '/', '\\', '?', '[', ']'];
 
-    /** Doğrudan motora verilebilecek hücre adresi */
+    /** A cell address that can be passed directly to the engine */
     private const PLAIN = '/^[A-Z]{1,3}[1-9][0-9]{0,6}$/D';
 
-    /** @var int[]|null birleştirilen alanların başladığı en sağdaki sütun ve en alttaki satır; null: yeniden hesaplanacak */
+    /** @var int[]|null rightmost column and lowest row where a merge starts; null: has to be recalculated */
     private $mergeCorner;
 
     /** @var PHPExcel|null */
@@ -42,19 +42,19 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @var SharpExcel\Worksheet */
     private $sheet;
 
-    /** @var bool parent'ın sayfaları arasında */
+    /** @var bool is it among the sheets of parent */
     private $added = false;
 
     /** @var string|null */
     private $codeName;
 
-    /** @var array<string, object> ayar grubu → nesnesi ("page", "margins"...) */
+    /** @var array<string, object> group of settings → its object ("page", "margins"...) */
     private $settings = [];
 
     /** @var PHPExcel_Style_Color|null */
     private $tabColor;
 
-    /** @var string|null motorun kabul etmediği (tek görünür sayfayı gizleyen) durum; kaydederken yeniden denenir */
+    /** @var string|null a state the engine refused (hiding the only visible sheet); tried again when saving */
     private $pendingState;
 
     /** @var PHPExcel_Worksheet_AutoFilter|null */
@@ -63,10 +63,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @var array<string, PHPExcel_Comment>|null */
     private $comments;
 
-    /** @var RangeMap|null hücre ya da aralık → PHPExcel_Cell_DataValidation */
+    /** @var RangeMap|null cell or range → PHPExcel_Cell_DataValidation */
     private $validations;
 
-    /** @var RangeMap|null hücre ya da aralık → PHPExcel_Style_Conditional[] */
+    /** @var RangeMap|null cell or range → PHPExcel_Style_Conditional[] */
     private $conditionals;
 
     /** @var ArrayObject|null */
@@ -75,7 +75,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @var ArrayObject|null */
     private $charts;
 
-    /** @var array<string, array{0: WeakReference, 1: string}> hücreye yazıldıktan sonra değiştirilebilen zengin metinler */
+    /**
+     * @var array<string, array{0: WeakReference, 1: string}> rich texts, which can be changed after they are
+     *     written to a cell
+     */
     private $richTexts = [];
 
     public function __construct(?PHPExcel $pParent = null, $pTitle = 'Worksheet')
@@ -95,7 +98,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $worksheet;
     }
 
-    // --- Motorla bağlantı ------------------------------------------------------------------------------
+    // --- Connection to the engine ----------------------------------------------------------------------
 
     /** @internal */
     public function native(): SharpExcel\Worksheet
@@ -125,7 +128,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * Sayfanın motordaki kopyasını başka bir kitapta oluşturur.
+     * Creates the engine's copy of the sheet in another workbook.
      *
      * @internal
      */
@@ -133,7 +136,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         $this->sync();
         if ($adoptDefaultStyle && !$this->added) {
-            // Kitaba eklenmeden doldurulan sayfada biçimsiz hücreler, girdiği kitabın varsayılanını alır.
+            // On a sheet that was filled before being added to a workbook, unformatted cells take the default
+            // of the workbook it joins.
             $this->book->applyDefaultStyle($target->style(0));
         }
 
@@ -141,7 +145,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * Kitaptan çıkarılan sayfanın içeriğini kendi kitabına taşır.
+     * Moves the content of a sheet removed from a workbook to a workbook of its own.
      *
      * @internal
      */
@@ -152,7 +156,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * PHP nesnelerinde bekleyen değişiklikleri motora yazar.
+     * Writes pending changes in PHP objects to the engine.
      *
      * @internal
      */
@@ -232,8 +236,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * Satır ya da sütun eklenip silindikten sonra PHP nesnelerini motorun yeni durumuyla günceller.
-     * Aynı sayıda nesne kaldıysa sıraları da aynıdır; elde tutulan nesneler geçerli kalır.
+     * Updates the PHP objects with the new state of the engine after rows or columns were inserted or deleted.
+     * If the number of objects is unchanged so is their order, and objects held by the caller stay valid.
      */
     private function reload(): void
     {
@@ -282,7 +286,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         }
     }
 
-    /** Satır ve sütun düzenlemeleri: nesneleri yaz, motorda değiştir, geri oku. */
+    /** Row and column edits: write the objects, change the engine, read back. */
     private function edit(callable $change): self
     {
         $this->sync();
@@ -292,7 +296,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** @return mixed "sheet" grubundaki ayar */
+    /** @return mixed a setting from the "sheet" group */
     private function option(string $name)
     {
         return $this->sheet->get('sheet')[$name];
@@ -305,7 +309,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Ayar grubunun PHP nesnesi; ilk istendiğinde kurulur. */
+    /** The PHP object for a group of settings; created when first requested. */
     private function group(string $group, string $class)
     {
         if (!isset($this->settings[$group])) {
@@ -317,7 +321,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->settings[$group];
     }
 
-    // --- Ad ve durum --------------------------------------------------------------------------------------
+    // --- Name and state -----------------------------------------------------------------------------------
 
     public function getParent()
     {
@@ -328,7 +332,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         if ($this->parent !== $parent) {
             if ($this->added) {
-                $this->parent->removeSheetByIndex($this->parent->getIndex($this));  // içerik detach() ile korunur
+                $this->parent->removeSheetByIndex($this->parent->getIndex($this));  // the content is preserved with detach()
             }
             $this->parent = $parent;
         }
@@ -341,7 +345,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->sheet->getTitle();
     }
 
-    /** Ad kitapta varsa sonuna sayı eklenir. Bu sayfaya başvuran formüller her durumda güncellenir. */
+    /**
+     * If the name exists in the workbook a number is appended. Formulas that refer to this sheet are updated in
+     * any case.
+     */
     public function setTitle($pValue = 'Worksheet', $updateFormulaCellReferences = true)
     {
         $title = (string) $pValue;
@@ -364,7 +371,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Excel sayfa adlarında büyük/küçük harf ayırmaz. */
+    /** Excel does not distinguish case in sheet names. */
     private function isTitleTaken(string $title): bool
     {
         $books = $this->added || !$this->parent ? [$this->book] : [$this->parent->book(), $this->book];
@@ -394,7 +401,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         try {
             $this->setOption('state', $value);
         } catch (PHPExcel_Exception $e) {
-            // Kitapta en az bir görünür sayfa kalmalı; başka sayfa eklenecekse sorun kaydederken çözülmüş olur.
+            // At least one sheet has to stay visible; if another sheet is about to be added, the problem will
+            // be gone by the time of saving.
             if (!in_array($value, [self::SHEETSTATE_HIDDEN, self::SHEETSTATE_VERYHIDDEN], true)) {
                 throw $e;
             }
@@ -411,7 +419,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Yalnızca bu nesnede durur; dosyadan okunmaz ve yazılmaz. */
+    /** Only kept in this object; neither read from nor written to files. */
     public function getCodeName()
     {
         return $this->codeName;
@@ -427,9 +435,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return md5(spl_object_hash($this) . __CLASS__);
     }
 
-    // --- Hücreler ----------------------------------------------------------------------------------------------
+    // --- Cells
+    // -------------------------------------------------------------------------------------------------
 
-    /** Motorun doğrudan yazabileceği değer mi (nesne ya da özel bağlayıcı yok)? */
+    /** Can the engine write this value directly (no object, no custom binder)? */
     private static function isDirect($value): bool
     {
         return $value === null || is_scalar($value);
@@ -468,8 +477,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * "B7", "Sayfa 2!B7" ya da tanımlı ad. PHPExcel'den farklı olarak yalnızca okumak için istenen
-     * hücre sayfada oluşturulmaz.
+     * "B7", "Sheet 2!B7" or a defined name. Unlike in PHPExcel, a cell that is only requested for reading is
+     * not created on the sheet.
      */
     public function getCell($pCoordinate = 'A1', $createIfNotExists = true)
     {
@@ -500,7 +509,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             [$sheet, $address] = $this->locate($pCoordinate);
         } catch (PHPExcel_Exception $e) {
             if (preg_match('/^[a-z_\\\\][\w.\\\\]*$/iu', $pCoordinate)) {
-                return false;  // böyle bir ad yok
+                return false;  // there is no such name
             }
             throw $e;
         }
@@ -514,7 +523,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     }
 
     /**
-     * Sayfa adı ya da tanımlı ad içeren adresi çözer.
+     * Resolves an address that contains a sheet name or a defined name.
      *
      * @return array{0: PHPExcel_Worksheet, 1: string}
      */
@@ -543,7 +552,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return [$name->getWorksheet(), PHPExcel_Cell::splitRange(str_replace('$', '', $name->getRange()))[0][0]];
     }
 
-    /** @internal hücreye yazılan zengin metin sonradan değiştirilirse sync() yeniden yazar */
+    /** @internal if rich text written to a cell is changed later, sync() writes it again */
     public function watch(string $coordinate, PHPExcel_RichText $richText): void
     {
         $this->richTexts[$coordinate] = [WeakReference::create($richText), $richText->getHashCode()];
@@ -565,7 +574,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->getCellCollection();
     }
 
-    /** Hücre önbelleği yok: hücreler motorun belleğindedir. */
+    /** There is no cell cache: cells are in the engine's memory. */
     public function getCellCacheController()
     {
         return null;
@@ -586,9 +595,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    // --- Boyutlar -------------------------------------------------------------------------------------------------
+    // --- Dimensions
+    // -----------------------------------------------------------------------------------------------
 
-    /** @return int[] son dolu sütun ve satır; PHPExcel gibi birleştirilen alanların ilk hücresini de sayar */
+    /** @return int[] last used column and row; like PHPExcel, counts the first cell of merges too */
     private function corner(): array
     {
         if ($this->mergeCorner === null) {
@@ -670,7 +680,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return implode(' ', $blocks);
     }
 
-    // --- Toplu aktarım -----------------------------------------------------------------------------------------------
+    // --- Bulk transfer
+    // -----------------------------------------------------------------------------------------------
 
     public function fromArray($source = null, $nullValue = null, $startCell = 'A1', $strictNullComparison = false)
     {
@@ -679,7 +690,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         }
         $type = PHPExcel_Cell::engineType();
         if ($type !== null) {
-            // Nesneler (tarih, zengin metin) motordan geri gelir, tek tek yazılır.
+            // Objects (dates, rich text) come back from the engine and are written one by one.
             foreach ($this->sheet->fromArray($source, strtoupper($startCell), $nullValue, (bool) $strictNullComparison, $type) as [$coordinate, $value]) {
                 $this->getCell($coordinate)->setValue($value);
             }
@@ -737,9 +748,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return new PHPExcel_Worksheet_ColumnIterator($this, $startColumn, $endColumn);
     }
 
-    // --- Stiller ---------------------------------------------------------------------------------------------------------
+    // --- Styles
+    // ----------------------------------------------------------------------------------------------------------
 
-    /** "A1", "A1:C5", "A:C", "1:3", "A" (tüm sütun) ya da virgülle ayrılmış aralıklar. */
+    /** "A1", "A1:C5", "A:C", "1:3", "A" (the whole column) or ranges separated by commas. */
     public function getStyle($pCellCoordinate = 'A1')
     {
         return PHPExcel_Style::ofRange($this, Coordinates::normalizeRanges((string) $pCellCoordinate));
@@ -783,7 +795,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             throw new PHPExcel_Exception('No style was given.');
         }
         $range = Coordinates::normalizeRanges((string) $pRange);
-        // Her hücre stilin tamamını alır; kenarlıklar aralığın dış çerçevesine değil hücrelere uygulanır.
+        // Every cell gets the whole style; borders apply to the cells, not to the outline of the range.
         $this->sheet->setStyleIndex($range, $pCellStyle->indexIn($this->book) ?? $this->book->addStyle($pCellStyle->export()));
 
         return $this;
@@ -796,7 +808,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    // --- Koşullu biçimler ---------------------------------------------------------------------------------------------------
+    // --- Conditional formats
+    // ------------------------------------------------------------------------------------------------
 
     private function conditionals(): RangeMap
     {
@@ -815,7 +828,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->conditionals;
     }
 
-    /** @return array<string, PHPExcel_Style_Conditional[]> hücre ya da aralık → kurallar */
+    /** @return array<string, PHPExcel_Style_Conditional[]> cell or range → rules */
     public function getConditionalStylesCollection()
     {
         return $this->conditionals()->all();
@@ -856,7 +869,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->setConditionalStyles($pRange, $pCellStyle);
     }
 
-    // --- Satır ve sütunlar ------------------------------------------------------------------------------------------------------
+    // --- Rows and columns
+    // -------------------------------------------------------------------------------------------------------
 
     public function getRowDimension($pRow = 1, $create = true)
     {
@@ -867,7 +881,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return PHPExcel_Worksheet_RowDimension::of($this, (int) $pRow);
     }
 
-    /** @return PHPExcel_Worksheet_RowDimension[] satır numarası → özelliği */
+    /** @return PHPExcel_Worksheet_RowDimension[] row number → its properties */
     public function getRowDimensions()
     {
         $rows = [];
@@ -898,7 +912,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->getColumnDimension(PHPExcel_Cell::stringFromColumnIndex($pColumn));
     }
 
-    /** @return PHPExcel_Worksheet_ColumnDimension[] sütun harfi → özelliği */
+    /** @return PHPExcel_Worksheet_ColumnDimension[] column letter → its properties */
     public function getColumnDimensions()
     {
         $columns = [];
@@ -924,7 +938,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** autoSize sütunların genişliğini hesaplar; yazıcılar bunu kendisi yapar. */
+    /** Calculates the width of autoSize columns; the writers do this themselves. */
     public function calculateColumnWidths($calculateMergeCells = false)
     {
         $this->sheet->calculateColumnWidths();
@@ -945,7 +959,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->edit(static function (SharpExcel\Worksheet $sheet) use ($pBefore, $pNumRows) {
             $sheet->insertRows($pBefore, $pNumRows);
             if ($pBefore > 1) {
-                // Yeni satırlar üsttekinin biçimini alır.
+                // New rows take the formatting of the one above.
                 foreach ($sheet->getCells($pBefore - 1) as $coordinate) {
                     $column = rtrim($coordinate, '0123456789');
                     $sheet->setStyleIndex($column . $pBefore . ':' . $column . ($pBefore + $pNumRows - 1), $sheet->getStyleIndex($coordinate));
@@ -976,7 +990,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->edit(static function (SharpExcel\Worksheet $sheet) use ($pBefore, $pNumCols) {
             $sheet->insertColumns($pBefore + 1, $pNumCols);
             if ($pBefore > 0) {
-                // Yeni sütunlar soldakinin biçimini alır; genişliği ise PHPExcel'deki gibi varsayılan kalır.
+                // New columns take the formatting of the one to the left; as in PHPExcel, their width stays at
+                // the default.
                 for ($column = $pBefore + 1; $column <= $pBefore + $pNumCols; ++$column) {
                     $sheet->setColumn($column, ['width' => -1]);
                 }
@@ -1029,7 +1044,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         });
     }
 
-    // --- Birleştirme, koruma, sayfa sonları ------------------------------------------------------------------------------------------
+    // --- Merges, protection, page breaks
+    // ---------------------------------------------------------------------------------------------
 
     public function mergeCells($pRange = 'A1:A1')
     {
@@ -1068,7 +1084,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->unmergeCells(Coordinates::block($pColumn1, $pRow1, $pColumn2, $pRow2));
     }
 
-    /** @return array<string, string> aralık → aralık */
+    /** @return array<string, string> range → range */
     public function getMergeCells()
     {
         $merges = $this->sheet->getMerges();
@@ -1088,7 +1104,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    /** Sayfa koruması açıkken parolayla düzenlenebilen aralık. */
+    /** A range that can be edited with a password while sheet protection is on. */
     public function protectCells($pRange = 'A1', $pPassword = '', $pAlreadyHashed = false)
     {
         $range = Coordinates::normalizeRanges((string) $pRange);
@@ -1130,13 +1146,13 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->unprotectCells(Coordinates::block($pColumn1, $pRow1, $pColumn2, $pRow2));
     }
 
-    /** @return array<string, string> aralık → parola özeti */
+    /** @return array<string, string> range → password hash */
     public function getProtectedCells()
     {
         return array_column($this->sheet->get('protectedRanges'), 'password', 'ranges');
     }
 
-    /** BREAK_ROW hücrenin altına, BREAK_COLUMN hücrenin soluna sayfa sonu koyar. */
+    /** BREAK_ROW puts a page break below the cell, BREAK_COLUMN to its left. */
     public function setBreak($pCell = 'A1', $pBreak = self::BREAK_NONE)
     {
         if ($pCell === '') {
@@ -1163,7 +1179,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->setBreak(PHPExcel_Cell::stringFromColumnIndex($pColumn) . $pRow, $pBreak);
     }
 
-    /** @return array<string, int> hücre → BREAK_ROW ya da BREAK_COLUMN */
+    /** @return array<string, int> cell → BREAK_ROW or BREAK_COLUMN */
     public function getBreaks()
     {
         $breaks = $this->sheet->get('breaks');
@@ -1178,7 +1194,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $result;
     }
 
-    // --- Görünüm ----------------------------------------------------------------------------------------------------------------------
+    // --- View
+    // -------------------------------------------------------------------------------------------------------------------------
 
     public function getFreezePane()
     {
@@ -1318,7 +1335,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->setSelectedCells(PHPExcel_Cell::stringFromColumnIndex($pColumn) . $pRow);
     }
 
-    // --- Ayar nesneleri ------------------------------------------------------------------------------------------------------------------
+    // --- Settings objects
+    // ----------------------------------------------------------------------------------------------------------------
 
     public function getPageSetup()
     {
@@ -1371,8 +1389,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     public function getProtection()
     {
         if (!isset($this->settings['protection']) && !$this->sheet->get('protection')['sheet']) {
-            // Koruma hiç açılmadıysa PHPExcel'in varsayılanı geçerlidir: setSheet(true) tek başına yalnızca
-            // hücre içeriğini kilitler, diğer işlemler setSort(true) gibi çağrılarla ayrıca yasaklanır.
+            // If protection was never turned on, PHPExcel's defaults apply: setSheet(true) alone only locks the
+            // content of cells; other operations are forbidden separately with calls such as setSort(true).
             $this->settings['protection'] = new PHPExcel_Worksheet_Protection();
         }
 
@@ -1386,7 +1404,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    // --- Otomatik filtre ------------------------------------------------------------------------------------------------------------------------
+    // --- AutoFilter
+    // -----------------------------------------------------------------------------------------------------------------------------
 
     public function getAutoFilter()
     {
@@ -1423,9 +1442,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
-    // --- Notlar, köprüler, doğrulama ----------------------------------------------------------------------------------------------------------------
+    // --- Comments, hyperlinks, validation
+    // -----------------------------------------------------------------------------------------------------------
 
-    /** @return array<string, PHPExcel_Comment> hücre → not */
+    /** @return array<string, PHPExcel_Comment> cell → comment */
     public function getComments()
     {
         if ($this->comments === null) {
@@ -1464,7 +1484,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return PHPExcel_Cell_Hyperlink::of($this, Coordinates::cell((string) $pCellCoordinate));
     }
 
-    /** null köprüyü kaldırır. */
+    /** null removes the hyperlink. */
     public function setHyperlink($pCellCoordinate = 'A1', ?PHPExcel_Cell_Hyperlink $pHyperlink = null)
     {
         $this->sheet->setHyperlink(
@@ -1481,7 +1501,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return isset($this->sheet->getHyperlinks()[Coordinates::cell((string) $pCoordinate)]);
     }
 
-    /** @return array<string, PHPExcel_Cell_Hyperlink> hücre → köprü */
+    /** @return array<string, PHPExcel_Cell_Hyperlink> cell → hyperlink */
     public function getHyperlinkCollection()
     {
         $links = [];
@@ -1506,7 +1526,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->validations;
     }
 
-    /** Dosyadan okunan kural bir aralığa aitse, aralıktaki her hücre aynı nesneyi verir. */
+    /** If a rule read from a file belongs to a range, every cell in the range returns the same object. */
     public function getDataValidation($pCellCoordinate = 'A1')
     {
         $validation = $this->validations()->find((string) $pCellCoordinate);
@@ -1534,15 +1554,16 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this->validations()->find((string) $pCoordinate) !== null;
     }
 
-    /** @return array<string, PHPExcel_Cell_DataValidation> hücre ya da aralık → kural */
+    /** @return array<string, PHPExcel_Cell_DataValidation> cell or range → rule */
     public function getDataValidationCollection()
     {
         return $this->validations()->all();
     }
 
-    // --- Resimler ve grafikler ---------------------------------------------------------------------------------------------------------------------------
+    // --- Pictures and charts
+    // -----------------------------------------------------------------------------------------------------------------------------
 
-    /** @return ArrayObject PHPExcel_Worksheet_BaseDrawing listesi */
+    /** @return ArrayObject list of PHPExcel_Worksheet_BaseDrawing */
     public function getDrawingCollection()
     {
         if (!$this->drawings) {
@@ -1559,7 +1580,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         }, $list);
     }
 
-    /** @return ArrayObject PHPExcel_Chart listesi */
+    /** @return ArrayObject list of PHPExcel_Chart */
     public function getChartCollection()
     {
         if (!$this->charts) {
@@ -1623,9 +1644,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return false;
     }
 
-    // --- Diğer ----------------------------------------------------------------------------------------------------------------------------------------------
+    // --- Other
+    // ----------------------------------------------------------------------------------------------------------------------------------------------
 
-    /** "Sayfa 2!A1" → "A1"; $returnRange verilirse ["Sayfa 2", "A1"]. */
+    /** "Sheet 2!A1" → "A1"; ["Sheet 2", "A1"] if $returnRange is given. */
     public static function extractSheetTitle($pRange, $returnRange = false)
     {
         $separator = strrpos($pRange, '!');
@@ -1641,7 +1663,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $returnRange ? [$title, $range] : $range;
     }
 
-    /** Sayfanın kitaba eklenmemiş kopyası. */
+    /** A copy of the sheet that has not been added to a workbook. */
     public function copy()
     {
         return clone $this;
@@ -1649,7 +1671,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
 
     public function __clone()
     {
-        // $this artık yeni nesne; motordaki kaynak sayfa iki nesnede de aynı.
+        // $this is the new object now; the source sheet in the engine is the same for both.
         $this->sync();
         [$this->book, $this->sheet] = $this->book->extract($this->sheet);
         $this->added = false;

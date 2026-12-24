@@ -1,6 +1,6 @@
 <?php
 
-/** Belge bilgileri: yazar, başlık, konu... */
+/** Document information: author, title, subject... */
 class PHPExcel_DocumentProperties
 {
     const PROPERTY_TYPE_BOOLEAN = 'b';
@@ -10,7 +10,7 @@ class PHPExcel_DocumentProperties
     const PROPERTY_TYPE_STRING = 's';
     const PROPERTY_TYPE_UNKNOWN = 'u';
 
-    /** Dosyalardaki tür adları (docProps/custom.xml) */
+    /** Type names used in files (docProps/custom.xml) */
     private const TYPES = [
         'i1' => 'i', 'i2' => 'i', 'i4' => 'i', 'i8' => 'i', 'int' => 'i', 'ui1' => 'i', 'ui2' => 'i', 'ui4' => 'i', 'ui8' => 'i', 'uint' => 'i',
         'r4' => 'f', 'r8' => 'f', 'decimal' => 'f', 'lpstr' => 's', 'lpwstr' => 's', 'bstr' => 's', 'date' => 'd', 'filetime' => 'd', 'bool' => 'b',
@@ -59,7 +59,7 @@ class PHPExcel_DocumentProperties
         return $this;
     }
 
-    /** @param int|string|null $value zaman damgası ya da "2026-12-24 10:00"; null şu an */
+    /** @param int|string|null $value timestamp or "2026-12-24 10:00"; null means now */
     private function setTime(string $name, $value): self
     {
         if ($value === null) {
@@ -182,7 +182,7 @@ class PHPExcel_DocumentProperties
         return $this->set('manager', $pValue);
     }
 
-    /** @return string[] özel özelliklerin adları */
+    /** @return string[] names of the custom properties */
     public function getCustomProperties()
     {
         return array_map('strval', array_keys($this->custom));
@@ -203,7 +203,7 @@ class PHPExcel_DocumentProperties
         return $this->custom[$propertyName]['type'] ?? null;
     }
 
-    /** @param string|null $propertyType PROPERTY_TYPE_*; verilmezse değerden çıkarılır */
+    /** @param string|null $propertyType PROPERTY_TYPE_*; derived from the value if not given */
     public function setCustomProperty($propertyName, $propertyValue = '', $propertyType = null)
     {
         if (!in_array($propertyType, [self::PROPERTY_TYPE_INTEGER, self::PROPERTY_TYPE_FLOAT, self::PROPERTY_TYPE_STRING, self::PROPERTY_TYPE_DATE, self::PROPERTY_TYPE_BOOLEAN], true)) {
@@ -218,7 +218,7 @@ class PHPExcel_DocumentProperties
         return $this;
     }
 
-    /** Dosyadaki metni türüne göre değere çevirir. */
+    /** Converts the text in the file to a value according to its type. */
     public static function convertProperty($propertyValue, $propertyType)
     {
         switch (self::convertPropertyType($propertyType)) {
@@ -245,7 +245,7 @@ class PHPExcel_DocumentProperties
     }
 }
 
-/** Kitap yapısının kilidi. Parola düzenlemeyi engeller, içeriği şifrelemez. */
+/** Lock for the structure of the workbook. The password prevents editing; it does not encrypt the content. */
 class PHPExcel_DocumentSecurity
 {
     /** @var array */
@@ -283,7 +283,7 @@ class PHPExcel_DocumentSecurity
         return $this->lockRevision;
     }
 
-    /** Değişiklik izleme kilidi yalnızca saklanır, dosyaya yazılmaz. */
+    /** The lock for change tracking is only stored, not written to the file. */
     public function setLockRevision($pValue = false)
     {
         $this->lockRevision = (bool) $pValue;
@@ -327,7 +327,7 @@ class PHPExcel_DocumentSecurity
         return $this;
     }
 
-    /** Parolanın 16 bitlik özeti. */
+    /** 16-bit hash of the password. */
     public function getWorkbookPassword()
     {
         return $this->values['password'];

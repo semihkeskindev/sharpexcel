@@ -70,7 +70,7 @@ private:
             case '}': push(TokenType::CloseBrace, i_, i_ + 1); return;
             case ',': push(TokenType::Comma, i_, i_ + 1); return;
             case ';': push(TokenType::Semicolon, i_, i_ + 1); return;
-            case '@': ++i_; return;  // örtük kesişim işareti; zaten varsayılan davranış
+            case '@': ++i_; return;  // implicit intersection sign; already the default behavior
             case '<':
                 if (at(i_ + 1) == '=' || at(i_ + 1) == '>') return operatorToken(2);
                 return operatorToken(1);
@@ -86,7 +86,7 @@ private:
         push(TokenType::Operator, begin, begin + length).text = std::string(s_.substr(begin, length));
     }
 
-    /// İki başvuru arasındaki boşluk kesişim işlecidir; diğer boşluklar önemsizdir.
+    /// A space between two references is the intersection operator; other spaces are insignificant.
     void space() {
         const std::size_t begin = i_;
         while (i_ < s_.size() && isSpace(s_[i_])) ++i_;
@@ -144,7 +144,7 @@ private:
             if (!text::iequals(s_.substr(i_, name.size()), name)) continue;
             std::size_t end = i_ + name.size();
             const ErrorCode code = *parseErrorText(name);
-            // Silinmiş sayfaya başvuru: #REF!A1
+            // Reference to a deleted sheet: #REF!A1
             if (code == ErrorCode::Ref && isIdentifierStart(at(end))) {
                 end = identifierEnd(end);
                 if (at(end) == ':') end = identifierEnd(end + 1);
@@ -152,7 +152,7 @@ private:
             push(TokenType::Error, begin, end).error = code;
             return;
         }
-        // #SPILL!, #CALC!, #GETTING_DATA gibi yeni hatalar
+        // newer errors such as #SPILL!, #CALC!, #GETTING_DATA
         std::size_t end = i_ + 1;
         while (isLetter(at(end)) || at(end) == '_' || at(end) == '/') ++end;
         if (at(end) == '!' || at(end) == '?') ++end;
@@ -160,7 +160,7 @@ private:
         push(TokenType::Error, begin, end).error = ErrorCode::NA;
     }
 
-    /// "2:5" ya da "$2:$5"
+    /// "2:5" or "$2:$5"
     bool rowRange(std::size_t begin, Reference reference) {
         std::size_t i = i_;
         CellRef parts[2];
@@ -184,7 +184,7 @@ private:
         return true;
     }
 
-    /// 'Sayfa Adı'! ya da [1]Sayfa! ön ekini okur; i_ ünlemden sonrasına gelir.
+    /// Reads the prefix 'Sheet Name'! or [1]Sheet!; i_ ends up after the exclamation mark.
     bool sheetPrefix(Reference& reference) {
         std::string name;
         std::size_t i = i_;
@@ -278,7 +278,7 @@ private:
         token.reference = std::move(reference);
     }
 
-    /// SharpExcel1[[#Data],[Tutar]] — köşeli parantezleri dengeleyerek atlar.
+    /// Table1[[#Data],[Amount]] — skipped by balancing the square brackets.
     void structured(std::size_t begin, std::size_t bracket) {
         int depth = 0;
         std::size_t i = bracket;

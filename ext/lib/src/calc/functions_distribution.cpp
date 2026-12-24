@@ -1,4 +1,4 @@
-// Olasılık dağılımları.
+// Probability distributions.
 #include <algorithm>
 #include <cmath>
 
@@ -16,7 +16,7 @@ void require(bool ok) {
     if (!ok) fail(ErrorCode::Num);
 }
 
-/// Bundan büyük sayılarda k + 1 == k olabilir; tek tek sayan döngüler ilerlemez.
+/// Beyond this, k + 1 == k is possible, and loops that count one by one would not advance.
 constexpr double kMaxCount = 9007199254740992.0;
 
 double probability(double p) {
@@ -24,7 +24,7 @@ double probability(double p) {
     return p;
 }
 
-// --- Kesikli dağılımlar ----------------------------------------------------------
+// --- Discrete distributions ------------------------------------------------------
 
 double binomialPmf(double k, double n, double p) {
     if (k < 0 || k > n) return 0;
@@ -90,7 +90,7 @@ double negativeBinomialPmf(double failures, double successes, double p) {
                     successes * std::log(p) + failures * std::log1p(-p));
 }
 
-// --- Sürekli dağılımlar -------------------------------------------------------------
+// --- Continuous distributions -------------------------------------------------------
 
 Value normal(Call& c) {
     const double x = c.number(0), m = c.number(1), s = c.number(2);
@@ -135,7 +135,7 @@ Value gammaDistribution(Call& c) {
     return c.boolean(3) ? gammaP(a, x / b) : gammaDensity(x, a, b);
 }
 
-/// Dar kuyrukta duyarlık kaybetmemek için p > 0.5 iken üst kuyruktan çözer.
+/// Solves from the upper tail when p > 0.5, to keep precision in the narrow tail.
 double gammaInverse(double p, double a, double b) {
     const double start = std::max(a, 1.0);
     if (p <= 0.5) return b * invert([&](double x) { return gammaP(a, x); }, p, 0, start, true);
@@ -346,7 +346,8 @@ std::vector<FunctionInfo> distributionFunctions() {
         {"F.INV", 3, 3, "V", [](Call& c) -> Value {
              const double p = c.number(0), d1 = degrees(c.number(1)), d2 = degrees(c.number(2));
              require(p >= 0 && p < 1);
-             // F dağılımının alt kuyruğu, serbestlik dereceleri yer değiştirmiş üst kuyruğun tersidir.
+             // The lower tail of the F distribution is the inverse of the upper tail with the degrees of
+             // freedom swapped.
              return p == 0 ? 0 : 1 / fUpperInverse(p, d2, d1);
          }},
 

@@ -1,4 +1,4 @@
-// Excel 97-2003 (.xls, BIFF8) yazıcısı.
+// Writer for Excel 97-2003 (.xls, BIFF8).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -25,7 +25,7 @@ using namespace biff;
 
 namespace {
 
-// Kullanılan kayıt numaraları
+// Record numbers in use
 enum : unsigned {
     kFormula = 0x0006, kEof = 0x000A, kCalcCount = 0x000C, kCalcMode = 0x000D, kPrecision = 0x000E, kRefMode = 0x000F,
     kDelta = 0x0010, kIteration = 0x0011, kProtect = 0x0012, kPassword = 0x0013, kHeader = 0x0014, kFooter = 0x0015,
@@ -64,13 +64,13 @@ private:
     std::string out_;
 };
 
-/// 56 renklik palet: önce standart renklerde arar, yoksa kullanılmayan bir yuvayı değiştirir.
+/// Palette of 56 colors: looks among the standard colors first, otherwise replaces an unused slot.
 class Palette {
 public:
     explicit Palette(const Theme& theme) : theme_(theme) {
         std::copy(std::begin(detail::kIndexedColors) + 8, std::end(detail::kIndexedColors), colors_);
     }
-    /// Renk numarası; otomatik renkte automatic döner.
+    /// Color number; returns automatic for the automatic color.
     unsigned index(const Color& color, unsigned automatic) {
         if (color.isAuto() || (color.kind == Color::Kind::Indexed && color.value >= 64)) return automatic;
         const std::uint32_t argb = color.resolve(theme_.colors.data()) | 0xFF000000u;
@@ -114,7 +114,7 @@ private:
     std::map<std::uint32_t, unsigned> map_;
 };
 
-/// Office Art (Escher) kaydı: 4 bit sürüm, 12 bit örnek, tür, uzunluk
+/// Office Art (Escher) record: 4-bit version, 12-bit instance, type, length
 std::string escher(unsigned version, unsigned instance, unsigned type, std::string_view body, std::size_t declared = 0) {
     Bytes b;
     b.u16(version | instance << 4).u16(type).u32(static_cast<std::uint32_t>(declared ? declared : body.size())).raw(body);
@@ -141,7 +141,7 @@ public:
         checkLimits();
         style(0);
         prepareNames();
-        // Sayfalar önce üretilir; stil, metin, ad ve palet tabloları bu sırada dolar.
+        // The sheets are produced first; the style, string, name and palette tables fill up along the way.
         std::vector<std::string> sheets;
         for (std::size_t i = 0; i < count; ++i) sheets.push_back(sheet(workbook_.getSheet(i), i));
 
@@ -160,7 +160,7 @@ public:
     }
 
 private:
-    // --- Kitap düzeyi ---
+    // --- Workbook level ---
 
     static bool fits(const Cell& cell) noexcept { return cell.getRow() <= kXlsRows && cell.getColumn() <= kXlsColumns; }
 
@@ -169,7 +169,7 @@ private:
             const Worksheet& sheet = workbook_.getSheet(i);
             for (const auto& row : sheet.rows()) {
                 for (const Cell& cell : row) {
-                    // Yalnızca biçimi olan boş hücre kaybolsa da veri kaybolmaz.
+                    // If an empty cell that only has formatting is lost, no data is lost.
                     if (fits(cell) || cell.getValue().isNull()) continue;
                     throw WriterException("Sheet '" + sheet.getTitle() + "' exceeds the XLS limit of 65536 rows and 256 columns; save as XLSX instead");
                 }
@@ -186,7 +186,7 @@ private:
         return it->second;
     }
 
-    /// 4 numaralı yazı tipi dizini biçimde atlanır.
+    /// Font index 4 is skipped by the format.
     unsigned font(const Font& f) {
         Bytes key;
         key.f64(f.size).f64(f.color.tint).u32(f.color.value).u8(static_cast<unsigned>(f.color.kind)).u8(static_cast<unsigned>(f.underline));
@@ -224,7 +224,7 @@ private:
         if (e.diagonalDown) first |= 1u << 30;
         if (e.diagonalUp) first |= 1u << 31;
         const Fill& f = s.fill;
-        // Geçişli dolgu xls'de yoktur; başlangıç rengiyle düz dolgu yazılır.
+        // xls has no gradient fills; a solid fill with the start color is written.
         const bool gradient = f.type == FillType::GradientLinear || f.type == FillType::GradientPath;
         const unsigned pattern = gradient ? 1 : static_cast<unsigned>(f.type);
         const bool diagonal = e.diagonalDown || e.diagonalUp;
@@ -235,7 +235,7 @@ private:
     }
 
     std::string globalStream(std::vector<std::size_t>& positions) {
-        // Palet ve yazı tipleri XF'ler üretilirken dolar; önce onları hazırla.
+        // The palette and the fonts fill up while the XFs are produced; prepare those first.
         std::vector<Bytes> xfs;
         for (int i = 0; i < 15; ++i) xfs.push_back(xf(workbook_.getStyleByIndex(0), true));
         for (std::size_t i = 0; i < order_.size(); ++i) xfs.push_back(xf(workbook_.getStyleByIndex(order_[i]), false));
@@ -274,7 +274,7 @@ private:
         }
         s.record(kCountry, Bytes().u16(1).u16(1));
 
-        // Dış başvuru tablosu: 0 = bu kitap, 1 = eklenti fonksiyonları
+        // External reference table: 0 = this workbook, 1 = add-in functions
         s.record(kSupBook, Bytes().u16(static_cast<unsigned>(workbook_.getSheetCount())).u16(0x0401));
         if (!addIns_.empty()) {
             s.record(kSupBook, Bytes().u16(1).u16(0x3A01));
@@ -304,7 +304,7 @@ private:
         return hash.empty() ? 0 : static_cast<unsigned>(std::strtoul(hash.c_str(), nullptr, 16)) & 0xFFFF;
     }
 
-    // --- Adlar ve formül bağlamı ---
+    // --- Names and formula context ---
 
     struct NameRecord {
         std::string name;
@@ -316,7 +316,7 @@ private:
     };
 
     void prepareNames() {
-        // Adlar birbirine başvurabildiği için önce hepsinin yeri ayrılır.
+        // Names can refer to each other, so room is reserved for all of them first.
         for (const DefinedName& n : workbook_.getDefinedNames()) {
             NameRecord r;
             r.name = n.name;
@@ -356,7 +356,7 @@ private:
             try {
                 compiled = compile(names_[i].text, context(), FormulaKind::Name, {1, 1});
             } catch (const Exception&) {
-                compiled.tokens = Bytes().u8(0x1C).u8(0x17).str();  // xls'de gösterilemeyen ad: #REF!
+                compiled.tokens = Bytes().u8(0x1C).u8(0x17).str();  // a name xls cannot express: #REF!
             }
             names_[i].formula = std::move(compiled);
         }
@@ -389,7 +389,7 @@ private:
             if (!added) return it->second;
             NameRecord r;
             r.name = name;
-            r.flags = 0x000F;  // gizli, fonksiyon, makro
+            r.flags = 0x000F;  // hidden, function, macro
             r.formula.tokens = Bytes().u8(0x1C).u8(0x1D).str();
             names_.push_back(std::move(r));
             return static_cast<int>(names_.size());
@@ -402,7 +402,7 @@ private:
         return c;
     }
 
-    // --- Paylaşılan metinler ---
+    // --- Shared strings --------
 
     unsigned sharedString(const std::string& s) {
         ++stringUses_;
@@ -424,7 +424,8 @@ private:
         return static_cast<unsigned>(strings_.size()) - 1;
     }
 
-    /// Metinler 8224 baytlık parçalara bölünür; bölünen metnin devamı yeni bayrak baytıyla başlar.
+    /// Strings are split into parts of 8224 bytes; the continuation of a split string starts with a new flag
+    /// byte.
     void sharedStrings(Stream& out) const {
         Bytes current;
         current.u32(static_cast<std::uint32_t>(stringUses_)).u32(static_cast<std::uint32_t>(strings_.size()));
@@ -438,7 +439,7 @@ private:
             const std::size_t length = std::min<std::size_t>(s.text.size(), 32767);
             const bool wide = std::any_of(s.text.begin(), s.text.end(), [](char16_t c) { return c > 0xFF; });
             const std::size_t width = wide ? 2 : 1;
-            // Başlık ve en az bir karakter aynı kayıtta kalmalı.
+            // The header and at least one character have to stay in the same record.
             if (current.size() + 5 + width > kMaxRecord) flush();
             current.u16(static_cast<unsigned>(length)).u8((wide ? 1 : 0) | (s.runs.empty() ? 0 : 8));
             if (!s.runs.empty()) current.u16(static_cast<unsigned>(s.runs.size()));
@@ -463,7 +464,7 @@ private:
         flush();
     }
 
-    // --- Sayfa ---
+    // --- Sheet ---
 
     std::string sheet(Worksheet& sheet, std::size_t index) {
         sheet.calculateColumnWidths();
@@ -543,7 +544,7 @@ private:
         s.record(kTopMargin, Bytes().f64(m.top));
         s.record(kBottomMargin, Bytes().f64(m.bottom));
         Bytes b;
-        // 4: kâğıt, ölçek ve yönün üçü de geçersiz; biri bile verilmişse konmamalı
+        // 4: paper, scale and orientation are all invalid; must not be set if even one of them was given
         const bool unset = p.paperSize == 0 && p.scale == 100 && p.orientation == Orientation::Default;
         const unsigned flags = (p.orientation != Orientation::Landscape ? 2 : 0) | (unset ? 4 : 0) |
                                (p.orientation == Orientation::Default ? 0x40 : 0) | (p.firstPageNumber >= 0 ? 0x80 : 0);
@@ -572,7 +573,7 @@ private:
         }
     }
 
-    // --- Hücreler ---
+    // --- Cells ------
 
     void cells(Stream& s, const Worksheet& sheet, int index) {
         CellRange used = sheet.calculateWorksheetDimension();
@@ -624,7 +625,7 @@ private:
         b.u16(cell.getRow() - 1).u16(cell.getColumn() - 1).u16(style(cell.getStyleIndex()));
         const CellValue& stored = cell.getValue();
         const CellValue value = result_(cell);
-        // Dizi formülünün yayıldığı hücreler, ana hücreyi gösteren tExp token'ı taşır.
+        // Cells an array formula spills into carry a tExp token that points to the main cell.
         const CellRange* spill = sheet.getArrayFormulaRange(cell.getAddress());
         if (stored.isFormula()) io::requireBalanced(cell);
         if (stored.isFormula() || spill) {
@@ -634,7 +635,7 @@ private:
             try {
                 if (stored.isFormula()) compiled = compile(stored.formula().text, compileContext, array ? FormulaKind::Array : FormulaKind::Cell);
             } catch (const Exception&) {
-                // xls'de karşılığı olmayan formülün yalnızca sonucu yazılır.
+                // Only the result is written for a formula that xls cannot express.
                 constant(s, b, cell, value);
                 return;
             }
@@ -682,7 +683,7 @@ private:
         }
     }
 
-    // --- Görünüm ve birleştirme ---
+    // --- View and merges ----------
 
     void window(Stream& s, const Worksheet& sheet, std::size_t index) const {
         const auto& frozen = sheet.getFreezePane();
@@ -704,7 +705,7 @@ private:
     }
 
     static bool fits(const CellRange& r) noexcept { return r.first.row <= kXlsRows && r.first.column <= kXlsColumns; }
-    /// Sınırı aşan ucu kırparak yazar: A:A gibi alanlar 65536. satırda biter.
+    /// Clips the end that exceeds the limit: areas such as A:A end at row 65536.
     static void putRange(Bytes& b, const CellRange& r) {
         b.u16(r.first.row - 1).u16(std::min(r.last.row, kXlsRows) - 1).u16(r.first.column - 1).u16(std::min(r.last.column, kXlsColumns) - 1);
     }
@@ -727,7 +728,7 @@ private:
         }
     }
 
-    // --- Köprüler ---
+    // --- Hyperlinks ---
 
     static void hyperlinks(Stream& s, const Worksheet& sheet) {
         static constexpr char kLinkId[] = "\xD0\xC9\xEA\x79\xF9\xBA\xCE\x11\x8C\x82\x00\xAA\x00\x4B\xA9\x0B";
@@ -755,7 +756,7 @@ private:
         }
     }
 
-    // --- Doğrulama ve koşullu biçim ---
+    // --- Validation and conditional formatting ---
 
     void validations(Stream& s, const Worksheet& sheet, int index) {
         const CompileContext compileContext = context(index);
@@ -768,7 +769,7 @@ private:
                 const CellAddress base = ranges.front().first;
                 std::string formula1 = v.formula1;
                 if (v.type == DataValidation::Type::List && formula1.size() > 1 && formula1.front() == '"') {
-                    inlineList = true;  // satır içi listede öğeler NUL ile ayrılır
+                    inlineList = true;  // items of an inline list are separated by NUL
                     std::replace(formula1.begin(), formula1.end(), ',', '\0');
                 }
                 if (!formula1.empty()) first = compile(formula1, compileContext, FormulaKind::Rule, base);
@@ -776,7 +777,7 @@ private:
             } catch (const Exception&) {
                 continue;
             }
-            // İşleç numaraları Excel'de 6 (>=) ve 7 (<=) olmak üzere bizdekiyle aynı sıradadır.
+            // The operator numbers are in the same order as ours, with 6 (>=) and 7 (<=) in Excel.
             const std::uint32_t flags = static_cast<std::uint32_t>(v.type) | static_cast<std::uint32_t>(v.errorStyle) << 4 | (inlineList ? 0x80u : 0) |
                                         (v.allowBlank ? 0x100u : 0) | (v.showDropDown ? 0 : 0x200u) | (v.showInputMessage ? 0x40000u : 0) |
                                         (v.showErrorMessage ? 0x80000u : 0) | static_cast<std::uint32_t>(v.op) << 20;
@@ -803,12 +804,12 @@ private:
             const CellAddress base = format.ranges.front().first;
             std::vector<Bytes> rules;
             for (const ConditionalRule& rule : format.rules) {
-                if (rules.size() == 3) break;  // xls bir alanda en çok üç kural tutar
+                if (rules.size() == 3) break;  // xls keeps at most three rules per area
                 std::vector<std::string> formulas = rule.formulas;
                 const std::string generated = ooxml::ruleFormula(rule, base);
                 const bool compares = rule.type == Type::CellIs;
                 if (!compares && !generated.empty()) formulas = {generated};
-                if (!compares && rule.type != Type::Expression && generated.empty()) continue;  // renk ölçeği, simge...
+                if (!compares && rule.type != Type::Expression && generated.empty()) continue;  // color scale, icons...
                 if (formulas.empty()) continue;
                 Compiled first, second;
                 try {
@@ -839,7 +840,7 @@ private:
 
     void differential(Bytes& b, const DifferentialStyle& d) {
         const bool hasFont = d.bold || d.italic || d.strikethrough || d.underline || d.fontColor;
-        // 1 olan bitler "değiştirilmedi" demektir.
+        // Bits set to 1 mean "not changed".
         std::uint32_t flags = 0x003FFFFF;
         if (hasFont) flags |= 0x04000000;
         if (d.borders) flags = (flags | 0x10000000) & ~0x00003C00u;
@@ -862,14 +863,14 @@ private:
             b.u32(tone(e.left) | tone(e.right) << 7 | tone(e.top) << 16 | tone(e.bottom) << 23).u16(0);
         }
         if (d.fill) {
-            // Düz dolguda renk, "arka plan" alanından okunur.
+            // The color of a solid fill is read from the "background" field.
             const bool solid = d.fill->type == FillType::Solid;
             const unsigned color = palette_.index(d.fill->startColor, 0x40), other = palette_.index(d.fill->endColor, 0x41);
             b.u16(static_cast<unsigned>(d.fill->type) << 10).u16(solid ? color | color << 7 : color | other << 7);
         }
     }
 
-    // --- Çizim katmanı: resimler, yorumlar ve süzgeç okları ---
+    // --- Drawing layer: pictures, comments and filter arrows ---
 
     struct Picture {
         std::string blip;
@@ -878,7 +879,7 @@ private:
         std::string id;
     };
 
-    /// Resmi kitap düzeyindeki depoya ekler; xls'in desteklemediği türde 0 döner.
+    /// Adds the picture to the workbook-level store; returns 0 for a type xls does not support.
     unsigned picture(const Drawing& d) {
         const std::string id = digest(d.data);
         if (const auto known = pictureIndex_.find(id); known != pictureIndex_.end()) {
@@ -892,7 +893,7 @@ private:
         else if (extension == "jpeg") type = 5, instance = 0x46A, record = 0xF01D;
         else if (extension == "bmp" && data.size() > 14) {
             type = 7, instance = 0x7A8, record = 0xF01F;
-            data.remove_prefix(14);  // dosya başlığı olmadan DIB
+            data.remove_prefix(14);  // DIB without the file header
         } else {
             return 0;
         }
@@ -901,7 +902,7 @@ private:
         return static_cast<unsigned>(pictures_.size());
     }
 
-    /// Biçim 16 baytlık benzersiz bir kimlik ister; şifreleme amacı yoktur.
+    /// The format asks for a unique 16-byte identifier; it has no cryptographic purpose.
     static std::string digest(const std::string& data) {
         Bytes b;
         std::uint32_t seed = 0x9E3779B9u;
@@ -914,7 +915,7 @@ private:
     }
 
     static std::string anchor(unsigned flags, const io::Grid& grid, const io::GridPoint& from, const io::GridPoint& to) {
-        // Uzaklıklar hücre boyutunun 1/1024'ü (yatay) ve 1/256'sı (dikey) cinsindendir.
+        // Distances are in 1/1024 (horizontal) and 1/256 (vertical) of the cell size.
         const auto dx = [&](const io::GridPoint& p) {
             const int width = grid.columnWidth(p.column);
             return static_cast<unsigned>(width > 0 ? std::min(1023, p.x * 1024 / width) : 0);
@@ -932,7 +933,7 @@ private:
 
     void drawings(Stream& s, const Worksheet& sheet, bool hasFilter) {
         struct Shape {
-            std::string container;  ///< ClientData'ya kadar
+            std::string container;  ///< up to ClientData
             Bytes object;
             const Comment* comment = nullptr;
             CellAddress cell;
@@ -995,7 +996,7 @@ private:
 
         const auto drawingId = static_cast<std::uint32_t>(++drawingCount_);
         const std::string textbox = escher(0, 0, 0xF00D, "");
-        // Kapların boyutu bütün şekilleri kapsar; içerik ise kayıtlara bölünerek yazılır.
+        // The size of the containers covers all shapes, while the content is written split into records.
         std::vector<std::string> containers;
         std::size_t total = 0;
         for (const Shape& shape : shapes) {
@@ -1072,9 +1073,9 @@ private:
         return escher(15, 0, 0xF000, body);
     }
 
-    // --- Belge özellikleri ---
+    // --- Document properties ---
 
-    /// Özellik akışının bir bölümü; değerler 4 baytın katına tamamlanır.
+    /// A section of the property stream; values are padded to a multiple of 4 bytes.
     class PropertySection {
     public:
         explicit PropertySection(const char (&format)[17]) : format_(format, 16) { items_.emplace_back(1, Bytes().u32(2).u16(65001).u16(0).str()); }
@@ -1086,7 +1087,7 @@ private:
             items_.emplace_back(id, b.str());
         }
         void time(unsigned id, std::time_t t) {
-            const std::uint64_t ticks = (static_cast<std::uint64_t>(t) + 11644473600ULL) * 10000000ULL;  // 1601'den beri 100 ns
+            const std::uint64_t ticks = (static_cast<std::uint64_t>(t) + 11644473600ULL) * 10000000ULL;  // 100 ns since 1601
             items_.emplace_back(id, Bytes().u32(0x40).u32(static_cast<std::uint32_t>(ticks)).u32(static_cast<std::uint32_t>(ticks >> 32)).str());
         }
         void raw(unsigned id, std::string value) { items_.emplace_back(id, std::move(value)); }

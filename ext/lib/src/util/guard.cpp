@@ -32,7 +32,7 @@ namespace {
 struct HashKey {
     std::uint64_t k0, k1;
     HashKey() noexcept {
-        // Rastgelelik kaynağı yoksa (ya da istisna fırlatırsa) saat ve adres düzeni kullanılır.
+        // Without a source of randomness (or if it throws), the clock and the address layout are used.
         k0 = static_cast<std::uint64_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         k1 = reinterpret_cast<std::uintptr_t>(this) * 0x9E3779B97F4A7C15u;
         try {

@@ -1,4 +1,4 @@
-// Hesaplama sırasında dolaşan değerler.
+// Values that circulate during calculation.
 #pragma once
 
 #include <cstdint>
@@ -16,7 +16,7 @@ class Worksheet;
 
 namespace sharpexcel::calc {
 
-/// Fonksiyonların Excel hatası döndürmek için fırlattığı iç istisna.
+/// Internal exception that functions throw to return an Excel error.
 struct FormulaError {
     ErrorCode code;
 };
@@ -73,7 +73,7 @@ private:
         data_;
 };
 
-/// Satır öncelikli matris; öğeleri her zaman tek değerdir.
+/// Row-major matrix; its elements are always single values.
 struct Array {
     std::uint32_t rows = 0;
     std::uint32_t columns = 0;
@@ -81,7 +81,7 @@ struct Array {
 
     Array() = default;
     Array(std::uint32_t r, std::uint32_t c) : rows(r), columns(c), items(checkedSize(r, c)) {}
-    /// Birkaç baytlık formül (=SEQUENCE(1048576;16384)) milyarlarca öğe isteyemesin.
+    /// A formula of a few bytes (=SEQUENCE(1048576,16384)) must not be able to request billions of elements.
     static std::size_t checkedSize(std::uint64_t r, std::uint64_t c) {
         if (r > kMaxItems || c > kMaxItems || r * c > kMaxItems) fail(ErrorCode::Num);
         return static_cast<std::size_t>(r * c);
@@ -93,20 +93,20 @@ struct Array {
 
 inline Value::Value(Array v) : data_(std::make_shared<Array>(std::move(v))) {}
 
-// Tek değerler için Excel dönüşüm kuralları. Dönüştürülemeyen değerde FormulaError fırlatır.
+// Excel's conversion rules for single values. Throws FormulaError if the value cannot be converted.
 double toNumber(const Value& v);
 bool toBoolean(const Value& v);
 std::string toText(const Value& v);
 
-/// Türler arası sıra: sayı < metin < mantıksal. Boş hücre karşı tarafın türüne uyar.
+/// Order between types: number < text < boolean. An empty cell takes the type of the other side.
 int compare(const Value& a, const Value& b);
 bool approximatelyEqual(double a, double b) noexcept;
 
-/// Excel'de bir metin en çok 32.767 UTF-16 birimidir. Sınır olmasa =A1&A1 zinciri her hücrede
-/// ikiye katlanarak belleği birkaç adımda doldururdu.
+/// A text in Excel has at most 32,767 UTF-16 units. Without the limit, a chain of =A1&A1 would double in every
+/// cell and fill the memory in a few steps.
 constexpr std::size_t kMaxText = 32767;
 bool isTooLong(const std::string& s) noexcept;
-/// Sınırı aşan metin yerine #VALUE!
+/// #VALUE! instead of text that exceeds the limit
 Value limitedText(std::string s);
 
 Value fromCellValue(const CellValue& v);

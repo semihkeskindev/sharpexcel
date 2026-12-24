@@ -82,8 +82,8 @@ namespace Date {
 
 namespace {
 
-/// 1970-01-01'den beri geçen gün (proleptik Gregoryen). Yıl mart ayından
-/// başlatılınca artık gün yılın son günü olur ve ay uzunlukları tek formüle iner.
+/// Days since 1970-01-01 (proleptic Gregorian). With the year starting in March, the leap day becomes the last
+/// day of the year and the month lengths reduce to a single formula.
 std::int64_t daysFromCivil(std::int64_t year, int month, int day) noexcept {
     if (month <= 2) --year;
     const std::int64_t era = (year >= 0 ? year : year - 399) / 400;
@@ -113,7 +113,7 @@ const std::int64_t kEpoch1904 = daysFromCivil(1904, 1, 1);
 std::int64_t serialDay(std::int64_t days, bool date1904) noexcept {
     if (date1904) return days - kEpoch1904;
     const std::int64_t serial = days - kEpoch1900;
-    return serial <= 60 ? serial - 1 : serial;  // 1900'ün olmayan 29 Şubat'ı
+    return serial <= 60 ? serial - 1 : serial;  // the 29 February that 1900 did not have
 }
 
 }  // namespace
@@ -130,7 +130,8 @@ double toSerial(int year, int month, int day, int hour, int minute, double secon
     std::int64_t m = static_cast<std::int64_t>(month) - 1;
     y += m >= 0 ? m / 12 : -((11 - m) / 12);
     m = ((m % 12) + 12) % 12;
-    // Gün, ayın ilk gününün seri numarasına eklenir; böylece 29 Şubat 1900 de Excel'deki gibi 60 olur.
+    // The day is added to the serial number of the first of the month, so that 29 February 1900 becomes 60, as
+    // in Excel.
     const std::int64_t first = serialDay(daysFromCivil(y, static_cast<int>(m) + 1, 1), date1904);
     return static_cast<double>(first + day - 1) +
            (hour * 3600.0 + minute * 60.0 + second) / 86400.0;
@@ -161,7 +162,7 @@ DateTime fromSerial(double serial, bool date1904) {
     if (days == 60) {
         t.year = 1900, t.month = 2, t.day = 29;
     } else if (days == 0) {
-        t.year = 1900, t.month = 1, t.day = 0;  // Excel de "0 Ocak 1900" gösterir
+        t.year = 1900, t.month = 1, t.day = 0;  // Excel shows "0 January 1900" too
     } else {
         if (days < 60) ++days;
         civilFromDays(days + kEpoch1900, t.year, t.month, t.day);
@@ -264,7 +265,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
     std::string_view s = text::trim(input);
     if (s.empty() || s.size() > 64) return std::nullopt;
 
-    // Saat bölümünü ayır: "2026-12-23T14:30:00Z" ya da "23.12.2026 14:30"
+    // Split off the time: "2026-12-23T14:30:00Z" or "23.12.2026 14:30"
     double time = 0;
     const std::size_t colon = s.find(':');
     if (colon != std::string_view::npos) {
@@ -280,7 +281,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
         return clock;  // "2 PM"
     }
 
-    // Tarihi sayı ve sözcüklere böl.
+    // Split the date into numbers and words.
     struct Part {
         std::string_view text;
         bool numeric;
@@ -336,7 +337,8 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
             year = fromSerial(now()).year;
         }
     } else {
-        // "1.2.3" ya da "1.25,0" gibi metinler tarih sanılmasın: tek tür ayraç, 2 ya da 4 basamaklı yıl.
+        // Do not mistake text such as "1.2.3" or "1.25,0" for a date: a single kind of separator, a year of 2
+        // or 4 digits.
         if (separator == 0 || parts.size() != 3 || std::count(s.begin(), s.end(), separator) != 2) return std::nullopt;
         if (s.size() != parts[0].text.size() + parts[1].text.size() + parts[2].text.size() + 2) return std::nullopt;
         const bool yearFirst = parts[0].text.size() == 4;
@@ -362,7 +364,7 @@ std::optional<double> parse(std::string_view input, bool dayFirst, bool date1904
 
 std::optional<std::time_t> fromIso8601(std::string_view input) {
     std::string_view s = text::trim(input);
-    double offset = 0;  // UTC farkı (gün)
+    double offset = 0;  // UTC offset (days)
     const std::size_t zone = s.size() > 6 ? s.size() - 6 : 0;
     if (zone > 10 && (s[zone] == '+' || s[zone] == '-') && s[zone + 3] == ':') {
         const auto parsed = parseTime(s.substr(zone + 1));

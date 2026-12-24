@@ -2,10 +2,10 @@
 *.xlsx binary
 *.xls binary
 *.ods binary
-# Bilerek bozuk UTF-8 içerir
-/ext/tests/002_degerler.phpt -text
+# Contains malformed UTF-8 on purpose
+/ext/tests/002_values.phpt -text
 
-# Composer'ın indirdiği arşive girmeyenler (depoda dururlar)
+# Left out of the archive that Composer downloads (they stay in the repository)
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /ext/lib/CMakeLists.txt export-ignore

@@ -1,4 +1,4 @@
-// Küçük bir çekmeli (pull) XML okuyucu ve akış halinde yazıcı.
+// A small pull reader and a streaming writer for XML.
 #pragma once
 
 #include <cstdint>
@@ -12,27 +12,28 @@
 
 namespace sharpexcel::xml {
 
-/// Belgeyi kopyalamadan gezer. DTD varlıkları açılmaz; bu yüzden XXE ve
-/// "billion laughs" türü saldırılara kapalıdır.
+/// Walks through the document without copying it. DTD entities are not expanded, which rules out XXE and
+/// "billion laughs" attacks.
 class Reader {
 public:
     enum class Event { Start, End, Text, Eof };
 
-    /// data okuyucu yaşadıkça geçerli kalmalıdır. UTF-16 belgeler içeride UTF-8'e çevrilir.
+    /// data must stay valid for as long as the reader lives. UTF-16 documents are converted to UTF-8
+    /// internally.
     explicit Reader(std::string_view data);
 
     Event next();
 
-    /// Ön ek atılmış öğe adı: <x:row> → "row"
+    /// Element name without its prefix: <x:row> → "row"
     std::string_view name() const noexcept { return local_; }
-    /// Ön ekli ad: "table:table-row"
+    /// Name with its prefix: "table:table-row"
     std::string_view qualifiedName() const noexcept { return qualified_; }
     int depth() const noexcept { return static_cast<int>(stack_.size()); }
 
-    /// Öznitelik; önce tam ad, yoksa ön ek yok sayılarak aranır.
+    /// Attribute; looked up by its full name first, then ignoring the prefix.
     std::optional<std::string> attr(std::string_view name) const;
     std::string attr(std::string_view name, std::string_view fallback) const;
-    /// Varlıkları çözülmemiş ham değer; yoksa boş görünüm.
+    /// Raw value with entities unresolved; an empty view if there is none.
     std::string_view rawAttr(std::string_view name) const noexcept;
     bool hasAttr(std::string_view name) const noexcept;
     double numberAttr(std::string_view name, double fallback) const;
@@ -40,18 +41,18 @@ public:
     /// "1"/"true"/"on" → true
     bool boolAttr(std::string_view name, bool fallback) const;
 
-    /// Text olayındaki, varlıkları çözülmüş metin.
+    /// Text of a Text event with entities resolved.
     std::string text() const;
 
-    /// Start olayından sonra: öğenin sonuna kadar olan tüm metni toplar.
+    /// After a Start event: collects all text up to the end of the element.
     std::string readText();
-    /// Start olayından sonra: öğeyi alt öğeleriyle birlikte atlar.
+    /// After a Start event: skips the element with its children.
     void skip();
-    /// Start olayından sonra: öğenin ham XML'i (kendisi dahil).
+    /// After a Start event: raw XML of the element (including itself).
     std::string_view readRaw();
 
-    /// Start olayından sonra, bir sonraki doğrudan alt öğeye ilerler.
-    /// parentDepth = üst öğe açıkken depth(). Üst öğe kapanınca false döner.
+    /// After a Start event, advances to the next direct child.
+    /// parentDepth = depth() while the parent is open. Returns false once the parent is closed.
     bool nextChild(int parentDepth);
 
 private:
@@ -77,7 +78,7 @@ private:
     detail::Poll poll_;
 };
 
-/// &lt; &amp; &#x20; gibi varlıkları çözer.
+/// Resolves entities such as &lt; &amp; &#x20;.
 std::string unescape(std::string_view s);
 
 class Writer {
@@ -85,7 +86,7 @@ public:
     using Sink = std::function<void(std::string_view)>;
 
     Writer() = default;
-    /// Çıktı büyüdükçe sink'e aktarılır; büyük sayfalar belleğe toplanmaz.
+    /// Output is passed to the sink as it grows; large sheets are not collected in memory.
     explicit Writer(Sink sink) : sink_(std::move(sink)) {}
 
     Writer& declaration();

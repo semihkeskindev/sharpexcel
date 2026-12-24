@@ -3,10 +3,11 @@
 use SharpExcel\Compat\Book;
 
 /**
- * HTML tablolarını okur; uzantısı .xls olan ama aslında HTML içeren dışa aktarımlar da buraya düşer.
+ * Reads HTML tables; exports with the extension .xls that really contain HTML end up here too.
  *
- * Resim, stil dosyası gibi dış kaynaklar hiçbir zaman açılmaz ve "=" ile başlayan hücreler formül
- * olmaz. Art arda gelen tablolar aynı sayfada alt alta, aralarında bir boş satırla dizilir.
+ * External resources such as pictures and style sheets are never opened, and cells starting with "=" do not
+ * become formulas. Consecutive tables are placed below each other on the same sheet, with an empty row in
+ * between.
  */
 class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
@@ -53,7 +54,10 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         return ['Worksheet'];
     }
 
-    /** İçeriği UTF-8 yapar; kodlama yazmıyorsa ve UTF-8 değilse Türkçe Windows (1254) sayılır. */
+    /**
+     * Converts the content to UTF-8; if it does not state an encoding and is not UTF-8, it is taken for
+     * windows-1252.
+     */
     private function toUtf8(string $html): string
     {
         if (preg_match('/^(?:\xFF\xFE|\xFE\xFF)/', $html)) {
@@ -64,7 +68,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         }
         $charset = $this->inputEncoding;
         if ($charset === null || $charset === 'ANSI') {
-            $charset = preg_match('/<meta[^>]+charset\s*=\s*["\']?([\w\-]+)/i', substr($html, 0, 4096), $m) && !preg_match('/^utf-?8$/i', $m[1]) ? $m[1] : 'windows-1254';
+            $charset = preg_match('/<meta[^>]+charset\s*=\s*["\']?([\w\-]+)/i', substr($html, 0, 4096), $m) && !preg_match('/^utf-?8$/i', $m[1]) ? $m[1] : 'windows-1252';
         }
 
         return PHPExcel_Shared_String::ConvertEncoding($html, 'UTF-8', $charset);
@@ -81,7 +85,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         }
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
-        // Kodlama bildirimi, belgedeki (artık yanlış olan) <meta charset>'ten önce gelir.
+        // The encoding declaration takes precedence over the (now wrong) <meta charset> in the document.
         $loaded = $document->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_COMPACT);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
@@ -94,7 +98,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         $sheet->setTitle('Worksheet');
         $row = 1;
         $xpath = new DOMXPath($document);
-        // İç içe tablolar, içinde bulundukları hücrenin metni olarak okunur.
+        // Nested tables are read as the text of the cell they are in.
         $tables = $xpath->query('//table[not(ancestor::table)]');
         foreach ($tables as $table) {
             $row = $this->readTable($sheet, $xpath, $table, $row) + 1;
@@ -108,10 +112,10 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         return PHPExcel::wrap($book);
     }
 
-    /** @return int tablodan sonraki ilk satır */
+    /** @return int the first row after the table */
     private function readTable(SharpExcel\Worksheet $sheet, DOMXPath $xpath, DOMElement $table, int $row): int
     {
-        $covered = [];  // satır => [sütun => true]: üstteki rowspan'ın kapladığı yerler
+        $covered = [];  // row => [column => true]: places covered by a rowspan from above
         foreach ($xpath->query('./tr | ./thead/tr | ./tbody/tr | ./tfoot/tr', $table) as $line) {
             if ($row > self::MAX_ROWS) {
                 throw new PHPExcel_Reader_Exception('The HTML table has too many rows.');
@@ -177,7 +181,7 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         }
     }
 
-    /** Boşlukları tarayıcı gibi birleştirir; <br> ve blok öğeler satır sonu olur. */
+    /** Collapses white space the way browsers do; <br> and block elements become line breaks. */
     private function textOf(DOMNode $node): string
     {
         $text = '';

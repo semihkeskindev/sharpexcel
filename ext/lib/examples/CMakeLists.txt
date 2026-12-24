@@ -1,4 +1,4 @@
-foreach(example rapor_olustur dosya_oku bicim_donustur hiz_olc)
+foreach(example create_report read_file convert benchmark)
     add_executable(${example} ${example}.cpp)
     target_link_libraries(${example} PRIVATE sharpexcel::sharpexcel)
     set_target_properties(${example} PROPERTIES CXX_EXTENSIONS OFF)

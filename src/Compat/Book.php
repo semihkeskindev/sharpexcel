@@ -6,8 +6,8 @@ use SharpExcel\Workbook;
 use SharpExcel\Worksheet;
 
 /**
- * Motordaki bir kitap. PHPExcel nesnesi de, henüz bir kitaba eklenmemiş sayfa da bunlardan birine
- * dayanır. Motorun istisnaları her yerde PHPExcel_Exception ailesinden gelir.
+ * A workbook in the engine. Both the PHPExcel object and a sheet that has not been added to a workbook yet are
+ * backed by one of these. Exceptions of the engine always come from the PHPExcel_Exception family.
  *
  * @internal
  */
@@ -24,13 +24,13 @@ final class Book
     /** @var Workbook */
     public $native;
 
-    /** @var array<int, array> stil numarası → stil; 0 numara dışındakiler hiç değişmez */
+    /** @var array<int, array> style number → style; none except number 0 ever changes */
     private $styles = [];
 
-    /** @var bool dosyadan okundu: tarih sistemi (1900/1904) dosyanınkidir */
+    /** @var bool read from a file: the date system (1900/1904) is the one of the file */
     private $loaded;
 
-    /** @var array motora en son verilen biçim ayarları */
+    /** @var array format settings last given to the engine */
     private $format = [];
 
     private function __construct(Workbook $native, bool $loaded = false)
@@ -41,8 +41,8 @@ final class Book
     }
 
     /**
-     * Ondalık ayracı ve tarih sistemi PHPExcel'de süreç genelinde ayarlanır; değiştiyse motora
-     * aktarır. Biçimlenmiş metin ya da hesaplama isteyen her yol buradan geçer.
+     * PHPExcel sets the decimal separator and the date system for the whole process; passes them to the engine
+     * if they have changed. Every path that needs formatted text or a calculation goes through here.
      */
     public function prepared(): Workbook
     {
@@ -62,7 +62,7 @@ final class Book
         return $this->native;
     }
 
-    /** Tek boş sayfalı yeni kitap. */
+    /** A new workbook with one empty sheet. */
     public static function create(?array $defaultStyle = null): self
     {
         $book = new self(new Workbook());
@@ -73,7 +73,7 @@ final class Book
         return $book;
     }
 
-    /** @param array $options SharpExcel\Workbook::fromString seçenekleri */
+    /** @param array $options options of SharpExcel\Workbook::fromString */
     public static function open(string $bytes, string $format, array $options = []): self
     {
         return new self(self::translate(static function () use ($bytes, $format, $options) {
@@ -82,7 +82,7 @@ final class Book
     }
 
     /**
-     * Kitaba bağlı olmayan işlemlerin istisnalarını çevirir.
+     * Converts the exceptions of operations that do not belong to a workbook.
      *
      * @return mixed
      */
@@ -103,7 +103,7 @@ final class Book
         }
     }
 
-    /** Numarası verilen stil, applyFromArray biçiminde. */
+    /** The style with the given number, in applyFromArray format. */
     public function style(int $index): array
     {
         return $this->styles[$index] ?? $this->styles[$index] = $this->native->getStyleByIndex($index);
@@ -115,7 +115,7 @@ final class Book
         unset($this->styles[0]);
     }
 
-    /** Stili kitaba ekler ve numarasını verir. */
+    /** Adds the style to the workbook and returns its number. */
     public function addStyle(array $style): int
     {
         $sheet = $this->native->createSheet();
@@ -128,7 +128,7 @@ final class Book
         }
     }
 
-    /** Sayfaları, adları ve ayarlarıyla bağımsız bir kopya. */
+    /** An independent copy with its sheets, names and settings. */
     public function duplicate(): self
     {
         $copy = self::create($this->native->getDefaultStyle());
@@ -151,7 +151,7 @@ final class Book
         return $copy;
     }
 
-    /** Sayfanın, içinde yalnızca kendisi olan yeni bir kitaptaki kopyası: [kitap, sayfa]. */
+    /** A copy of the sheet in a new workbook that contains nothing else: [workbook, sheet]. */
     public function extract(Worksheet $sheet): array
     {
         $book = self::create($this->native->getDefaultStyle());

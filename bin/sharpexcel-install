@@ -1,0 +1,259 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Builds the SharpExcel extension from the source inside this package and installs it. Downloads nothing.
+ * Usage: vendor/bin/sharpexcel-install [options]   (--help lists the options)
+ */
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);  // a build must not be startable from the web
+}
+
+const USAGE = <<<'TEXT'
+Usage: sharpexcel-install [options]
+
+  --enable            turns the extension on with a separate ini file; php.ini is not touched
+  --build-only        builds and tries the extension without installing it
+  --target=DIR        puts sharpexcel.so here instead of in PHP's extension directory
+  --php-config=PATH   for another version of PHP (such as /usr/bin/php-config8.4)
+  --jobs=N            number of compilers to run at the same time (default: number of CPU cores)
+  --force             builds again even if the extension is loaded
+  --help              this text
+
+Requirements: a C++17 compiler (g++), make, autoconf and the development files of PHP.
+  Debian/Ubuntu : sudo apt install g++ make autoconf php-dev
+  RHEL/Fedora   : sudo dnf install gcc-c++ make autoconf php-devel
+  Alpine        : apk add g++ make autoconf php85-dev (for your version of PHP)
+
+TEXT;
+
+/** An expected kind of error, to be shown to the user */
+class InstallException extends RuntimeException
+{
+}
+
+function say(string $text): void
+{
+    fwrite(STDOUT, $text . "\n");
+}
+
+/**
+ * Runs a command without a shell; its output goes to the log.
+ *
+ * @param string[] $command
+ */
+function run(array $command, string $directory, string $log): void
+{
+    $output = fopen($log, 'a');
+    fwrite($output, '$ ' . implode(' ', $command) . "\n");
+    // Building without debug information takes less memory and disk space.
+    $environment = getenv() + ['CFLAGS' => '-O2', 'CXXFLAGS' => '-O2'];
+    $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $output, 2 => $output], $pipes, $directory, $environment);
+    if (!is_resource($process) || proc_close($process) !== 0) {
+        $lines = @file($log) ?: [];
+        $errors = preg_grep('/\berror\b|not found|Cannot find/i', $lines) ?: $lines;
+        throw new InstallException(sprintf("%s failed.\n%s\nFull output: %s", basename($command[0]), implode('', array_slice($errors, -12)), $log));
+    }
+}
+
+/**
+ * The output of a command, or null if it fails.
+ *
+ * @param string[] $command
+ */
+function read(array $command): ?string
+{
+    $process = @proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    if (!is_resource($process)) {
+        return null;
+    }
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+
+    return proc_close($process) === 0 ? trim((string) $output) : null;
+}
+
+function findProgram(string $name): ?string
+{
+    if (strpos($name, '/') !== false) {
+        return is_executable($name) ? $name : null;
+    }
+    foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+        if ($directory !== '' && $directory[0] === '/' && is_executable("$directory/$name") && !is_dir("$directory/$name")) {
+            return "$directory/$name";
+        }
+    }
+
+    return null;
+}
+
+/** The php-config of the PHP that runs this command; that of another version is never used silently. */
+function findPhpConfig(): string
+{
+    $version = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+    $candidates = [dirname(PHP_BINARY) . '/php-config', PHP_BINDIR . '/php-config', "php-config$version", 'php-config' . str_replace('.', '', $version), 'php-config'];
+    foreach ($candidates as $candidate) {
+        $path = findProgram($candidate);
+        if ($path !== null && strpos((string) read([$path, '--version']), "$version.") === 0) {
+            return $path;
+        }
+    }
+    throw new InstallException("No php-config found for PHP $version. Install the development package (Debian/Ubuntu: php$version-dev) or pass --php-config=PATH.");
+}
+
+function copyTree(string $source, string $target): void
+{
+    mkdir($target, 0700, true);
+    foreach (scandir($source) as $name) {
+        if ($name === '.' || $name === '..') {
+            continue;
+        }
+        if (is_dir("$source/$name")) {
+            copyTree("$source/$name", "$target/$name");
+        } elseif (!copy("$source/$name", "$target/$name")) {
+            throw new InstallException("Could not copy the file: $source/$name");
+        }
+    }
+}
+
+function deleteTree(string $path): void
+{
+    if (is_dir($path) && !is_link($path)) {
+        foreach (scandir($path) as $name) {
+            if ($name !== '.' && $name !== '..') {
+                deleteTree("$path/$name");
+            }
+        }
+        rmdir($path);
+    } else {
+        unlink($path);
+    }
+}
+
+function coreCount(): int
+{
+    $nproc = findProgram('nproc');
+    $sysctl = findProgram('sysctl');
+    $count = $nproc !== null ? read([$nproc]) : ($sysctl !== null ? read([$sysctl, '-n', 'hw.ncpu']) : 1);
+
+    return max(1, min(64, (int) $count));
+}
+
+/** Writes the ini file that turns the extension on. On Debian, phpenmod does it for all SAPIs. */
+function enable(string $phpConfig, string $extension): void
+{
+    $version = implode('.', array_slice(explode('.', (string) read([$phpConfig, '--version'])), 0, 2));
+    $line = "extension=$extension\n";
+    $debian = "/etc/php/$version/mods-available";
+    if (is_dir($debian) && ($phpenmod = findProgram('phpenmod')) !== null) {
+        $file = "$debian/sharpexcel.ini";
+        $command = [$phpenmod, '-v', $version, 'sharpexcel'];
+    } else {
+        $directory = trim((string) read([$phpConfig, '--ini-dir']));
+        if ($directory === '') {
+            throw new InstallException("This PHP does not scan a directory for ini files. Add this line to your php.ini:\n  $line");
+        }
+        $file = "$directory/sharpexcel.ini";
+        $command = null;
+    }
+    if (@file_put_contents($file, $line) === false) {
+        throw new InstallException("Could not write $file (no permission). Run this command as a privileged user or put this in the file:\n  $line");
+    }
+    if ($command !== null && read($command) === null) {
+        throw new InstallException('Could not run phpenmod: ' . implode(' ', $command));
+    }
+    say("Enabled: $file");
+}
+
+function install(array $arguments): void
+{
+    $options = ['enable' => false, 'build-only' => false, 'force' => false, 'target' => null, 'php-config' => null, 'jobs' => null];
+    foreach (array_slice($arguments, 1) as $argument) {
+        if (in_array($argument, ['--help', '-h'], true)) {
+            echo USAGE;
+
+            return;
+        }
+        if (!preg_match('/^--([a-z-]+)(?:=(.+))?$/D', $argument, $m) || !array_key_exists($m[1], $options) || is_bool($options[$m[1]]) === isset($m[2])) {
+            throw new InstallException("Unknown option: $argument (see --help)");
+        }
+        $options[$m[1]] = $m[2] ?? true;
+    }
+    if (PHP_OS_FAMILY === 'Windows') {
+        throw new InstallException('The extension was not prepared for Windows; use WSL or Linux.');
+    }
+    if (!function_exists('proc_open')) {
+        throw new InstallException('proc_open is disabled in this PHP; build the extension by hand with the phpize steps in the README.');
+    }
+    if (extension_loaded('sharpexcel') && !$options['force'] && !$options['php-config']) {
+        say('The extension is already loaded (sharpexcel ' . phpversion('sharpexcel') . '). Use --force to build it again.');
+
+        return;
+    }
+
+    $phpConfig = $options['php-config'] !== null ? findProgram((string) $options['php-config']) : findPhpConfig();
+    if ($phpConfig === null) {
+        throw new InstallException('Could not run php-config: ' . $options['php-config']);
+    }
+    $phpize = preg_replace('~php-config([^/]*)$~D', 'phpize$1', $phpConfig);
+    foreach ([$phpize => 'phpize (PHP development package)', 'autoconf' => 'autoconf', 'make' => 'make'] as $program => $name) {
+        if (findProgram((string) $program) === null) {
+            throw new InstallException("$name was not found.\n\n" . USAGE);
+        }
+    }
+
+    $build = sys_get_temp_dir() . '/sharpexcel-' . bin2hex(random_bytes(8));
+    $log = "$build.log";
+    copyTree(dirname(__DIR__) . '/ext', $build);
+    say('Building for PHP ' . read([$phpConfig, '--version']) . '; this may take a few minutes.');
+    run([$phpize], $build, $log);
+    run(["$build/configure", "--with-php-config=$phpConfig", '--enable-sharpexcel'], $build, $log);
+    run([(string) findProgram('make'), '-j' . max(1, (int) ($options['jobs'] ?? coreCount()))], $build, $log);
+
+    $so = "$build/modules/sharpexcel.so";
+    if (findProgram('strip') !== null) {
+        read([(string) findProgram('strip'), '--strip-debug', $so]);
+    }
+    $php = (string) read([$phpConfig, '--php-binary']);
+    $version = read([is_executable($php) ? $php : PHP_BINARY, '-n', '-d', "extension=$so", '-r', 'echo array_sum((new SharpExcel\Workbook())->calculate("=SUM(1,2)*2", null, "A1", true)[0]) == 6 ? phpversion("sharpexcel") : "";']);
+    if (!$version) {
+        throw new InstallException("The extension was built but could not be loaded: $so");
+    }
+    if ($options['build-only']) {
+        say("Built and tried (sharpexcel $version): $so");
+
+        return;
+    }
+
+    $directory = rtrim((string) ($options['target'] ?? read([$phpConfig, '--extension-dir'])), '/');
+    if (!is_dir($directory) && !@mkdir($directory, 0755, true)) {
+        throw new InstallException("Could not create the directory: $directory\nThe extension was built: $so");
+    }
+    // Running PHP processes may be using the old file, so a new file takes its place instead of overwriting it.
+    $temporary = "$directory/.sharpexcel-" . bin2hex(random_bytes(4));
+    if (!@copy($so, $temporary) || !chmod($temporary, 0644) || !rename($temporary, "$directory/sharpexcel.so")) {
+        @unlink($temporary);
+        throw new InstallException("Could not write to $directory (no permission). The extension is ready; install it with:\n  sudo install -m 644 $so $directory/sharpexcel.so");
+    }
+    deleteTree($build);
+    @unlink($log);
+    say("Installed: $directory/sharpexcel.so (sharpexcel $version)");
+
+    $extension = $options['target'] !== null ? (realpath($directory) ?: $directory) . '/sharpexcel.so' : 'sharpexcel';
+    if ($options['enable']) {
+        enable($phpConfig, $extension);
+    } else {
+        say("To turn it on, add this to your php.ini (or run with --enable):\n  extension=$extension");
+    }
+    say('Restart PHP-FPM or Apache if you use them.');
+}
+
+try {
+    install($argv);
+} catch (InstallException $e) {
+    fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
+    exit(1);
+}

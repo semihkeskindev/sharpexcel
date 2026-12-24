@@ -1,4 +1,4 @@
-// SharpExcel — C++17 elektronik tablo kütüphanesi. Tek başlıkla tüm arayüz.
+// SharpExcel — C++17 spreadsheet library. The whole interface in one header.
 #pragma once
 
 #include "sharpexcel/calculation.hpp"

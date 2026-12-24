@@ -3,7 +3,7 @@
 namespace SharpExcel\Compat;
 
 /**
- * Motordaki bir ayar grubunun PHP tarafındaki kopyası.
+ * Copy on the PHP side of a group of settings in the engine.
  *
  * @internal
  */
@@ -15,7 +15,7 @@ trait Values
         return $this->values;
     }
 
-    /** @internal yalnızca bu grubun bildiği ayarları alır */
+    /** @internal takes only the settings this group knows */
     public function import(array $values): void
     {
         $this->values = array_intersect_key($values, $this->values) + $this->values;

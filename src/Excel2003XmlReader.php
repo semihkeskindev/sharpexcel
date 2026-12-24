@@ -3,8 +3,8 @@
 use SharpExcel\Compat\Book;
 
 /**
- * "XML Elektronik Tablo 2003" (.xml, bazen .xls uzantılı) dosyaları: değerler, formüller, birleştirmeler,
- * sütun genişlikleri, köprüler, notlar ve temel biçimler.
+ * Files of type "XML Spreadsheet 2003" (.xml, sometimes with the extension .xls): values, formulas, merges,
+ * column widths, hyperlinks, comments and basic formatting.
  */
 class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements PHPExcel_Reader_IReader
 {
@@ -37,13 +37,13 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
         return $objPHPExcel;
     }
 
-    /** ss:Ad özniteliği */
+    /** the attribute ss:Name */
     private static function attr(DOMElement $element, string $name): string
     {
         return $element->getAttributeNS(self::SS, $name);
     }
 
-    /** @return DOMElement[] verilen adlı doğrudan çocuklar */
+    /** @return DOMElement[] direct children with the given name */
     private static function children(DOMElement $parent, string $name): array
     {
         $found = [];
@@ -83,7 +83,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
             try {
                 $sheet->setTitle($title);
             } catch (PHPExcel_Exception $e) {
-                // Excel'in kabul etmediği ad: sıradaki varsayılan ad kalır.
+                // A name Excel does not accept: the next default name stays.
             }
             foreach (self::children($element, 'Table') as $table) {
                 $this->readTable($sheet, $table, $styles);
@@ -94,7 +94,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
         return PHPExcel::wrap($book);
     }
 
-    /** @return array<string, array> stil kimliği → applyFromArray dizisi */
+    /** @return array<string, array> style id → applyFromArray array */
     private function readStyles(DOMElement $root): array
     {
         $styles = [];
@@ -156,7 +156,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
         foreach (self::children($table, 'Column') as $element) {
             $column = (int) self::attr($element, 'Index') ?: $column;
             $last = $column + max(0, (int) self::attr($element, 'Span'));
-            $width = (float) self::attr($element, 'Width');  // punto; bir karakter yaklaşık 5,25 punto
+            $width = (float) self::attr($element, 'Width');  // points; one character is about 5.25 points
             for (; $column <= min($last, 16384); ++$column) {
                 if (!$this->readDataOnly && $width > 0) {
                     $sheet->setColumn($column, ['width' => round($width / 5.25, 2), 'visible' => self::attr($element, 'Hidden') !== '1']);
@@ -216,7 +216,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
             $sheet->setValue($coordinate, $value, $type);
         }
         $formula = self::attr($cell, 'Formula');
-        if (strncmp($formula, '=', 1) === 0) {  // LibreOffice'in "of:=..." yazımı Excel formülü değildir; sonucu kalır
+        if (strncmp($formula, '=', 1) === 0) {  // LibreOffice's "of:=..." notation is not an Excel formula; its result is kept
             $sheet->setValue($coordinate, self::toA1($formula, $row, $column), 'f');
             if ($type !== 'null') {
                 $sheet->setCachedValue($coordinate, $value);
@@ -236,7 +236,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
         }
     }
 
-    /** "=SUM(R[-3]C:R[-1]C)" → "=SUM(B2:B4)"; tırnak içindeki metinlere dokunmaz. */
+    /** "=SUM(R[-3]C:R[-1]C)" → "=SUM(B2:B4)"; does not touch text in quotes. */
     private static function toA1(string $formula, int $row, int $column): string
     {
         $parts = explode('"', $formula);

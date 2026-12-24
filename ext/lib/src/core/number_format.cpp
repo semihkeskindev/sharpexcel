@@ -63,7 +63,7 @@ std::vector<std::string_view> splitSections(std::string_view code) {
 void parseBracket(std::string_view body, Section& section, std::vector<Token>& out) {
     if (body.empty()) return;
     if (body[0] == '$') {
-        // [$₺-41F]: para simgesi ve dil kodu
+        // [$€-407]: currency symbol and language code
         const std::size_t dash = body.size() > 1 && body[1] == '-' ? 1 : body.rfind('-');
         const std::string_view symbol =
             body.substr(1, dash == std::string_view::npos ? std::string_view::npos : dash - 1);
@@ -76,7 +76,7 @@ void parseBracket(std::string_view body, Section& section, std::vector<Token>& o
             if (end && *end == '\0' && !code.empty()) language = detail::languageFromLcid(static_cast<unsigned>(lcid & 0xFFFF));
             if (!language.empty()) section.language = std::string(language);
         }
-        if (dash == 1 && body.find('-', 2) != std::string_view::npos)  // [$-tr-TR]
+        if (dash == 1 && body.find('-', 2) != std::string_view::npos)  // [$-de-DE]
             section.language = text::lower(body.substr(2, 2));
         return;
     }
@@ -140,7 +140,7 @@ Section parseSection(std::string_view s) {
             if (i + 1 >= s.size()) break;
             const std::string_view next = characterAt(i + 1);
             if (c == '\\') literal(next);
-            if (c == '_') literal(" ");  // sonraki karakter genişliğinde boşluk
+            if (c == '_') literal(" ");  // a space as wide as the next character
             i += 1 + next.size();
         } else if (c == '[') {
             const std::size_t end = s.find(']', i);
@@ -207,7 +207,7 @@ Section parseSection(std::string_view s) {
 
     if (date) {
         section.kind = Kind::Date;
-        // Saatten sonra ya da saniyeden önce gelen "m" ay değil dakikadır.
+        // An "m" after the hours or before the seconds means minutes, not months.
         std::vector<std::size_t> parts;
         for (std::size_t i = 0; i < tokens.size(); ++i) {
             if (tokens[i].type >= T::Year && tokens[i].type != T::AmPm) parts.push_back(i);
@@ -220,7 +220,7 @@ Section parseSection(std::string_view s) {
             if (previous == T::Hour || previous == T::ElapsedHour || next == T::Second || next == T::ElapsedSecond)
                 t.type = T::Minute;
         }
-        // ".000" saniyenin kesridir; diğer sayı işaretleri düz metin sayılır.
+        // ".000" is the fraction of the seconds; other number signs count as plain text.
         T lastPart = T::Literal;
         for (std::size_t i = 0; i < tokens.size(); ++i) {
             Token& t = tokens[i];
@@ -269,7 +269,7 @@ Section parseSection(std::string_view s) {
     else if (slash > firstDigit) section.kind = Kind::Fraction;
     else section.kind = Kind::Number;
 
-    // Virgül: basamaklar arasındaysa binlik ayracı, son basamaktan sonraysa binde birine ölçekler.
+    // Comma: a thousands separator between digits, division by a thousand after the last digit.
     std::ptrdiff_t integerEnd = lastDigit;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         if (tokens[i].type == T::Point) {
@@ -326,7 +326,7 @@ std::shared_ptr<const Format> parseFormat(std::string_view code) {
     if (const auto it = cache.find(key); it != cache.end()) return it->second;
     auto format = std::make_shared<Format>();
     for (std::string_view part : splitSections(code)) format->sections.push_back(parseSection(part));
-    // Uzun ömürlü süreçte (PHP-FPM gibi) önbellek dosyalardan gelen kodlarla büyümesin.
+    // Keep the cache from growing with codes that come from files in a long-running process (such as PHP-FPM).
     if (cache.size() >= 512) cache.clear();
     if (key.size() <= 1024) cache.emplace(key, format);
     return format;
@@ -340,11 +340,11 @@ using namespace format;
 
 namespace {
 
-// --- Sayı ----------------------------------------------------------------------------
+// --- Numbers -------------------------------------------------------------------------
 
 struct Digits {
-    std::string integer;   ///< sıfır için boş
-    std::string fraction;  ///< tam olarak istenen basamak sayısı
+    std::string integer;   ///< empty for zero
+    std::string fraction;  ///< exactly the requested number of digits
 };
 
 Digits splitDigits(text::Decimal d, int decimals) {
@@ -359,7 +359,7 @@ Digits splitDigits(text::Decimal d, int decimals) {
     return out;
 }
 
-/// PHP'de (string) $sayi: tamsayılar tam, kesirliler 14 anlamlı basamak, "1.0E-5" biçiminde üs.
+/// (string) $number in PHP: integers in full, fractions with 14 significant digits, exponents as in "1.0E-5".
 std::string phpText(double value) {
     if (std::floor(value) == value && std::fabs(value) < 1e18) {
         char buffer[32];
@@ -384,7 +384,7 @@ std::string generalText(double value, const FormatOptions& options) {
     if (options.phpStyle) return phpText(value);
     text::Decimal d = text::toDecimal(value, 15);
     std::string out = d.negative ? "-" : "";
-    // Dar hücrede görülen gösterim: en çok 11 karakter, sığmazsa bilimsel.
+    // What a narrow cell shows: at most 11 characters, scientific notation if it does not fit.
     text::Decimal rounded = d;
     const int magnitude = d.exponent - 1;
     if (magnitude >= -5 && magnitude < 11) {
@@ -409,13 +409,13 @@ std::string generalText(double value, const FormatOptions& options) {
     return out + std::to_string(std::abs(e));
 }
 
-/// Basamakları yer tutuculara sağdan hizalayarak yerleştirir.
+/// Places the digits into the placeholders, aligned to the right.
 void placeInteger(const std::vector<Token>& tokens, std::size_t from, std::size_t to, const std::string& digits,
                   bool grouping, const FormatOptions& options, std::string& out) {
     int slots = 0;
     for (std::size_t i = from; i < to; ++i) slots += isDigitToken(tokens[i].type) ? 1 : 0;
     const int length = static_cast<int>(digits.size());
-    int remaining = std::max(slots, length);  // yazılacak konum sayısı
+    int remaining = std::max(slots, length);  // number of positions to write
     int next = 0;
     const auto emit = [&](char c) {
         out += c;
@@ -433,7 +433,7 @@ void placeInteger(const std::vector<Token>& tokens, std::size_t from, std::size_
             while (length - next > slots) emit(digits[static_cast<std::size_t>(next++)]);
             first = false;
         }
-        if (remaining > length - next) {  // bu konumda basamak yok
+        if (remaining > length - next) {  // no digit at this position
             if (t.type == T::Zero) emit('0');
             else if (t.type == T::Question) emit(' ');
             else --remaining;
@@ -499,7 +499,7 @@ std::string scientificText(const Section& section, double value, const FormatOpt
     int exponent = 0;
     if (!d.digits.empty()) {
         const auto stepFor = [&](int magnitude) {
-            // "##0.0E+0" üssü 3'ün katı tutar; "0.0E+0" her zaman tek basamak bırakır.
+            // "##0.0E+0" keeps the exponent a multiple of 3; "0.0E+0" always leaves a single digit.
             if (integerDigits == 1) return magnitude;
             return static_cast<int>(std::floor(static_cast<double>(magnitude) / integerDigits)) * integerDigits;
         };
@@ -526,11 +526,11 @@ std::string scientificText(const Section& section, double value, const FormatOpt
 std::string fractionText(const Section& section, double value) {
     const std::vector<Token>& tokens = section.tokens;
     const std::size_t slash = findToken(tokens, T::Slash, 0, tokens.size());
-    // Pay: kesir çizgisinden hemen önceki kesintisiz basamaklar.
+    // Numerator: the unbroken run of digits right before the fraction bar.
     std::size_t numeratorAt = slash;
     while (numeratorAt > 0 && isDigitToken(tokens[numeratorAt - 1].type)) --numeratorAt;
     const bool hasInteger = countDigits(tokens, 0, numeratorAt) > 0;
-    // Payda: ya basamak yer tutucusu ya da "# ?/8" gibi sabit sayı.
+    // Denominator: either digit placeholders or a fixed number, as in "# ?/8".
     std::size_t denominatorEnd = slash + 1;
     int slots = 0;
     long fixed = 0;
@@ -545,7 +545,7 @@ std::string fractionText(const Section& section, double value) {
             fixedText = literal.substr(0, n);
             afterFixed = literal.substr(n);
             ++denominatorEnd;
-            // "?/100": sıfırlar yer tutucu olarak ayrıştırılmıştır.
+            // "?/100": the zeros were parsed as placeholders.
             while (denominatorEnd < tokens.size() && tokens[denominatorEnd].type == T::Zero && afterFixed.empty()) {
                 fixedText += '0';
                 ++denominatorEnd;
@@ -561,7 +561,8 @@ std::string fractionText(const Section& section, double value) {
         bestD = fixed;
         bestN = std::lround(rest * static_cast<double>(fixed));
     } else {
-        // Sürekli kesir açılımının, paydası yer tutuculara sığan son yakınsaması (Excel gibi).
+        // The last convergent of the continued fraction whose denominator fits the placeholders (as Excel
+        // does).
         long limit = 1;
         for (int i = 0; i < std::min(slots, 7); ++i) limit *= 10;
         long p0 = 0, q0 = 1, p1 = 1, q1 = 0;
@@ -579,7 +580,7 @@ std::string fractionText(const Section& section, double value) {
         bestN = p1;
         bestD = q1;
         if (bestD == 1 && bestN == 0 && limit > 2 && rest * static_cast<double>(limit - 1) >= 0.5) {
-            bestN = 1;  // 0.1 gibi değerlerde "# ?/?" için en yakın birim kesir
+            bestN = 1;  // the nearest unit fraction for values such as 0.1 with "# ?/?"
             bestD = std::min(limit - 1, std::lround(1 / rest));
         }
     }
@@ -610,7 +611,7 @@ std::string fractionText(const Section& section, double value) {
     return out;
 }
 
-// --- Tarih -------------------------------------------------------------------------------
+// --- Dates -------------------------------------------------------------------------------
 
 std::string padded(long long value, int width) {
     std::string s = std::to_string(value);
@@ -619,7 +620,7 @@ std::string padded(long long value, int width) {
 }
 
 std::string dateText(const Section& section, double serial, const FormatOptions& options) {
-    if (serial < 0 || serial >= 2958466) return "########";  // Excel de negatif tarihi göstermez
+    if (serial < 0 || serial >= 2958466) return "########";  // Excel does not show negative dates either
     const detail::CalendarNames& names =
         detail::calendarNames(section.language.empty() ? options.language : section.language);
     int subDigits = 0;
@@ -628,7 +629,7 @@ std::string dateText(const Section& section, double serial, const FormatOptions&
         if (t.type == T::Fraction) subDigits = std::max(subDigits, std::min(t.count, 3));
         if (t.type == T::Second || t.type == T::ElapsedSecond) hasSeconds = true;
     }
-    // Gösterilen en küçük birime yuvarla; yalnızca saat/dakika gösteriliyorsa kes.
+    // Round to the smallest unit shown; truncate if only hours/minutes are shown.
     const long long unit = subDigits == 0 ? 1000 : subDigits == 1 ? 100 : subDigits == 2 ? 10 : 1;
     long long ms = std::llround(serial * 86400000.0);
     ms = (ms + unit / 2) / unit * unit;
@@ -719,7 +720,7 @@ Result formatNumber(double value, std::string_view code, const FormatOptions& op
     if (code.empty() || text::iequals(code, "General")) return {generalText(value, options), std::nullopt};
     const auto format = parseFormat(code);
     const std::vector<Section>& all = format->sections;
-    // Yalnızca metin için olan son bölüm (@) sayılarda dikkate alınmaz.
+    // The last section, if it is for text only (@), is ignored for numbers.
     std::size_t count = std::min<std::size_t>(all.size(), 3);
     if (count > 1 && all[count - 1].kind == Kind::Text) --count;
 
@@ -744,7 +745,7 @@ Result formatNumber(double value, std::string_view code, const FormatOptions& op
         all[0].condition[0] == '>' && all[0].limit >= 0 && count == 2)
         minus = minus && all[0].limit > 0;
     if (section.kind == Kind::Date) return {dateText(section, value, options), section.color};
-    if (section.kind == Kind::General) minus = false;  // General işareti kendisi yazar
+    if (section.kind == Kind::General) minus = false;  // General writes the sign itself
     const double magnitude = section.kind == Kind::General && !(index == 1 && !conditional) ? value : std::fabs(value);
     return {(minus ? "-" : "") + renderNumber(section, magnitude, options), section.color};
 }
@@ -819,7 +820,7 @@ const char* builtinCode(int id) noexcept {
 
 int builtinId(std::string_view code) noexcept {
     for (const Builtin& b : kBuiltins) {
-        // 5-8 ve 41-44 görüntüleyen kişinin para birimine göre değişir; açık kod yazmak daha güvenli.
+        // 5-8 and 41-44 change with the currency of the viewer; writing an explicit code is safer.
         if ((b.id >= 5 && b.id <= 8) || (b.id >= 41 && b.id <= 44)) continue;
         if (code == b.code) return b.id;
     }

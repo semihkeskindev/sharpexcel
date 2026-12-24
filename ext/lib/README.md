@@ -1,6 +1,6 @@
-# SharpExcel C++ kütüphanesi
+# SharpExcel C++ library
 
-PHPExcel'in işini C++'ta yapan elektronik tablo kütüphanesi: Excel dosyası oluşturur, okur, biçimlendirir ve formüllerini hesaplar. C++17 ile sıfırdan yazıldı; PHPExcel'in kaynak kodu kullanılmadı ve hiçbir dış kütüphane gerekmez. Metot adları PHPExcel'e yakın tutuldu, böylece eski kod satır satır taşınabilir.
+A spreadsheet library that does the work of PHPExcel in C++: it creates, reads and formats Excel files and calculates their formulas. It was written from scratch in C++17; no source code of PHPExcel was used, and no external libraries are needed. Method names were kept close to PHPExcel's so that old code can be ported line by line.
 
 ```cpp
 #include <sharpexcel/sharpexcel.hpp>
@@ -9,27 +9,27 @@ using namespace sharpexcel;
 int main() {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setTitle("Satış");
-    s.fromArray({{"Ürün", "Adet", "Fiyat", "Tutar"},
-                 {"Çay", 120, 45.5, "=B2*C2"},
-                 {"Fındık", 80, 310, "=B3*C3"},
-                 {"Toplam", nullptr, nullptr, "=SUM(D2:D3)"}});
+    s.setTitle("Sales");
+    s.fromArray({{"Product", "Quantity", "Price", "Amount"},
+                 {"Tea", 120, 45.5, "=B2*C2"},
+                 {"Hazelnuts", 80, 310, "=B3*C3"},
+                 {"Total", nullptr, nullptr, "=SUM(D2:D3)"}});
     s.getStyle("A1:D1").getFont().setBold().setColor("FFFFFF");
     s.getStyle("A1:D1").getFill().setSolid("1F4E78");
-    s.getStyle("C2:D4").getNumberFormat().setFormatCode(NumberFormat::CurrencyTry);
+    s.getStyle("C2:D4").getNumberFormat().setFormatCode(NumberFormat::CurrencyUsd);
     s.getColumnDimension("A").setAutoSize();
-    IOFactory::save(wb, "satis.xlsx");
+    IOFactory::save(wb, "sales.xlsx");
 
-    double toplam = s.getCell("D4").getCalculatedValue().number();  // 30260
-    return toplam > 0 ? 0 : 1;
+    double total = s.getCell("D4").getCalculatedValue().number();  // 30260
+    return total > 0 ? 0 : 1;
 }
 ```
 
-Bu klasör, [deponun kökündeki](../../README.md) PHP paketinin motorudur; PHP olmadan, tek başına da kullanılabilir.
+This directory is the engine of the PHP package in the [root of the repository](../../README.md); it can also be used on its own, without PHP.
 
-## Derleme
+## Building
 
-CMake 3.15+, C++17 derleyicisi ve 64 bit hedef yeterlidir (Linux'ta GCC 9, 13, 15 ve Clang 17, 18 ile denendi; MSVC ayarları hazır ama denenmedi).
+All you need is CMake 3.15+, a C++17 compiler and a 64-bit target (tested on Linux with GCC 9, 13, 15 and Clang 17, 18; there are settings for MSVC, but they have not been tested).
 
 ```sh
 cmake -B build
@@ -37,64 +37,64 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Projenize eklemek için depoyu alt klasöre alıp:
+To add it to your project, put the repository in a subdirectory:
 
 ```cmake
 add_subdirectory(sharpexcel/ext/lib)
-target_link_libraries(uygulamam PRIVATE sharpexcel::sharpexcel)
+target_link_libraries(my_app PRIVATE sharpexcel::sharpexcel)
 ```
 
-Ya da `cmake --install build --prefix ...` ile kurup `find_package(sharpexcel)` kullanın. `examples/` klasöründe rapor oluşturma, dosya okuma, biçim dönüştürme ve hız ölçümü örnekleri var.
+Or install it with `cmake --install build --prefix ...` and use `find_package(sharpexcel)`. The `examples/` directory shows how to create a report, read a file, convert between formats and measure the speed.
 
-## Dosya biçimleri
+## File formats
 
 | | xlsx | xls | ods | csv | html |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Okuma / yazma | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | – / ✓ |
-| Değer, formül, dizi formülü | ✓ | ✓ | ✓ | yalnızca değer | yalnızca değer |
-| Yazı tipi, dolgu, kenarlık, sayı biçimi, hizalama | ✓ | ✓ | ✓ | – | ✓ |
-| Birleştirme, satır/sütun boyutu, gizleme | ✓ | ✓ | ✓ | – | ✓ |
-| Zengin metin, yorum, bağlantı, resim | ✓ | ✓ | ✓ | – | ✓ |
-| Dondurma, süzgeç aralığı, tanımlı ad, belge özellikleri | ✓ | ✓ | ✓ | – | – |
-| Veri doğrulama, koşullu biçim | ✓ | ✓ ¹ | – | – | – |
-| Sayfa koruması, yazdırma ayarları, gruplama | ✓ | ✓ | – ² | – | – |
-| Grafik (20 tür, sütun + çizgi gibi karma olanlar dahil), veri çubuğu, renk ölçeği, simge | ✓ | – | – | – | – |
+| Read / write | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | – / ✓ |
+| Values, formulas, array formulas | ✓ | ✓ | ✓ | values only | values only |
+| Font, fill, borders, number format, alignment | ✓ | ✓ | ✓ | – | ✓ |
+| Merges, row/column size, hiding | ✓ | ✓ | ✓ | – | ✓ |
+| Rich text, comments, hyperlinks, pictures | ✓ | ✓ | ✓ | – | ✓ |
+| Frozen panes, filter range, defined names, document properties | ✓ | ✓ | ✓ | – | – |
+| Data validation, conditional formatting | ✓ | ✓ ¹ | – | – | – |
+| Sheet protection, print settings, outlines | ✓ | ✓ | – ² | – | – |
+| Charts (20 types, including combinations such as column + line), data bars, color scales, icons | ✓ | – | – | – | – |
 
-¹ Aralık başına en çok 3 kural (biçimin sınırı).  ² Yalnızca yazdırma alanı.
+¹ At most 3 rules per range (a limit of the format).  ² Print area only.
 
-xls en çok 65.536 satır ve 256 sütun alır; aşılırsa `WriterException` fırlatılır, veri sessizce kesilmez.
+xls holds at most 65,536 rows and 256 columns; if there are more, `WriterException` is thrown and no data is cut off silently.
 
-## PHPExcel'den geçiş
+## Coming from PHPExcel
 
 | PHPExcel | SharpExcel |
 |---|---|
 | `new PHPExcel()` | `Workbook wb;` |
 | `PHPExcel_IOFactory::load('a.xls')` | `IOFactory::load("a.xls")` |
-| `PHPExcel_IOFactory::createWriter($x, 'Excel2007')->save('a.xlsx')` | `IOFactory::createWriter(wb, "Excel2007")->save("a.xlsx")` ya da `IOFactory::save(wb, "a.xlsx")` |
+| `PHPExcel_IOFactory::createWriter($x, 'Excel2007')->save('a.xlsx')` | `IOFactory::createWriter(wb, "Excel2007")->save("a.xlsx")` or `IOFactory::save(wb, "a.xlsx")` |
 | `$s->setCellValueByColumnAndRow(0, 1, $v)` | `s.setCellValue(1, 1, v)` |
 | `$s->setCellValueExplicit('A1', $v, PHPExcel_Cell_DataType::TYPE_STRING)` | `s.setCellValueExplicit("A1", v, DataType::String)` |
 | `$s->getStyle('A1')->applyFromArray([...])` | `s.getStyle("A1").modify([](Style& st) { st.font.bold = true; })` |
 | `$s->getCell('A1')->getHyperlink()->setUrl($u)` | `s.setHyperlink("A1", {u})` |
-| `$s->getComment('A1')->getText()->createTextRun($t)` | `s.getComment("A1") = Comment(t, "Yazar")` |
+| `$s->getComment('A1')->getText()->createTextRun($t)` | `s.getComment("A1") = Comment(t, "Author")` |
 | `PHPExcel_Worksheet_Drawing` | `s.addDrawing(Drawing::fromFile("logo.png")).setCoordinates("A1").setHeight(50)` |
 | `PHPExcel_Shared_Date::PHPToExcel(...)` | `Date::toSerial(2026, 12, 23)`, `Date::fromTimestamp(t)` |
-| `new PHPExcel_Cell_AdvancedValueBinder()` | `wb.setValueBinder(std::make_shared<AdvancedValueBinder>("tr"))` |
+| `new PHPExcel_Cell_AdvancedValueBinder()` | `wb.setValueBinder(std::make_shared<AdvancedValueBinder>())` |
 
-`setCellValue`, `getCell`, `getCalculatedValue`, `getFormattedValue`, `getStyle()->getFont()->setBold()`, `mergeCells`, `freezePane`, `getColumnDimension`, `insertNewRowBefore`, `setAutoFilter`, `getPageSetup`, `setReadDataOnly`, `setReadFilter` gibi çağrılar aynı adla durur; `->` yerine `.` yazmak çoğu zaman yeter.
+Calls such as `setCellValue`, `getCell`, `getCalculatedValue`, `getFormattedValue`, `getStyle()->getFont()->setBold()`, `mergeCells`, `freezePane`, `getColumnDimension`, `insertNewRowBefore`, `setAutoFilter`, `getPageSetup`, `setReadDataOnly` and `setReadFilter` keep their names; writing `.` instead of `->` is often enough.
 
-Davranış farkları:
+Differences in behavior:
 
-- **Sütun numarası 1'den başlar** (PHPExcel 1.8'de 0'dan).
-- **Metin metin kalır.** `setCellValue("A1", "12")` sayı değil metin yazar. `"1.250,50"`, `"%18"`, `"23.12.2026"` gibi girdilerin çevrilmesini istiyorsanız `AdvancedValueBinder` kullanın.
-- `mergeCells`, Excel gibi, sol üst dışındaki hücrelerin değerini siler.
-- `#DIV/0!` gibi Excel hataları değer olarak döner; sözdizimi hatası ve döngüsel başvuru `CalculationException` fırlatır.
+- **Column numbers start at 1** (at 0 in PHPExcel 1.8).
+- **Text stays text.** `setCellValue("A1", "12")` writes text, not a number. Use `AdvancedValueBinder` if you want input such as `"1,250.50"`, `"18%"` and `"2026-12-23"` to be converted.
+- Like Excel, `mergeCells` deletes the values of all cells but the top left one.
+- Excel errors such as `#DIV/0!` are returned as values; syntax errors and circular references throw `CalculationException`.
 
-## Sık gereken işler
+## Common tasks
 
-Dosya okuma. Tür içerikten anlaşılır, uzantı yanlış olsa da olur:
+Reading a file. The type is detected from the content, so a wrong extension does not matter:
 
 ```cpp
-auto wb = IOFactory::load("girdi.xls");
+auto wb = IOFactory::load("input.xls");
 for (const auto& row : wb->getActiveSheet().rows()) {
     for (const Cell& cell : row) {
         std::cout << cell.getCoordinate() << " = " << cell.getFormattedValue() << "\n";
@@ -102,91 +102,81 @@ for (const auto& row : wb->getActiveSheet().rows()) {
 }
 ```
 
-Büyük dosyanın yalnızca gereken bölümünü okuma:
+Reading only the part you need of a large file:
 
 ```cpp
 XlsxReader reader;
-reader.setReadDataOnly().setLoadSheetsOnly({"Veri"});
+reader.setReadDataOnly().setLoadSheetsOnly({"Data"});
 reader.setReadFilter([](std::uint32_t column, std::uint32_t row, const std::string&) { return column <= 5 && row <= 1000; });
-auto wb = reader.load("buyuk.xlsx");
+auto wb = reader.load("large.xlsx");
 ```
 
-Türkçe formül, Türkçe görünüm ve Türkçe Excel'in çift tıklamayla açtığı CSV:
+Your own function:
 
 ```cpp
-s.setCellValue("B10", Calculation::fromTurkish("=EĞER(TOPLA(B1:B9)>0;TOPLA(B1:B9)*1,2;0)"));
-wb.setLocale("tr");  // getFormattedValue ve HTML: 1.234,50 / 23 Aralık / DOĞRU
-CsvWriter(wb).setTurkishExcel().save("rapor.csv");
-```
-
-Kendi fonksiyonunuz:
-
-```cpp
-wb.getCalculation().registerFunction("KDVLI", 2, 2, [](const std::vector<CellArray>& a) -> CellValue {
+wb.getCalculation().registerFunction("WITHVAT", 2, 2, [](const std::vector<CellArray>& a) -> CellValue {
     return a[0].at(0, 0).toNumber() * (1 + a[1].at(0, 0).toNumber());
 });
-s.setCellValue("C1", "=KDVLI(A1,0.2)");
+s.setCellValue("C1", "=WITHVAT(A1,0.2)");
 ```
 
-Web'den indirme ya da veritabanı alanı için diske hiç yazmadan:
+Without ever writing to disk, for a download from the web or a database field:
 
 ```cpp
 std::string bytes = XlsxWriter(wb).saveToMemory();
-auto kopya = XlsxReader().loadFromMemory(bytes);
+auto copy = XlsxReader().loadFromMemory(bytes);
 ```
 
-Güvenilmeyen dosya ya da formül işlerken:
+When processing untrusted files or formulas:
 
 ```cpp
 XlsxReader reader;
-reader.setMaxExpandedSize(100u << 20);  // zip bombası: açılmış boyut 100 MB'ı aşarsa ReaderException
-auto wb = reader.load("yuklenen.xlsx");
-CsvWriter(*wb).setEscapeFormulas().save("rapor.csv");  // "=..." ile başlayan metin Excel'de çalışmasın
+reader.setMaxExpandedSize(100u << 20);  // zip bomb: ReaderException if the file expands to more than 100 MB
+auto wb = reader.load("uploaded.xlsx");
+CsvWriter(*wb).setEscapeFormulas().save("report.csv");  // text starting with "=..." must not run in Excel
 ```
 
-`setInterruptHandler()` ile verdiğiniz işlev uzun hesap ve okuma sırasında düzenli çağrılır; istisna fırlatarak işi kesebilirsiniz. Bellek yetmezse `std::bad_alloc` gelir; o kitabı bırakın, yarım kalmış olabilir.
+The function you pass to `setInterruptHandler()` is called regularly during long calculations and reads; you can stop the work by throwing an exception. If memory runs out you get `std::bad_alloc`; let go of that workbook, it may be left half finished.
 
-## Formüller
+## Formulas
 
-456 Excel fonksiyonu desteklenir: matematik, istatistik, dağılımlar, metin, tarih, arama (`XLOOKUP` dahil), finans, mühendislik, veritabanı. Tam liste: `Calculation::getFunctionNames()`.
+456 Excel functions are supported: math, statistics, distributions, text, dates, lookup (including `XLOOKUP`), finance, engineering, databases. `Calculation::getFunctionNames()` returns the full list.
 
-Desteklenmeyenler: `FILTER`, `SORT`, `UNIQUE`, `LET`, `LAMBDA` ve benzeri dinamik dizi fonksiyonları, `ODDF*`/`ODDL*`, küp ve web fonksiyonları, başka dosyalara başvurular. Böyle bir formül xlsx dosyasında korunur ve son kayıtlı sonucu kullanılır; yalnızca yeniden hesaplanamaz.
+Not supported: dynamic array functions such as `FILTER`, `SORT`, `UNIQUE`, `LET` and `LAMBDA`, `ODDF*`/`ODDL*`, cube and web functions, references to other files. Such a formula is preserved in xlsx files and its last stored result is used; it just cannot be recalculated.
 
-`Tablo1[Tutar]` biçimindeki başvurular dosya okunurken normal aralığa çevrilir (`Veri!$D$2:$D$20`) ve hesaplanır.
+References such as `Table1[Amount]` are converted to ordinary ranges when a file is read (`Data!$D$2:$D$20`) and are calculated.
 
-`TEXT(A1;"gg.aa.yyyy")` gibi Türkçe biçim kodları çevrilmez; `"dd.mm.yyyy"` yazın.
+## Limits worth knowing
 
-## Bilinmesi gereken sınırlar
+- **Opening and saving a file drops the parts that are not recognized:** pivot tables, macros (VBA), shapes and text boxes, slicers, and the Excel table itself (its cells and formulas stay, its banded look goes). This is why saving as `.xlsm` gives an error.
+- 3D charts are read as flat ones. Bubble and surface charts are skipped.
+- Files that need a password to open cannot be read; the error says so. The password of sheet protection prevents editing, it does not encrypt the content.
+- There is no counterpart of PHPExcel's PDF writer and its HTML, SYLK, Gnumeric and Excel 2003 XML readers (the PHP package in the root of the repository has HTML, 2003 XML and PDF).
+- Excel 4.0 and earlier cannot be read; only the values of Excel 5/95 files are read.
+- Automatic column widths are estimated from font metrics and may differ from Excel's by a few pixels.
+- A `Workbook` cannot be shared between threads without a lock; separate `Workbook` objects can be used at the same time.
 
-- **Bir dosyayı açıp kaydetmek, tanınmayan parçaları düşürür:** pivot tablo, makro (VBA), şekil ve metin kutusu, dilimleyici, Excel tablosunun kendisi (hücreleri ve formülleri kalır, çizgili görünümü gider). `.xlsm` olarak kaydetmek bu yüzden hata verir.
-- 3B grafikler düz okunur. Kabarcık ve yüzey grafikleri atlanır.
-- Şifreyle açılan dosyalar okunamaz; anlaşılır bir hata verilir. Sayfa koruması şifresi düzenlemeyi engeller, içeriği şifrelemez.
-- PHPExcel'deki PDF yazıcısı ile HTML, SYLK, Gnumeric ve Excel 2003 XML okuyucuları yok (HTML, 2003 XML ve PDF, deponun kökündeki PHP paketinde var).
-- Excel 4.0 ve öncesi okunamaz; Excel 5/95 dosyalarının yalnızca değerleri okunur.
-- Otomatik sütun genişliği yazı tipi ölçülerinden tahmindir, Excel'inkinden birkaç piksel sapabilir.
-- `Workbook` iş parçacıkları arasında kilitsiz paylaşılamaz; ayrı `Workbook` nesneleri aynı anda kullanılabilir.
+## Speed
 
-## Hız
+An xlsx file with 8 values and 2 formulas in each row, on a virtual machine with a 2.1 GHz Xeon, GCC 13, a single thread. The comparison is with PhpSpreadsheet 5.13 (PHP 8.3), the successor of PHPExcel, because PHPExcel does not run on current PHP.
 
-Her satırda 8 değer ve 2 formül olan xlsx dosyası; 2,1 GHz Xeon sanal makine, GCC 13, tek iş parçacığı. Karşılaştırma PHPExcel'in devamı olan PhpSpreadsheet 5.13 (PHP 8.3) iledir, çünkü PHPExcel güncel PHP'de çalışmaz.
-
-| | Hücre | Doldurma | Hesaplama + yazma | Okuma | En çok bellek |
+| | Cells | Filling | Calculating + writing | Reading | Peak memory |
 |---|--:|--:|--:|--:|--:|
-| SharpExcel | 200 bin | 0,04 sn | 0,35 sn | 0,11 sn | 44 MB |
-| PhpSpreadsheet | 200 bin | 2,5 sn | 5,8 sn | 3,2 sn | 171 MB |
-| SharpExcel | 1 milyon | 0,18 sn | 1,8 sn | 0,55 sn | 193 MB |
-| SharpExcel | 10 milyon | 2,1 sn | 20 sn | 5,2 sn | 1,8 GB |
+| SharpExcel | 200,000 | 0.04 s | 0.35 s | 0.11 s | 44 MB |
+| PhpSpreadsheet | 200,000 | 2.5 s | 5.8 s | 3.2 s | 171 MB |
+| SharpExcel | 1 million | 0.18 s | 1.8 s | 0.55 s | 193 MB |
+| SharpExcel | 10 million | 2.1 s | 20 s | 5.2 s | 1.8 GB |
 
-Kendi makinenizde ölçmek için: `build/examples/hiz_olc 100000`
+To measure on your own machine: `build/examples/benchmark 100000`
 
-## Doğrulama
+## Verification
 
-- 119 test (GCC ve Clang ile; ayrıca AddressSanitizer ve UBSan altında) `ctest` ile çalışır.
-- 6.672 satırlık işlev verisi (PhpSpreadsheet projesinin Excel ile karşılaştırılmış testleri) hesaplanıp farklar tek tek incelendi.
-- Açık kaynak projelerden alınan 268 gerçek xlsx, xls ve ods dosyasındaki 60.553 formül yeniden hesaplandı. Kayıtlı sonuçtan ayrılan 23 formülün 9'u `TODAY`/`NOW`, kalanı başka programların mantıksal değeri sayı olarak yazdığı ya da farklı hata kodu kaydettiği hücreler.
-- Aynı dosyalar yeniden yazılıp openpyxl ve xlrd ile özgünleriyle karşılaştırıldı: 3,3 milyon hücrede değer kaybı yok.
-- Üretilen xlsx parçaları ISO/IEC 29500 şemasıyla denetlendi; çıktılar LibreOffice, openpyxl, xlrd ve PhpSpreadsheet ile açıldı.
-- 456 işlevin her biri yüzü aşkın çeşit değerle denendi (40 milyon hesap, 1,7 milyonu sanitizer altında); 800 bin rastgele bağımlılık tablosu yalın bir hesaplayıcıyla karşılaştırıldı.
-- Bozulmuş dosya, formül ve biçim kodları libFuzzer ile 2 saatten uzun sınandı; son halinde bulgu yok.
+- 119 tests (with GCC and Clang, and also under AddressSanitizer and UBSan) run with `ctest`.
+- 6,672 rows of function data (tests of the PhpSpreadsheet project that were compared with Excel) were calculated, and the differences examined one by one.
+- 60,553 formulas in 268 real xlsx, xls and ods files from open source projects were recalculated. Of the 23 that differ from the stored result, 9 are `TODAY`/`NOW`; the rest are cells where other programs wrote a boolean as a number or stored a different error code.
+- The same files were written again and compared with the originals using openpyxl and xlrd: no value was lost in 3.3 million cells.
+- The xlsx parts produced were validated against the ISO/IEC 29500 schema; the output was opened with LibreOffice, openpyxl, xlrd and PhpSpreadsheet.
+- Each of the 456 functions was tried with more than a hundred kinds of values (40 million calculations, 1.7 million of them under the sanitizers), and 800,000 random dependency tables were compared with a plain calculator.
+- Damaged files, formulas and format codes were fuzzed with libFuzzer for more than 2 hours; it finds nothing in the final version.
 
-**Denenmeyenler:** Microsoft Excel'in kendisi, Windows/MSVC ve macOS. İlk kullanımda çıktıyı kendi Excel sürümünüzde bir kez açıp kontrol edin.
+**Not tested:** Microsoft Excel itself, Windows/MSVC and macOS. When you first use it, open the output in your own version of Excel and check it.

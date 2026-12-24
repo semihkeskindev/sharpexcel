@@ -1,4 +1,4 @@
-// DrawingML grafik parçası (xl/charts/chartN.xml).
+// DrawingML chart part (xl/charts/chartN.xml).
 #pragma once
 
 #include <string>
@@ -10,7 +10,7 @@
 namespace sharpexcel::io {
 
 std::string writeChart(const Chart& chart, Workbook& workbook);
-/// Yalnızca kitaplığın desteklediği türleri çözer; desteklenmeyende false.
+/// Only decodes the types the library supports; false for the others.
 bool readChart(std::string_view xml, Chart& chart);
 
 }  // namespace sharpexcel::io

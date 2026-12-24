@@ -1,5 +1,5 @@
-// Metin yardımcıları: UTF-8, kod sayfaları, sayı ↔ metin dönüşümü.
-// Hiçbir işlev sistem yerel ayarına (locale) bağlı değildir.
+// Text helpers: UTF-8, code pages, number ↔ text conversion.
+// None of the functions depends on the system locale.
 #pragma once
 
 #include <cstdint>
@@ -13,7 +13,7 @@ namespace sharpexcel::text {
 
 // --- UTF-8 -----------------------------------------------------------------
 
-/// i konumundaki kod noktasını okur ve i'yi ilerletir. Bozuk baytta U+FFFD döner.
+/// Reads the code point at position i and advances i. Returns U+FFFD for a malformed byte.
 char32_t decodeUtf8(std::string_view s, std::size_t& i) noexcept;
 void appendUtf8(std::string& out, char32_t cp);
 
@@ -22,14 +22,14 @@ std::string fromUtf32(std::u32string_view s);
 std::u16string toUtf16(std::string_view s);
 std::string fromUtf16(std::u16string_view s);
 
-/// Kod noktası sayısı.
+/// Number of code points.
 std::size_t length(std::string_view s) noexcept;
-/// Excel'in saydığı uzunluk: UTF-16 birimi.
+/// Length as counted by Excel: UTF-16 units.
 std::size_t utf16Length(std::string_view s) noexcept;
 bool isAscii(std::string_view s) noexcept;
 bool isValidUtf8(std::string_view s) noexcept;
 
-// --- Büyük/küçük harf ve karşılaştırma ---------------------------------------
+// --- Case and comparison -----------------------------------------------------
 
 char32_t toUpper(char32_t c) noexcept;
 char32_t toLower(char32_t c) noexcept;
@@ -39,12 +39,12 @@ std::string lower(std::string_view s);
 std::string proper(std::string_view s);
 
 std::string asciiUpper(std::string_view s);
-bool iequals(std::string_view a, std::string_view b) noexcept;  ///< yalnızca ASCII katlama
+bool iequals(std::string_view a, std::string_view b) noexcept;  ///< folds ASCII only
 
-/// Harf büyüklüğüne duyarsız sıralama; aksanlı harf, temel harfinden hemen sonra gelir.
+/// Case-insensitive ordering; an accented letter comes right after its base letter.
 int compare(std::string_view a, std::string_view b) noexcept;
 
-// --- Genel -------------------------------------------------------------------
+// --- General -----------------------------------------------------------------
 
 std::string_view trim(std::string_view s) noexcept;
 std::vector<std::string_view> split(std::string_view s, char separator);
@@ -57,41 +57,41 @@ inline bool endsWith(std::string_view s, std::string_view p) noexcept {
 }
 inline bool isDigit(char c) noexcept { return c >= '0' && c <= '9'; }
 
-// --- Sayılar -----------------------------------------------------------------
+// --- Numbers -----------------------------------------------------------------
 
-/// Metnin tamamı ondalık ayracı nokta olan bir sayıysa çözer.
+/// Parses the text if all of it is a number with a dot as the decimal separator.
 std::optional<double> parseNumber(std::string_view s) noexcept;
 std::optional<long long> parseInteger(std::string_view s) noexcept;
 
-/// Geri okunduğunda aynı double'ı veren en kısa gösterim (dosyaya yazmak için).
+/// The shortest notation that reads back as the same double (for writing to files).
 std::string numberToString(double value);
 
-/// Excel'in sayıyı metne çevirirken kullandığı 15 anlamlı basamaklı gösterim.
+/// The notation with 15 significant digits that Excel uses to convert numbers to text.
 std::string numberToText(double value);
 
-/// 15 anlamlı basamağa yuvarlanmış ondalık açılım: value = 0.d1d2d3... × 10^exponent
+/// Decimal expansion rounded to 15 significant digits: value = 0.d1d2d3... × 10^exponent
 struct Decimal {
     bool negative = false;
-    std::string digits;  ///< sondaki sıfırlar atılmış; sıfır için boş
+    std::string digits;  ///< trailing zeros removed; empty for zero
     int exponent = 0;
 };
 Decimal toDecimal(double value, int significant = 15);
-/// İlk keep basamağı tutar, kalanı yarım yukarı yuvarlar.
+/// Keeps the first keep digits and rounds the rest half up.
 void roundDigits(Decimal& d, int keep);
 
-/// Ondalık açılım üzerinde yarımı sıfırdan uzağa yuvarlar: 1.005 → 1.01
+/// Rounds half away from zero on the decimal expansion: 1.005 → 1.01
 double roundDecimal(double value, int places);
 
-// --- Kodlamalar ----------------------------------------------------------------
+// --- Encodings -----------------------------------------------------------------
 
-/// Tek baytlı kod sayfası ya da UTF-16 metni UTF-8'e çevirir.
-/// Desteklenen: 1252, 1254, 28591, 28599, 1200 (UTF-16LE), 1201 (UTF-16BE), 65001
+/// Converts text in a single-byte code page or UTF-16 to UTF-8.
+/// Supported: 1252, 1254, 28591, 28599, 1200 (UTF-16LE), 1201 (UTF-16BE), 65001
 std::string decode(std::string_view bytes, int codepage);
 std::string encode(std::string_view utf8, int codepage);
-/// "UTF-8", "windows-1254", "ISO-8859-9"... → kod sayfası numarası; bilinmiyorsa 0
+/// "UTF-8", "windows-1252", "ISO-8859-9"... → code page number; 0 if unknown
 int codepageFromName(std::string_view name);
 
-/// Dosya yolunun UTF-8 metni. path::u8string C++20'de başka tür döndürdüğü için gerekli.
+/// The file path as UTF-8 text. Needed because path::u8string returns another type in C++20.
 std::string pathText(const std::filesystem::path& path);
 
 std::string base64(std::string_view bytes);

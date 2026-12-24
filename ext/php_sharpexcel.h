@@ -1,4 +1,4 @@
-/* SharpExcel: C++ elektronik tablo motorunun PHP eklentisi. */
+/* SharpExcel: PHP extension for the C++ spreadsheet engine. */
 #ifndef PHP_SHARPEXCEL_H
 #define PHP_SHARPEXCEL_H
 

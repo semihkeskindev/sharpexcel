@@ -1,4 +1,4 @@
-// Sayı biçimleri, tarihler, adresler ve kullanıcı girdisinin yorumlanması.
+// Number formats, dates, addresses and the interpretation of user input.
 #include "check.hpp"
 #include "core/input.hpp"
 
@@ -8,7 +8,7 @@ namespace {
 const FormatOptions kTurkish = FormatOptions::forLanguage("tr");
 }
 
-TEST(adresler) {
+TEST(addresses) {
     EQUAL(columnLetter(1), "A");
     EQUAL(columnLetter(26), "Z");
     EQUAL(columnLetter(27), "AA");
@@ -25,14 +25,14 @@ TEST(adresler) {
     CHECK(CellRange::parse("B:D").isWholeColumns());
     CHECK(CellRange::parse("2:4").isWholeRows());
     EQUAL(CellRange::parse("A1:C3").intersection(CellRange::parse("B2:D9"))->toString(), "B2:C3");
-    EQUAL(quoteSheetName("Gelir 2026"), "'Gelir 2026'");
-    EQUAL(quoteSheetName("Ali'nin"), "'Ali''nin'");
-    EQUAL(quoteSheetName("Veri"), "Veri");
+    EQUAL(quoteSheetName("Sales 2026"), "'Sales 2026'");
+    EQUAL(quoteSheetName("Ann's"), "'Ann''s'");
+    EQUAL(quoteSheetName("Data"), "Data");
     EQUAL(quoteSheetName("A1"), "'A1'");
-    EQUAL(splitSheetReference("'Ali''nin'!B2").first, "Ali'nin");
+    EQUAL(splitSheetReference("'Ann''s'!B2").first, "Ann's");
 }
 
-TEST(sayi_bicimleri) {
+TEST(number_formats) {
     const struct {
         double value;
         const char* code;
@@ -42,9 +42,9 @@ TEST(sayi_bicimleri) {
         {0, "#", ""}, {12, "0000", "0012"}, {1234567.891, "#,##0,", "1,235"}, {1234567.891, "0.0,,\"M\"", "1.2M"}, {0.1234, "0.00%", "12.34%"},
         {1.005, "0.00", "1.01"}, {2.675, "0.00", "2.68"}, {12345, "0.00E+00", "1.23E+04"}, {0.00012345, "0.00E+00", "1.23E-04"},
         {12345, "##0.0E+0", "12.3E+3"}, {999999, "0.0E+0", "1.0E+6"}, {5.25, "# ?/?", "5 1/4"}, {0.5, "# ?/?", " 1/2"}, {1.5, "?/?", "3/2"},
-        {0.375, "# ?/8", " 3/8"}, {5, "0;-0;\"sıfır\"", "5"}, {0, "0;-0;\"sıfır\"", "sıfır"}, {-5, "0;(0)", "(5)"}, {-5, "[Red]0", "-5"},
-        {5, "[<10]\"az\";\"çok\"", "az"}, {70, "[>100]\"çok\";[>50]\"orta\";\"az\"", "orta"}, {5551234567, "(000) 000-0000", "(555) 123-4567"},
-        {1234.5, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)", " 1,234.50 "}, {3, "0\" adet\"", "3 adet"}, {1.5, "0.0??", "1.5  "},
+        {0.375, "# ?/8", " 3/8"}, {5, "0;-0;\"zero\"", "5"}, {0, "0;-0;\"zero\"", "zero"}, {-5, "0;(0)", "(5)"}, {-5, "[Red]0", "-5"},
+        {5, "[<10]\"few\";\"many\"", "few"}, {70, "[>100]\"many\";[>50]\"some\";\"few\"", "some"}, {5551234567, "(000) 000-0000", "(555) 123-4567"},
+        {1234.5, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)", " 1,234.50 "}, {3, "0\" pcs\"", "3 pcs"}, {1.5, "0.0??", "1.5  "},
         {3.14159265358979, "General", "3.141592654"}, {1234567.891234, "General", "1234567.891"}, {123456789012.0, "General", "1.23457E+11"},
         {0.00001234, "General", "1.234E-05"}, {0.1 + 0.2, "General", "0.3"}, {1e20, "General", "1E+20"}, {5, "General\" kg\"", "5 kg"}};
     for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
@@ -56,7 +56,7 @@ TEST(sayi_bicimleri) {
     EQUAL(NumberFormat::format(ErrorCode::Div0, "General", kTurkish).text, "#SAYI/0!");
 }
 
-TEST(tarih_bicimleri) {
+TEST(date_formats) {
     const double d = Date::toSerial(2026, 12, 23, 14, 5, 9);
     const struct {
         double value;
@@ -64,7 +64,7 @@ TEST(tarih_bicimleri) {
         const char* expected;
     } cases[] = {{d, "dd.mm.yyyy", "23.12.2026"}, {d, "yyyy-mm-dd hh:mm:ss", "2026-12-23 14:05:09"}, {d, "d mmmm yyyy, dddd", "23 December 2026, Wednesday"},
                  {d, "[$-41F]d mmmm yyyy, dddd", "23 Aralık 2026, Çarşamba"}, {d, "[$-tr-TR]d mmm ddd", "23 Ara Çar"}, {d, "h:mm AM/PM", "2:05 PM"},
-                 {d, "mm/dd/yy", "12/23/26"}, {d, "hh\"s\" mm\"dk\"", "14s 05dk"}, {1.5, "[h]:mm:ss", "36:00:00"}, {1.5, "[mm]:ss", "2160:00"},
+                 {d, "mm/dd/yy", "12/23/26"}, {d, "hh\"h\" mm\"min\"", "14h 05min"}, {1.5, "[h]:mm:ss", "36:00:00"}, {1.5, "[mm]:ss", "2160:00"},
                  {0.999999, "h:mm:ss", "0:00:00"}, {60, "yyyy-mm-dd", "1900-02-29"}, {61, "yyyy-mm-dd", "1900-03-01"}, {2958465, "yyyy-mm-dd", "9999-12-31"}};
     for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
     EQUAL(NumberFormat::toText(d, "d mmmm dddd", kTurkish), "23 Aralık Çarşamba");
@@ -74,13 +74,13 @@ TEST(tarih_bicimleri) {
     CHECK(!NumberFormat::isDate("[Red]0.00"));
 }
 
-TEST(tarihler) {
+TEST(dates) {
     EQUAL(Date::toSerial(2026, 14, 1), Date::toSerial(2027, 2, 1));
     EQUAL(Date::weekday(Date::toSerial(2026, 12, 23)), 4);
     EQUAL(Date::fromTimestamp(0), 25569);
     EQUAL(Date::toTimestamp(25569.5), 43200);
     EQUAL(Date::toSerial(1904, 1, 2, 0, 0, 0, true), 1);
-    // Excel'in yaşayabileceği her gün için gidiş dönüş (60: hayali 29 Şubat 1900).
+    // Round trip for every day Excel knows (60: the fictitious 29 February 1900).
     for (int serial = 1; serial <= 2958465; ++serial) {
         if (serial != 60 && Date::toSerial(Date::fromSerial(serial)) != serial) {
             EQUAL(Date::toSerial(Date::fromSerial(serial)), serial);
@@ -99,7 +99,7 @@ TEST(tarihler) {
     for (const char* s : {"abc", "12", "1.5", "32.01.2026", "2026-13-01", "1.2.3.4", "29.02.2025", "12:99"}) CHECK(!Date::parse(s).has_value());
 }
 
-TEST(girdi_yorumlama) {
+TEST(input_parsing) {
     const struct {
         const char* text;
         double value;
@@ -114,23 +114,24 @@ TEST(girdi_yorumlama) {
         check::equal(__FILE__, __LINE__, c.text, r->format, c.format);
     }
     CHECK(detail::parseInput("₺1.250,00", kTurkish).has_value());
-    for (const char* s : {"", "abc", "1.2.3", "12,5,3", "5 elma", "0x10", "1e", "--5", "1.25,0"}) CHECK(!detail::parseInput(s, kTurkish).has_value());
-    CHECK(detail::Wildcard("elma*").matches("Elma suyu"));
-    CHECK(detail::Wildcard("?rmut").matches("armut"));
+    for (const char* s : {"", "abc", "1.2.3", "12,5,3", "5 apples", "0x10", "1e", "--5", "1.25,0"}) CHECK(!detail::parseInput(s, kTurkish).has_value());
+    CHECK(detail::Wildcard("apple*").matches("Apple juice"));
+    CHECK(detail::Wildcard("?ear").matches("pear"));
     CHECK(detail::Wildcard("a~*b").matches("a*b"));
     CHECK(!detail::Wildcard("a~*b").matches("axb"));
 }
 
-TEST(renkler) {
+TEST(colors) {
     EQUAL(Color("#ff8000").toHex(), "FFFF8000");
     EQUAL(Color("80FF0000").toHex(), "80FF0000");
-    THROWS(Color("kırmızı"), Exception);
+    THROWS(Color("crimson"), Exception);
     EQUAL(Color::theme(4).toHex(), "FF4F81BD");
     CHECK(Color::theme(0, -0.5).resolve() != Color::theme(0).resolve());
 }
 
-TEST(php_yazimi) {
-    // PHPExcel uyumu: General sayılar 11 karaktere sığdırılmaz; barkod ve kimlik numarası bozulmaz.
+TEST(php_notation) {
+    // PHPExcel compatibility: General numbers are not squeezed into 11 characters, so barcodes and ID numbers
+    // stay intact.
     FormatOptions php;
     php.phpStyle = true;
     const auto text = [&](double v, const char* code = "General") { return NumberFormat::toText(v, code, php); };

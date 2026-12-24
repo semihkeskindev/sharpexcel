@@ -1,4 +1,4 @@
-// DEFLATE (RFC 1951) sıkıştırma ve açma; dış bağımlılık yok.
+// DEFLATE (RFC 1951) compression and decompression without external dependencies.
 #pragma once
 
 #include <array>
@@ -11,11 +11,11 @@ namespace sharpexcel::zip {
 
 std::uint32_t crc32(std::string_view data, std::uint32_t crc = 0) noexcept;
 
-/// Ham deflate akışını açar. Çıktı tam olarak expectedSize bayt olmalıdır;
-/// bozuk ya da eksik veride istisna fırlatır.
+/// Expands a raw deflate stream. The output has to be exactly expectedSize bytes; throws if the data is damaged
+/// or incomplete.
 std::string inflate(std::string_view input, std::size_t expectedSize);
 
-/// Parça parça beslenen sıkıştırıcı. Çıktı, kurucuda verilen metne eklenir.
+/// Compressor fed piece by piece. The output is appended to the string given in the constructor.
 class Deflater {
 public:
     explicit Deflater(std::string& out);
@@ -41,9 +41,9 @@ private:
     std::uint64_t bitBuffer_ = 0;
     int bitCount_ = 0;
 
-    std::vector<std::uint8_t> buffer_;  ///< önceki 32 KB + henüz sıkıştırılmamış veri
-    std::size_t history_ = 0;           ///< buffer_ başındaki, daha önce işlenmiş bayt sayısı
-    std::uint32_t base_ = 1;            ///< buffer_[0]'ın akış içindeki konumu (0 = "yok")
+    std::vector<std::uint8_t> buffer_;  ///< the previous 32 KB + data not compressed yet
+    std::size_t history_ = 0;           ///< number of bytes at the start of buffer_ that have been processed already
+    std::uint32_t base_ = 1;            ///< position of buffer_[0] in the stream (0 = "none")
     std::vector<std::uint32_t> head_;
     std::vector<std::uint32_t> previous_;
 

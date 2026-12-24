@@ -40,7 +40,7 @@ RowDimension& RowDimension::setOutlineLevel(int level) {
     return *this;
 }
 
-// --- Koruma ------------------------------------------------------------------------
+// --- Protection --------------------------------------------------------------------
 
 std::string hashPassword(std::string_view password) {
     if (password.empty()) return "";
@@ -48,7 +48,7 @@ std::string hashPassword(std::string_view password) {
     unsigned position = 0;
     for (char c : password) {
         ++position;
-        // Karakteri 15 bitlik alan içinde konumu kadar sola döndür.
+        // Rotate the character left by its position within a 15-bit field.
         const unsigned shift = position % 15;
         const unsigned value = static_cast<unsigned char>(c);
         hash ^= ((value << shift) & 0x7FFF) | (value >> (15 - shift));
@@ -67,7 +67,7 @@ SheetProtection& SheetProtection::setPassword(std::string_view password) {
     return *this;
 }
 
-// --- Doğrulama ve koşullu biçim kısayolları ---------------------------------------------
+// --- Shortcuts for validation and conditional formatting --------------------------------
 
 DataValidation DataValidation::list(const std::vector<std::string>& items) {
     std::string joined;
@@ -175,7 +175,7 @@ ConditionalRule ConditionalRule::icons(std::string iconSet) {
     return r;
 }
 
-// --- Sayfa -------------------------------------------------------------------------------
+// --- Worksheet ---------------------------------------------------------------------------
 
 Worksheet::Worksheet(Workbook& workbook, std::string title) : workbook_(&workbook), title_(std::move(title)) {}
 
@@ -192,7 +192,7 @@ Worksheet& Worksheet::setTitle(const std::string& title) {
     const Worksheet* other = workbook_->getSheetByName(title);
     if (other && other != this) throw Exception("Sheet title already in use: '" + title + "'");
     const std::string old = title_;
-    if (old.empty()) {  // yeni sayfa: ona başvuran formül yok, kitaba henüz eklenmedi
+    if (old.empty()) {  // new sheet: no formula refers to it and it has not been added to the workbook yet
         title_ = title;
         return *this;
     }
@@ -268,7 +268,7 @@ Worksheet& Worksheet::fromArray(const std::vector<std::vector<CellValue>>& rows,
 
 CellArray Worksheet::rangeToArray(std::string_view rangeText, bool calculate, bool format) const {
     CellRange range = CellRange::parse(rangeText);
-    // Tam sütun/satır verilirse dolu alanla sınırla.
+    // Limit whole columns/rows to the used area.
     if (range.isWholeColumns()) range.last.row = std::max<std::uint32_t>(getHighestRow(), 1);
     if (range.isWholeRows()) range.last.column = std::max<std::uint32_t>(getHighestColumnIndex(), 1);
     if (range.cellCount() > 50000000) throw Exception("Range is too large to copy into an array: " + range.toString());
@@ -306,7 +306,7 @@ CellRange Worksheet::calculateWorksheetDimension() const {
     return CellRange(low, rows.begin()->first, high, rows.rbegin()->first);
 }
 
-// --- Stiller ---------------------------------------------------------------------------------
+// --- Styles ----------------------------------------------------------------------------------
 
 class Worksheet::RangeStyleTarget : public detail::StyleTarget {
 public:
@@ -350,12 +350,14 @@ std::uint32_t Worksheet::getEffectiveStyleIndex(CellAddress address) const {
 void Worksheet::modifyStyles(const std::vector<CellRange>& ranges,
                              const std::function<void(Style&, unsigned)>& change) {
     for (const CellRange& range : ranges) {
-        // Tam sütun ve satırlar tek kayıtla biçimlenir; bu kadar büyük bir ara aralık çoğunlukla yazım hatasıdır.
+        // Whole columns and rows are formatted with a single record; an intermediate range this large is mostly
+        // a typo.
         if (!range.isWholeColumns() && !range.isWholeRows() && range.cellCount() > 50000000)
             throw Exception("Style range is too large: " + range.toString() + " (use whole columns such as A:Z)");
     }
     detail::Poll poll;
-    // Aynı (eski stil, konum) çifti hep aynı sonucu verir; büyük aralıklarda stil bir kez üretilir.
+    // The same (old style, position) pair always gives the same result; the style is created once for large
+    // ranges.
     std::unordered_map<std::uint64_t, std::uint32_t> known;
     const auto apply = [&](std::uint32_t& index, unsigned edges) {
         const std::uint64_t key = static_cast<std::uint64_t>(index) << 4 | edges;
@@ -377,7 +379,7 @@ void Worksheet::modifyStyles(const std::vector<CellRange>& ranges,
             return edges;
         };
         if (range.isWholeColumns() || range.isWholeRows()) {
-            // Tam sütun/satır: stili boyuta yaz, yalnızca var olan hücreleri güncelle.
+            // Whole column/row: write the style to the dimension and update only the cells that exist.
             const bool columns = range.isWholeColumns();
             if (columns) {
                 for (std::uint32_t c = range.first.column; c <= range.last.column; ++c)
@@ -404,7 +406,7 @@ void Worksheet::modifyStyles(const std::vector<CellRange>& ranges,
     }
 }
 
-// --- Satır ve sütunlar ----------------------------------------------------------------------
+// --- Rows and columns -----------------------------------------------------------------------
 
 ColumnDimension& Worksheet::getColumnDimension(std::uint32_t column) {
     checkAddress({column, 1});
@@ -427,7 +429,7 @@ void Worksheet::calculateColumnWidths() {
         if (range.columnCount() > 1) merged.insert(range.first);
     }
     FormatOptions options = workbook_->getFormatOptions();
-    options.phpStyle = false;  // genişlik hücrenin Excel'de görünen metnine göre
+    options.phpStyle = false;  // the width follows the text the cell shows in Excel
     detail::Poll poll;
     for (const auto& [index, row] : cells_.rows()) {
         for (const auto& slot : row) {
@@ -440,7 +442,7 @@ void Worksheet::calculateColumnWidths() {
             try {
                 value = slot.cell->getCalculatedValue();
             } catch (const CalculationException&) {
-                value = slot.cell->getOldCalculatedValue();  // hesaplanamayan formül kaydetmeyi engellemesin
+                value = slot.cell->getOldCalculatedValue();  // a formula that cannot be calculated must not prevent saving
             }
             double width = 0;
             if (value.isRichText()) {
@@ -456,7 +458,7 @@ void Worksheet::calculateColumnWidths() {
                                      : std::fabs(std::cos(radians)) * width + std::fabs(std::sin(radians)) * height;
             }
             if (autoFilter_ && index == autoFilter_->range.first.row && autoFilter_->range.contains(slot.cell->getAddress()))
-                width += 18;  // süzgeç düğmesi
+                width += 18;  // filter button
             it->second = std::max(it->second, width);
         }
     }
@@ -469,7 +471,7 @@ void Worksheet::calculateColumnWidths() {
     }
 }
 
-// --- Birleştirme ve dondurma -------------------------------------------------------------------
+// --- Merging and freezing ----------------------------------------------------------------------
 
 Worksheet& Worksheet::mergeCells(std::string_view rangeText) {
     const CellRange range = CellRange::parse(rangeText);
@@ -511,7 +513,7 @@ Worksheet& Worksheet::freezePane(std::string_view topLeftCell) {
     return *this;
 }
 
-// --- Bağlı nesneler --------------------------------------------------------------------------------
+// --- Attached objects ------------------------------------------------------------------------------
 
 Worksheet& Worksheet::setHyperlink(std::string_view coordinate, Hyperlink link) {
     const CellAddress a = CellAddress::parse(coordinate);
@@ -579,7 +581,7 @@ Worksheet& Worksheet::setSheetState(SheetState state) {
     return *this;
 }
 
-// --- Satır/sütun ekleme ve silme ----------------------------------------------------------------------
+// --- Inserting and deleting rows/columns --------------------------------------------------------------
 
 namespace {
 
@@ -688,7 +690,7 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
     }
     selection = edit.moved(selection).value_or(CellRange());
 
-    // Dizi formüllerinin kapladığı alan, hücrenin kendisinde de kayıtlıdır.
+    // The area covered by an array formula is recorded in the cell itself as well.
     for (const auto& [index, row] : cells_.rows()) {
         for (const auto& slot : row) {
             if (!slot.cell->value_.isFormula() || !slot.cell->value_.formula().arrayRange) continue;
@@ -702,10 +704,10 @@ void Worksheet::restructure(bool rows, std::uint32_t at, std::uint32_t count, bo
         return formula::applyEdit(formula, owner ? owner->title_ : std::string_view(), edit);
     });
 
-    // Yeni satır/sütun, bir öncekinin görünümünü alır (Excel'deki gibi).
+    // A new row/column takes the look of the previous one (as in Excel).
     if (insert && at > 1) {
         const std::uint32_t source = at - 1;
-        std::vector<std::pair<std::uint32_t, std::uint32_t>> styled;  // çapraz konum, stil
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> styled;  // cross position, style
         if (rows) {
             if (const auto it = cells_.rows().find(source); it != cells_.rows().end()) {
                 for (const auto& slot : it->second) {
@@ -752,7 +754,7 @@ Worksheet& Worksheet::removeColumn(std::string_view column, std::uint32_t count)
     return *this;
 }
 
-// --- Kopyalama --------------------------------------------------------------------------------------------
+// --- Copying ----------------------------------------------------------------------------------------------
 
 void Worksheet::copyFrom(const Worksheet& source) {
     const bool sameBook = source.workbook_ == workbook_;
@@ -769,7 +771,7 @@ void Worksheet::copyFrom(const Worksheet& source) {
         for (const auto& slot : row) {
             Cell& cell = cells_.obtain(*this, slot.column, index, mapped(slot.cell->style_));
             cell.value_ = slot.cell->value_;
-            // Dış kitap numaraları kitaba özgüdür; başka kitaba yalnızca sonuç taşınır.
+            // External workbook numbers belong to a workbook; only the result is carried over to another one.
             if (!sameBook && cell.isFormula() && formula::externalLinkOf(cell.value_.formula().text) > 0) cell.value_ = CellValue(cell.value_.formula().cached);
         }
     }

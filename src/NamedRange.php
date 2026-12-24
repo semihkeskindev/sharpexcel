@@ -1,6 +1,6 @@
 <?php
 
-/** Bir hücre aralığına verilen ad. Formüllerde kullanılabilir: =SUM(Satislar) */
+/** A name given to a range of cells. Can be used in formulas: =SUM(Sales) */
 class PHPExcel_NamedRange
 {
     /** @var string */
@@ -15,10 +15,10 @@ class PHPExcel_NamedRange
     /** @var bool */
     private $localOnly;
 
-    /** @var PHPExcel_Worksheet|null ad yalnızca bu sayfada geçerli */
+    /** @var PHPExcel_Worksheet|null the name is only valid on this sheet */
     private $scope;
 
-    /** @var PHPExcel|null kitaba eklendiyse değişiklikler hemen motora yazılır */
+    /** @var PHPExcel|null once added to a workbook, changes are written to the engine immediately */
     private $workbook;
 
     public function __construct($pName, PHPExcel_Worksheet $pWorksheet, $pRange = 'A1', $pLocalOnly = false, $pScope = null)
@@ -34,7 +34,7 @@ class PHPExcel_NamedRange
     }
 
     /**
-     * Motordaki tanımlı ad tek bir sayfadaki aralığı gösteriyorsa nesnesi, yoksa null.
+     * The object for a defined name of the engine if it refers to a range on a single sheet, otherwise null.
      *
      * @internal
      */
@@ -73,7 +73,7 @@ class PHPExcel_NamedRange
         $this->workbook->book()->native->setName($this->name, implode(',', $blocks), $scope);
     }
 
-    /** Motordaki eski kaydı silip değişikliği yazar. */
+    /** Deletes the old entry in the engine and writes the change. */
     private function change(string $property, $value): self
     {
         if ($this->workbook) {
@@ -90,7 +90,7 @@ class PHPExcel_NamedRange
         return $this->name;
     }
 
-    /** Eski adı kullanan formüller değişmez. */
+    /** Formulas that use the old name do not change. */
     public function setName($value = null)
     {
         return $value === null ? $this : $this->change('name', (string) $value);

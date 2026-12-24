@@ -18,7 +18,7 @@ double toNumber(const Value& v) {
         case Value::Type::Missing: return 0;
         case Value::Type::Error: fail(v.error());
         case Value::Type::String: {
-            // "12", "%5", "1.234,5" değil "1,234.5", "2026-12-23" gibi metinler sayıya çevrilir.
+            // Text such as "12", "%5", "2026-12-23" and "1,234.5" (not "1.234,5") is converted to a number.
             static const FormatOptions kDefaults;
             if (const auto parsed = detail::parseInput(v.string(), kDefaults)) return parsed->value;
             fail(ErrorCode::Value);
@@ -64,7 +64,7 @@ bool approximatelyEqual(double a, double b) noexcept {
 }
 
 int compare(const Value& a, const Value& b) {
-    // Boş hücre, karşılaştırıldığı türün boş değeri gibi davranır.
+    // An empty cell behaves like the empty value of the type it is compared with.
     const auto filled = [](const Value& v, const Value& other) -> Value {
         if (!v.isEmpty() && !v.isMissing()) return v;
         if (other.isString()) return Value("");
@@ -111,7 +111,7 @@ CellValue toCellValue(const Value& v) {
     }
 }
 
-// --- Çağrı yardımcıları -------------------------------------------------------------------
+// --- Call helpers -------------------------------------------------------------------------
 
 int Call::integer(std::size_t i) const {
     const double v = std::trunc(number(i));
@@ -208,7 +208,7 @@ const Areas& Call::areas(std::size_t i) const {
     return v.areas();
 }
 
-// --- Ölçüt -------------------------------------------------------------------------------------
+// --- Criteria ----------------------------------------------------------------------------------
 
 Criterion::Criterion(const Value& criterion) {
     if (!criterion.isString()) {
@@ -255,7 +255,7 @@ bool Criterion::matches(const Value& v) const {
     } else if (v.isError()) {
         return op_ == Op::NotEqual;
     } else if (operand_.isNumber() && v.isString()) {
-        // Metin olarak saklanmış sayılar eşitlikte sayı gibi davranır.
+        // Numbers stored as text behave like numbers when testing for equality.
         const auto number = text::parseNumber(text::trim(v.string()));
         equal = number && *number == operand_.number();
         if (op_ != Op::Equal && op_ != Op::NotEqual) return false;

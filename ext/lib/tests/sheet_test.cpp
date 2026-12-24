@@ -1,4 +1,4 @@
-// Çalışma kitabı ve sayfa işlemleri: hücre, stil, birleştirme, ekleme/silme, kopyalama, süzgeç.
+// Workbook and sheet operations: cells, styles, merges, insertion/deletion, copying, filters.
 #include <algorithm>
 #include <random>
 #include <vector>
@@ -6,10 +6,10 @@
 
 using namespace sharpexcel;
 
-TEST(hucre_degerleri) {
+TEST(cell_values) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "metin").setCellValue("A2", 42).setCellValue("A3", 1.5).setCellValue("A4", true).setCellValue("A5", "=A2*2").setCellValue("A6", "00123");
+    s.setCellValue("A1", "text").setCellValue("A2", 42).setCellValue("A3", 1.5).setCellValue("A4", true).setCellValue("A5", "=A2*2").setCellValue("A6", "00123");
     EQUAL(s.getCell("A1").getDataType(), DataType::String);
     EQUAL(s.getCell("A2").getValue(), 42);
     EQUAL(s.getCell("A4").getValue(), true);
@@ -24,7 +24,7 @@ TEST(hucre_degerleri) {
     THROWS(s.getCell("A1").getValue().number(), Exception);
     EQUAL(s.setCellValue("B9", std::nan("")).getCell("B9").getValue(), ErrorCode::Num);
     s.removeCell("B9");
-    // Referans, araya satır girince de aynı hücreyi gösterir.
+    // A reference keeps pointing to the same cell when rows are inserted.
     Cell& cell = s.getCell("A2");
     for (std::uint32_t i = 1; i <= 5000; ++i) s.setCellValue(3, i, i);
     s.insertNewRowBefore(1);
@@ -32,10 +32,10 @@ TEST(hucre_degerleri) {
     EQUAL(cell.getValue(), 42);
 }
 
-TEST(dizi_aktarma) {
+TEST(array_transfer) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{"Ad", "Adet"}, {"Elma", 3}, {"Armut", nullptr}, {"Toplam", "=SUM(B2:B3)"}}, "A1");
+    s.fromArray({{"Name", "Quantity"}, {"Apple", 3}, {"Pear", nullptr}, {"Total", "=SUM(B2:B3)"}}, "A1");
     CHECK(s.findCell("B3") == nullptr);
     const CellArray values = s.toArray();
     EQUAL(values.rows, 4);
@@ -50,7 +50,7 @@ TEST(dizi_aktarma) {
     EQUAL(cells, 7);
 }
 
-TEST(stiller) {
+TEST(styles) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.getStyle("A1:C3").getFont().setBold().setColor("FF0000");
@@ -63,13 +63,13 @@ TEST(stiller) {
     EQUAL(s.getCell("A1").getStyle().borders.right.style, BorderStyle::None);
     EQUAL(s.getCell("B2").getStyle().borders.top.style, BorderStyle::None);
     EQUAL(s.getCell("C3").getStyle().borders.bottom.style, BorderStyle::Medium);
-    // Tam sütun biçimi hücre üretmez, sonradan eklenen hücreye geçer.
+    // The format of a whole column creates no cells; it is passed on to cells added later.
     const std::size_t before = s.getCellCount();
     s.getStyle("F:F").getNumberFormat().setFormatCode("0.00");
     EQUAL(s.getCellCount(), before);
     s.setCellValue("F10", 2);
     EQUAL(s.getCell("F10").getFormattedValue(), "2.00");
-    // Aynı stil havuzda bir kez durur.
+    // The same style is kept in the pool only once.
     const std::size_t styles = wb.getStyleCount();
     for (std::uint32_t r = 20; r < 220; ++r) s.getStyle(1, r).getFont().setBold().setColor("FF0000");
     EQUAL(wb.getStyleCount(), styles);
@@ -77,7 +77,7 @@ TEST(stiller) {
     EQUAL(s.getCell("Z50").getStyle().font.name, "Arial");
 }
 
-TEST(birlestirme) {
+TEST(merging) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", "a").setCellValue("B1", "b");
@@ -88,17 +88,17 @@ TEST(birlestirme) {
     CHECK(s.getMergedCells().empty());
 }
 
-TEST(satir_ekleme_silme) {
+TEST(row_insertion_and_deletion) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setTitle("Veri");
-    Worksheet& other = wb.createSheet("Özet");
+    s.setTitle("Data");
+    Worksheet& other = wb.createSheet("Summary");
     for (std::uint32_t r = 1; r <= 10; ++r) s.setCellValue(1, r, r);
     s.setCellValue("B1", "=SUM(A1:A10)").setCellValue("B2", "=A5+$A$6").setCellValue("B3", "=\"A5\"&A5");
-    other.setCellValue("A1", "=SUM(Veri!A1:A10)").setCellValue("A2", "=A5");
-    wb.addNamedRange("Alan", s, "A3:A7");
+    other.setCellValue("A1", "=SUM(Data!A1:A10)").setCellValue("A2", "=A5");
+    wb.addNamedRange("Area", s, "A3:A7");
     s.mergeCells("D5:E6");
-    s.getComment("A5") = Comment("not");
+    s.getComment("A5") = Comment("note");
     s.setHyperlink("A6", {"https://example.com"});
     s.addDataValidation("A5:A8", DataValidation::whole(1, 5));
     s.addConditionalRule("A1:A10", ConditionalRule::expression("A1>3", {}));
@@ -109,9 +109,9 @@ TEST(satir_ekleme_silme) {
     EQUAL(s.getCell("B1").getValue().toString(), "=SUM(A1:A12)");
     EQUAL(s.getCell("B2").getValue().toString(), "=A7+$A$8");
     EQUAL(s.getCell("B3").getValue().toString(), "=\"A5\"&A7");
-    EQUAL(other.getCell("A1").getValue().toString(), "=SUM(Veri!A1:A12)");
+    EQUAL(other.getCell("A1").getValue().toString(), "=SUM(Data!A1:A12)");
     EQUAL(other.getCell("A2").getValue().toString(), "=A5");
-    EQUAL(wb.getDefinedName("Alan")->formula, "Veri!$A$3:$A$9");
+    EQUAL(wb.getDefinedName("Area")->formula, "Data!$A$3:$A$9");
     EQUAL(s.getMergedCells()[0].toString(), "D7:E8");
     EQUAL(s.getComments().begin()->first.toString(), "A7");
     EQUAL(s.getHyperlinks().begin()->first.toString(), "A8");
@@ -129,7 +129,7 @@ TEST(satir_ekleme_silme) {
     EQUAL(s.getMergedCells()[0].toString(), "D5:E5");
 }
 
-TEST(sutun_ekleme_silme) {
+TEST(column_insertion_and_deletion) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.fromArray({{1, 2, 3, "=SUM(A1:C1)"}});
@@ -142,53 +142,53 @@ TEST(sutun_ekleme_silme) {
     EQUAL(s.getCell("D1").getCalculatedValue(), 5);
 }
 
-TEST(sayfalar) {
+TEST(sheets) {
     Workbook wb;
-    wb.getActiveSheet().setTitle("Bir");
-    wb.createSheet("İki").setCellValue("A1", 7);
-    wb.getSheet(0).setCellValue("A1", "=İki!A1+1");
-    wb.getSheetByName("İki")->setTitle("Yeni Ad");
-    EQUAL(wb.getSheet(0).getCell("A1").getValue().toString(), "='Yeni Ad'!A1+1");
+    wb.getActiveSheet().setTitle("One");
+    wb.createSheet("Fünf").setCellValue("A1", 7);
+    wb.getSheet(0).setCellValue("A1", "=Fünf!A1+1");
+    wb.getSheetByName("Fünf")->setTitle("New Name");
+    EQUAL(wb.getSheet(0).getCell("A1").getValue().toString(), "='New Name'!A1+1");
     EQUAL(wb.getSheet(0).getCell("A1").getCalculatedValue(), 8);
-    THROWS(wb.createSheet("yeni ad"), Exception);
+    THROWS(wb.createSheet("new name"), Exception);
     THROWS(wb.createSheet("a/b"), Exception);
     THROWS(wb.createSheet(std::string(32, 'x')), Exception);
-    wb.createSheet("Üç", 0);
-    EQUAL(wb.getSheetNames()[0], "Üç");
+    wb.createSheet("Três", 0);
+    EQUAL(wb.getSheetNames()[0], "Três");
     wb.moveSheet(0, 2);
-    EQUAL(wb.getSheetNames()[2], "Üç");
+    EQUAL(wb.getSheetNames()[2], "Três");
     wb.removeSheetByIndex(1);
     EQUAL(wb.getSheet(0).getCell("A1").getValue().toString(), "=#REF!+1");
     EQUAL(wb.getSheet(0).getCell("A1").getCalculatedValue(), ErrorCode::Ref);
 }
 
-TEST(sayfa_kopyalama) {
+TEST(sheet_copying) {
     Workbook source;
     Worksheet& s = source.getActiveSheet();
-    s.setTitle("Kaynak");
+    s.setTitle("Source");
     s.setCellValue("A1", 5).setCellValue("A2", "=A1*2");
     s.getStyle("A1").getFill().setSolid("FFFF00");
     s.mergeCells("C1:D2");
-    s.getComment("A1") = Comment("not", "Ali");
+    s.getComment("A1") = Comment("note", "Ann");
     Worksheet& same = source.copySheet(s);
     same.setCellValue("A1", 10);
     EQUAL(same.getCell("A2").getCalculatedValue(), 20);
     EQUAL(s.getCell("A2").getCalculatedValue(), 10);
 
     Workbook target;
-    Worksheet& copy = target.copySheet(s, "Kopya");
+    Worksheet& copy = target.copySheet(s, "Copy");
     EQUAL(copy.getCell("A1").getStyle().fill.startColor.toHex(), "FFFFFF00");
     EQUAL(copy.getMergedCells().size(), 1);
     EQUAL(copy.getComments().size(), 1);
     EQUAL(copy.getCell("A2").getCalculatedValue(), 10);
 }
 
-TEST(suzgec) {
+TEST(filter) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{"Ürün", "Adet"}, {"Elma", 5}, {"Armut", 12}, {"Elma", 20}, {"Kiraz", 1}});
+    s.fromArray({{"Product", "Quantity"}, {"Apple", 5}, {"Pear", 12}, {"Apple", 20}, {"Cherry", 1}});
     AutoFilter& filter = s.setAutoFilter("A1:B5");
-    filter.column("A").values = {"Elma", "Armut"};
+    filter.column("A").values = {"Apple", "Pear"};
     filter.column("B").conditions = {{DataValidation::Operator::Greater, "10"}};
     s.applyAutoFilter();
     const auto visible = [&](std::uint32_t row) {
@@ -202,28 +202,28 @@ TEST(suzgec) {
     CHECK(!visible(5));
 }
 
-TEST(deger_baglayici) {
+TEST(value_binder) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     wb.setValueBinder(std::make_shared<AdvancedValueBinder>("tr"));
     wb.setLocale("tr");
-    s.setCellValue("A1", "1.250,50").setCellValue("A2", "%18").setCellValue("A3", "23.12.2026").setCellValue("A4", "DOĞRU").setCellValue("A5", "merhaba").setCellValue("A6", "₺1.250,00").setCellValue("A7", "a\nb").setCellValue("A8", "=1+1");
+    s.setCellValue("A1", "1.250,50").setCellValue("A2", "%18").setCellValue("A3", "23.12.2026").setCellValue("A4", "DOĞRU").setCellValue("A5", "hello").setCellValue("A6", "₺1.250,00").setCellValue("A7", "a\nb").setCellValue("A8", "=1+1");
     EQUAL(s.getCell("A1").getValue(), 1250.5);
     NEAR(s.getCell("A2").getValue().number(), 0.18);
     EQUAL(s.getCell("A2").getFormattedValue(), "18%");
     EQUAL(s.getCell("A3").getValue(), 46379);
     EQUAL(s.getCell("A3").getFormattedValue(), "23.12.2026");
     EQUAL(s.getCell("A4").getValue(), true);
-    EQUAL(s.getCell("A5").getValue(), "merhaba");
+    EQUAL(s.getCell("A5").getValue(), "hello");
     EQUAL(s.getCell("A6").getFormattedValue(), "₺1.250,00");
     CHECK(s.getCell("A7").getStyle().alignment.wrapText);
     EQUAL(s.getCell("A8").getCalculatedValue(), 2);
 }
 
-TEST(sutun_genisligi) {
+TEST(column_width) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "kısa").setCellValue("B1", "çok daha uzun bir metin, dolayısıyla geniş sütun");
+    s.setCellValue("A1", "short").setCellValue("B1", "a much longer text and therefore a wide column");
     s.getColumnDimension("A").setAutoSize();
     s.getColumnDimension("B").setAutoSize();
     s.calculateColumnWidths();
@@ -231,20 +231,20 @@ TEST(sutun_genisligi) {
     CHECK(s.getColumnDimension("B").width > 35 && s.getColumnDimension("B").width < 60);
 }
 
-TEST(hesaplanamayan_formul_kaydi_engellemez) {
+TEST(formula_that_cannot_be_calculated_does_not_prevent_saving) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.setCellValue("A1", "=A1+1").setCellValue("A2", "=BILINMEYEN(1)").setCellValue("A3", "=\"(\"&'a(b'!A1");
+    s.setCellValue("A1", "=A1+1").setCellValue("A2", "=UNKNOWN(1)").setCellValue("A3", "=\"(\"&'a(b'!A1");
     s.getColumnDimension("A").setAutoSize();
     for (const char* type : {"Xlsx", "Xls", "Ods", "Csv", "Html"}) CHECK(!IOFactory::createWriter(wb, type)->saveToMemory().empty());
-    // Excel'in bozuk sayacağı dosya üretilmez.
+    // No file that Excel would treat as damaged is produced.
     for (const char* formula : {"=SUM(1", "=1)", "=\"a", "={1,2", "=(1}"}) {
         s.setCellValue("A3", formula);
         for (const char* type : {"Xlsx", "Xls", "Ods"}) THROWS(IOFactory::createWriter(wb, type)->saveToMemory(), WriterException);
     }
 }
 
-TEST(satir_yuksekligi_siniri) {
+TEST(row_height_limit) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("A1", 1).getRowDimension(1).setRowHeight(1000);
     for (const char* type : {"Xlsx", "Xls"}) {
@@ -253,13 +253,13 @@ TEST(satir_yuksekligi_siniri) {
     }
 }
 
-TEST(sifre_ozeti) {
-    // openpyxl ile aynı değerler
+TEST(password_hash) {
+    // the same values as openpyxl
     EQUAL(hashPassword("test"), "CBEB");
     EQUAL(hashPassword("x"), "CEBA");
 }
 
-TEST(sutun_siniri) {
+TEST(used_columns) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     EQUAL(s.getHighestColumn(), "A");
@@ -278,8 +278,8 @@ TEST(sutun_siniri) {
     EQUAL(s.calculateWorksheetDimension().toString(), "Y1");
 }
 
-TEST(sifirla_baslayan_girdi) {
-    // Tarih ve saat sıfırla başlayabilir; yalnızca rakamlardan oluşan "00123" numaradır.
+TEST(input_with_leading_zeros) {
+    // Dates and times may start with zero; "00123", made up of digits only, is an identifier.
     Workbook wb;
     wb.setValueBinder(std::make_shared<AdvancedValueBinder>("tr"));
     Worksheet& s = wb.getActiveSheet();
@@ -297,8 +297,9 @@ TEST(sifirla_baslayan_girdi) {
     CHECK(csv->getActiveSheet().getCell("C1").getValue().isNumber());
 }
 
-// Aralık dizini; ekleme, silme ve çakışma aramasında öğeleri tek tek gezen yalın listeyle aynı sonucu verir.
-TEST(aralik_kumesi) {
+// The range index gives the same results as a plain list that goes through the items one by one, for adding,
+// deleting and finding overlaps.
+TEST(range_set) {
     std::mt19937 random(11);
     for (int round = 0; round < 60; ++round) {
         detail::RangeSet set;
@@ -327,16 +328,16 @@ TEST(aralik_kumesi) {
     }
 }
 
-TEST(birlestirme_dizini) {
+TEST(merge_index) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t r = 1; r <= 40000; ++r) {  // çakışma denetimi karesel olsaydı saniyeler sürerdi
+    for (std::uint32_t r = 1; r <= 40000; ++r) {  // this would take seconds if the overlap check were quadratic
         s.mergeCells(CellRange(1, r, 3, r).toString());
         s.mergeCells(CellRange(4, r, 5, r).toString());
     }
     EQUAL(s.getMergedCells().size(), 80000u);
     THROWS(s.mergeCells("C7:D9"), Exception);
-    s.mergeCells("A7:C7");  // aynısı ikinci kez: değişmez
+    s.mergeCells("A7:C7");  // the same again: nothing changes
     EQUAL(s.getMergedCells().size(), 80000u);
     s.unmergeCells("A7:C7").unmergeCells("A8:C8");
     s.mergeCells("A7:C8");
@@ -346,5 +347,5 @@ TEST(birlestirme_dizini) {
     s.unmergeCells("A12:C13");
     s.mergeCells("B12:C12");
     THROWS(s.unmergeCells("A12:B12"), Exception);
-    s.unmergeCells("A7:C7");  // araya satır girince kayan aralık
+    s.unmergeCells("A7:C7");  // a range that moves when rows are inserted
 }

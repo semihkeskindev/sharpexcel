@@ -3,7 +3,7 @@
 use SharpExcel\Compat\Book;
 use SharpExcel\Compat\Functions;
 
-/** Bir kitabın formül motoru. */
+/** Formula engine of a workbook. */
 class PHPExcel_Calculation
 {
     const RETURN_ARRAY_AS_ERROR = 'error';
@@ -25,7 +25,7 @@ class PHPExcel_Calculation
     /** @var string|null */
     public $formulaError;
 
-    /** @var int yalnızca saklanır: döngüsel formüller yinelenerek hesaplanmaz, istisna fırlatır */
+    /** @var int only stored: circular formulas are not iterated, they throw */
     public $cyclicFormulaCount = 1;
 
     /** @var PHPExcel|null */
@@ -54,8 +54,8 @@ class PHPExcel_Calculation
     }
 
     /**
-     * Formüllerde kullanılacak yeni işlev ekler: registerFunction('KDV', fn ($tutar) => $tutar * 0.2).
-     * Aralıklar satır satır dizi olarak gelir.
+     * Adds a new function that formulas can use: registerFunction('VAT', fn ($amount) => $amount * 0.2).
+     * Ranges arrive as arrays of rows.
      */
     public function registerFunction(string $name, callable $function, int $minArguments = 0, int $maxArguments = -1): self
     {
@@ -74,7 +74,7 @@ class PHPExcel_Calculation
         return $pCell ? $pCell->getCalculatedValue($resetLog) : null;
     }
 
-    /** Hücreye yazmadan formül hesaplar. */
+    /** Calculates a formula without writing it to a cell. */
     public function calculateFormula($formula, $cellID = null, ?PHPExcel_Cell $pCell = null)
     {
         $worksheet = $pCell ? $pCell->getWorksheet() : $this->workbook()->getActiveSheet();
@@ -100,7 +100,7 @@ class PHPExcel_Calculation
         return $this->calculateFormula($formula, $cellID, $pCell);
     }
 
-    /** Aralıktaki değerler, satır satır. */
+    /** Values in the range, row by row. */
     public function extractCellRange(&$pRange = 'A1', ?PHPExcel_Worksheet $pSheet = null, $resetLog = true)
     {
         [$title, $range] = PHPExcel_Worksheet::extractSheetTitle((string) $pRange, true);
@@ -121,7 +121,7 @@ class PHPExcel_Calculation
         return $name ? $name->getWorksheet()->rangeToArray($name->getRange(), null, true, false, true) : PHPExcel_Calculation_Functions::REF();
     }
 
-    // --- Önbellek: kitap değiştikçe motor sonuçları kendiliğinden yeniler ------------------------------
+    // --- Cache: the engine refreshes its results whenever the workbook changes -------------------------
 
     public function flushInstance()
     {
@@ -149,7 +149,7 @@ class PHPExcel_Calculation
         $this->setCalculationCacheEnabled(false);
     }
 
-    /** NOW() ve RAND() gibi işlevleri değişiklik olmadan yeniden hesaplatır. */
+    /** Recalculates functions such as NOW() and RAND() even if nothing has changed. */
     public function clearCalculationCache()
     {
         if ($this->workbook) {
@@ -180,14 +180,14 @@ class PHPExcel_Calculation
         return $this->debugLog;
     }
 
-    // --- Dil -----------------------------------------------------------------------------------------------
+    // --- Language ------------------------------------------------------------------------------------------
 
     public function getLocale()
     {
         return self::$locale;
     }
 
-    /** "tr" ve "en" desteklenir; başka dilde false döner ve ayar değişmez. */
+    /** "tr" and "en" are supported; for any other language returns false and changes nothing. */
     public function setLocale($locale = 'en_us')
     {
         $locale = strtolower((string) $locale);
@@ -246,7 +246,8 @@ class PHPExcel_Calculation
         return self::$arrayReturnType;
     }
 
-    // --- İşlev listesi -------------------------------------------------------------------------------------------
+    // --- List of functions
+    // ---------------------------------------------------------------------------------------
 
     public function isImplemented($pFunction = '')
     {
@@ -285,7 +286,7 @@ class PHPExcel_Calculation
     }
 }
 
-/** Hesaplama günlüğü tutulmaz; ayarlar yalnızca saklanır. */
+/** No calculation log is kept; the settings are only stored. */
 class PHPExcel_CalcEngine_Logger
 {
     /** @var bool */
@@ -328,7 +329,7 @@ class PHPExcel_CalcEngine_Logger
     }
 }
 
-/** Bir formül işlevinin tanıtımı: kategori, Excel'deki ve PHPExcel'deki adı. */
+/** Description of a formula function: category, name in Excel and in PHPExcel. */
 class PHPExcel_Calculation_Function
 {
     const CATEGORY_CUBE = 'Cube';
@@ -396,7 +397,7 @@ class PHPExcel_Calculation_Function
     }
 }
 
-/** Hata değerleri ve formül işlevlerinin ortak yardımcıları. */
+/** Error values and helpers shared by the formula functions. */
 class PHPExcel_Calculation_Functions extends Functions
 {
     const COMPATIBILITY_EXCEL = 'Excel';
@@ -423,7 +424,7 @@ class PHPExcel_Calculation_Functions extends Functions
         return self::COMPATIBILITY_EXCEL;
     }
 
-    /** PHPExcel_Calculation_DateTime yöntemlerinin sonucu: Excel seri numarası, Unix zamanı ya da DateTime. */
+    /** Result of the PHPExcel_Calculation_DateTime methods: Excel serial number, Unix time or DateTime. */
     public static function setReturnDateType($returnDateType)
     {
         if (!in_array($returnDateType, [self::RETURNDATE_PHP_NUMERIC, self::RETURNDATE_PHP_OBJECT, self::RETURNDATE_EXCEL], true)) {
@@ -484,7 +485,7 @@ class PHPExcel_Calculation_Functions extends Functions
         return 'SharpExcel ' . \SharpExcel\VERSION;
     }
 
-    /** İç içe dizileri tek listeye indirir. */
+    /** Flattens nested arrays into a single list. */
     public static function flattenArray($array)
     {
         $flat = [];
@@ -550,7 +551,7 @@ class PHPExcel_Calculation_DateTime extends Functions
     protected const NAMES = ['DATETIMENOW' => 'NOW', 'DATENOW' => 'TODAY', 'DAYOFMONTH' => 'DAY', 'DAYOFWEEK' => 'WEEKDAY', 'WEEKOFYEAR' => 'WEEKNUM', 'MONTHOFYEAR' => 'MONTH',
         'HOUROFDAY' => 'HOUR', 'MINUTEOFHOUR' => 'MINUTE', 'SECONDOFMINUTE' => 'SECOND'];
 
-    /** Tarih ya da saat döndürenler */
+    /** Those that return a date or a time */
     private const DATES = ['DATE', 'DATEVALUE', 'TIME', 'TIMEVALUE', 'EDATE', 'EOMONTH', 'WORKDAY', 'NOW', 'TODAY'];
 
     public static function __callStatic(string $name, array $arguments)
@@ -560,7 +561,8 @@ class PHPExcel_Calculation_DateTime extends Functions
         });
         $function = self::NAMES[$name] ?? strtoupper($name);
         if (($function === 'WORKDAY' || $function === 'NETWORKDAYS') && count($arguments) > 2) {
-            // Tatiller dizi olarak ya da tek tek verilebilir; metin tarihler seri numarasına çevrilir.
+            // Holidays can be given as an array or one by one; dates in text form are converted to serial
+            // numbers.
             $holidays = PHPExcel_Calculation_Functions::flattenArray(array_splice($arguments, 2));
             $arguments[] = array_map([self::class, 'serial'], $holidays);
         }
@@ -578,7 +580,10 @@ class PHPExcel_Calculation_DateTime extends Functions
         }
     }
 
-    /** PHPExcel "07/12/1982" yazımını her dilde gün/ay/yıl okur; "1st Feb 2010" gibi sıra eklerini de kabul eder. */
+    /**
+     * PHPExcel reads "07/12/1982" as day/month/year in every language; it also accepts ordinals such as "1st
+     * Feb 2010".
+     */
     public static function readable(string $text): string
     {
         $text = preg_replace('/(\d)(?:st|nd|rd|th)\b/i', '$1', $text);

@@ -1,4 +1,4 @@
-// Küçük test çatısı: TEST(ad) { CHECK(kosul); EQUAL(sonuc, beklenen); }
+// A small test framework: TEST(name) { CHECK(condition); EQUAL(actual, expected); }
 #pragma once
 
 #include <cmath>
@@ -26,7 +26,7 @@ inline int add(const char* name, void (*run)()) {
 }
 
 inline std::string show(const sharpexcel::CellValue& v) {
-    static constexpr const char* kTypes[] = {"boş", "sayı", "mantıksal", "metin", "hata", "zengin metin", "formül"};
+    static constexpr const char* kTypes[] = {"null", "number", "boolean", "text", "error", "rich text", "formula"};
     return std::string(kTypes[static_cast<int>(v.type())]) + " '" + v.toString().substr(0, 300) + "'";
 }
 
@@ -51,15 +51,15 @@ bool same(const A& a, const B& b) {
 template <class A, class B>
 void equal(const char* file, int line, const char* expression, const A& actual, const B& expected) {
     if (same(actual, expected)) passed();
-    else fail(file, line, std::string(expression) + " → " + show(actual) + ", beklenen " + show(expected));
+    else fail(file, line, std::string(expression) + " → " + show(actual) + ", expected " + show(expected));
 }
 
 inline void near(const char* file, int line, const char* expression, double actual, double expected, double tolerance) {
     if (std::abs(actual - expected) <= tolerance * std::fmax(1.0, std::abs(expected))) passed();
-    else fail(file, line, std::string(expression) + " → " + show(actual) + ", beklenen " + show(expected));
+    else fail(file, line, std::string(expression) + " → " + show(actual) + ", expected " + show(expected));
 }
 
-/// Ad verilen test verisinin içeriği (tests/data).
+/// Content of the named test file (tests/data).
 std::string data(const std::string& name);
 
 }  // namespace check
@@ -74,7 +74,7 @@ std::string data(const std::string& name);
 #define EQUAL(actual, expected) check::equal(__FILE__, __LINE__, #actual, actual, expected)
 #define NEAR(actual, expected) check::near(__FILE__, __LINE__, #actual, actual, expected, 1e-9)
 
-/// İfade, verilen türde istisna fırlatmalıdır.
+/// The expression must throw an exception of the given type.
 #define THROWS(expression, type)                                                     \
     do {                                                                             \
         bool thrown = false;                                                         \
@@ -84,5 +84,5 @@ std::string data(const std::string& name);
             thrown = true;                                                           \
         }                                                                            \
         if (thrown) check::passed();                                                 \
-        else check::fail(__FILE__, __LINE__, #expression " istisna fırlatmadı"); \
+        else check::fail(__FILE__, __LINE__, #expression " did not throw"); \
     } while (false)

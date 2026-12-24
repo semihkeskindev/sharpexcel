@@ -1,49 +1,47 @@
 # SharpExcel
 
-PHPExcel'in yerine geçen Composer paketi. Sınıf ve yöntem adları aynıdır (`new PHPExcel()`, `PHPExcel_IOFactory::load()`...); dosya okuma, yazma ve formül hesabını ise C++ ile yazılmış `sharpexcel` eklentisi yapar. xlsx, xls, ods ve csv okur, yazar; PHP 7.4 – 8.6 ile çalışır.
-
-*SharpExcel is a drop-in replacement for the abandoned PHPExcel library: the same PHP class names on top of a spreadsheet engine written in C++ as a PHP extension. The documentation is in Turkish.*
+A drop-in replacement for PHPExcel. Class and method names are the same (`new PHPExcel()`, `PHPExcel_IOFactory::load()`...), but files are read, written and calculated by `sharpexcel`, a PHP extension written in C++. It reads and writes xlsx, xls, ods and csv, and works with PHP 7.4 – 8.6.
 
 ```php
-$kitap = new PHPExcel();
-$sayfa = $kitap->getActiveSheet();
-$sayfa->fromArray([['Ürün', 'Adet', 'Fiyat', 'Tutar'], ['Çay', 120, 45.5, '=B2*C2']]);
-$sayfa->getStyle('A1:D1')->getFont()->setBold(true);
-PHPExcel_IOFactory::createWriter($kitap, 'Excel2007')->save('satis.xlsx');
+$workbook = new PHPExcel();
+$sheet = $workbook->getActiveSheet();
+$sheet->fromArray([['Product', 'Quantity', 'Price', 'Amount'], ['Tea', 120, 45.5, '=B2*C2']]);
+$sheet->getStyle('A1:D1')->getFont()->setBold(true);
+PHPExcel_IOFactory::createWriter($workbook, 'Excel2007')->save('sales.xlsx');
 ```
 
-## Kurulum
+## Installation
 
-İki parça var: Composer paketi (PHP) ve eklenti (`sharpexcel.so`). İkisi de gerekir.
+There are two parts, and you need both: the Composer package (PHP) and the extension (`sharpexcel.so`).
 
-**1. Paketi projeye ekleyin.** Paket henüz Packagist'te değil; Composer'a depoyu bir kez tanıtın:
+**1. Add the package to your project.** It is not on Packagist yet, so tell Composer about the repository once:
 
 ```sh
 composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
-composer remove phpoffice/phpexcel      # kuruluysa
+composer remove phpoffice/phpexcel      # if it is installed
 composer require semihkeskindev/sharpexcel:dev-main
 ```
 
-`phpoffice/phpexcel` isteyen başka paketleriniz varsa onlar da bu paketle çalışır (`replace`).
+Other packages that require `phpoffice/phpexcel` work with this one too (`replace`).
 
-**2. Eklentiyi derleyip açın.** Derleyici ve PHP geliştirme dosyaları gerekir (Debian/Ubuntu: `sudo apt install g++ make autoconf php-dev`):
+**2. Build the extension and turn it on.** This needs a compiler and the development files of PHP (Debian/Ubuntu: `sudo apt install g++ make autoconf php-dev`):
 
 ```sh
-sudo vendor/bin/sharpexcel-kur --etkinlestir
+sudo vendor/bin/sharpexcel-install --enable
 ```
 
-İnternetten bir şey indirmez; paketin içindeki kaynağı derler, dener, PHP'nin eklenti klasörüne koyar ve ini dosyasını yazar. Yetkisiz de çalışır: `vendor/bin/sharpexcel-kur` derler ve kurmak için gereken komutu yazar. Başka bir PHP sürümü için `--php-config=/usr/bin/php-config8.4`, az bellekli sunucuda `--is=1`.
+The command downloads nothing: it builds the source inside the package, tries it, copies it to PHP's extension directory and writes the ini file. It also works without root: `vendor/bin/sharpexcel-install` builds the extension and prints the command that installs it. Use `--php-config=/usr/bin/php-config8.4` for another version of PHP and `--jobs=1` on a server with little memory.
 
-**3. Kontrol edin** ve PHP-FPM ya da Apache'yi yeniden başlatın:
+**3. Check the result** and restart PHP-FPM or Apache:
 
 ```sh
 php -m | grep sharpexcel
-composer require ext-sharpexcel     # isteğe bağlı: eklentisi olmayan sunucuda "composer install" en başta durur
+composer require ext-sharpexcel     # optional: "composer install" stops early on servers without the extension
 ```
 
-<details><summary>Diğer kurulum yolları</summary>
+<details><summary>Other ways to install</summary>
 
-Elle:
+By hand:
 
 ```sh
 cp -r vendor/semihkeskindev/sharpexcel/ext /tmp/sharpexcel-ext && cd /tmp/sharpexcel-ext
@@ -51,7 +49,7 @@ phpize && ./configure && make -j2 && make test && sudo make install
 echo "extension=sharpexcel" | sudo tee /etc/php/8.3/mods-available/sharpexcel.ini && sudo phpenmod sharpexcel
 ```
 
-Docker (resmî `php` imajı; Alpine türevlerinde önce `RUN apk add --no-cache libstdc++`):
+Docker (official `php` image; on the Alpine variants, run `apk add --no-cache libstdc++` first):
 
 ```dockerfile
 COPY vendor/semihkeskindev/sharpexcel/ext /usr/src/php/ext/sharpexcel
@@ -65,84 +63,84 @@ pie repository:add path vendor/semihkeskindev/sharpexcel/ext
 pie install semihkeskindev/ext-sharpexcel
 ```
 
-Derlenmiş `sharpexcel.so` aynı işletim sistemi, işlemci ve PHP sürümüne sahip başka sunuculara kopyalanabilir.
+A compiled `sharpexcel.so` can be copied to other servers with the same operating system, processor and PHP version.
 </details>
 
-**Paylaşımlı barındırmada kullanılamaz:** eklenti kurma yetkisi olan bir sunucu (VPS, Docker, kendi makineniz) gerekir. 64 bit PHP ister. Windows desteklenmez, WSL kullanın.
+**It does not work on shared hosting:** you need a server where you can install extensions (a VPS, Docker, your own machine). PHP has to be 64-bit. Windows is not supported; use WSL.
 
-## Eski projeyi taşıma
+## Moving an existing project
 
-- Composer kullanıyorsanız çoğu kod değişmeden çalışır; ayrılan yerler aşağıda.
-- `require_once '.../PHPExcel/Classes/PHPExcel.php'` satırlarını silin; Composer kullanmıyorsanız yerine `require '.../sharpexcel/src/autoload.php'` yazın.
-- `PHPExcel_Settings::setCacheStorageMethod()` gibi bellek ayarları kabul edilir ama etkisizdir; hücreler zaten PHP belleğinde değil, C++ tarafında tutulur.
+- With Composer, most code runs unchanged; the differences are listed below.
+- Delete lines such as `require_once '.../PHPExcel/Classes/PHPExcel.php'`. If you do not use Composer, write `require '.../sharpexcel/src/autoload.php'` instead.
+- Memory settings such as `PHPExcel_Settings::setCacheStorageMethod()` are accepted but have no effect; cells are kept on the C++ side, not in PHP's memory.
 
-### Uyumluluk nasıl ölçüldü?
+### How compatibility was measured
 
-- PHPExcel 1.8.2'nin kendi birim testleri aynı ortamda iki kitaplıkla da çalıştırıldı: 3.829 testin PHPExcel'de 214'ü, bu pakette 192'si başarısız. Yalnız bizde başarısız olan 60 testin çoğu, PHPExcel'in Excel'den ayrıldığı değerler.
-- 250 gerçek dosya iki kitaplıkla okunup 19.091 hücresi, biçimleri ve ayarları karşılaştırıldı. Bu paket hepsini, PHPExcel 244'ünü açtı; xls ve xlsx'te kalan farklar PHPExcel'in okuyamadığı ya da bozduğu yerler.
-- PHPExcel'in örnek betikleri çalıştırılıp çıktıları asıllarıyla karşılaştırıldı.
+- PHPExcel 1.8.2's own unit tests were run with both libraries in the same environment: of 3,829 tests, 214 fail in PHPExcel and 192 in this package. Most of the 60 tests that fail only here expect values in which PHPExcel differs from Excel.
+- 250 real files were read with both libraries, and 19,091 cells were compared along with their formats and settings. This package opened all of the files and PHPExcel 244; the differences that remain in xls and xlsx are things PHPExcel cannot read or gets wrong.
+- PHPExcel's example scripts were run and their output was compared with the originals.
 
-### Bilerek farklı olanlar
+### Intentional differences
 
-- **Formül başvuruları doğru kayar.** Satır/sütun ekleyip silince diğer sayfalardaki formüller, `$` işaretli başvurular ve koşullu biçimler de güncellenir; silinen hücreye başvuru `#REF!` olur. PHPExcel bunları olduğu gibi bırakıyordu.
-- **`"=..."` ile başlayan CSV ve HTML hücresi metindir**, formül olmaz.
-- **Bakmak değiştirmez.** `getCell('Z99')` hücre oluşturmaz, `getStyle()` etkin sayfayı değiştirmez.
-- Döngüsel formül istisna verir; yinelemeli hesap yoktur.
-- Tahvil, tarih ve benzeri işlevlerde PHPExcel ile Excel'in ayrıldığı yerde Excel'in sonucu verilir. `MAXIF`/`MINIF` yoktur (Excel'de de yok; `MAXIFS` kullanın).
-- 3B grafikler düz yazılır, kabarcık ve yüzey grafikleri desteklenmez.
-- SYLK ve Gnumeric okunamaz, `setLocale()` yalnızca `tr` ve `en` alır.
-- Kitap nesneleri `serialize()` edilemez; dosya olarak saklayın (`$kitap->toString('Excel2007')`).
-- Bazı ayarlar saklanır ama dosyaya yazılmaz: üst/alt bilgi resmi, çizim gölgesi, makro ve şerit, grafik ekseni süsleri.
-- PDF için PHPExcel'deki gibi ayrı bir kitaplık gerekir: `composer require mpdf/mpdf`. TCPDF 6–7 ve Dompdf 3 de çalışır (`PHPExcel_Settings::setPdfRenderer`); TCPDF 7'nin yazı tiplerini kendi belgesindeki komutla üretin.
+- **References in formulas move correctly.** When rows or columns are inserted or deleted, formulas on other sheets, references with `$` and conditional formats are updated too, and a reference to a deleted cell becomes `#REF!`. PHPExcel left these as they were.
+- **CSV and HTML cells that start with `=` are text**, not formulas.
+- **Looking does not change anything.** `getCell('Z99')` does not create a cell, and `getStyle()` does not change the active sheet.
+- Circular formulas throw an exception; there is no iterative calculation.
+- Where PHPExcel and Excel disagree (bonds, dates and similar functions), you get Excel's result. `MAXIF`/`MINIF` do not exist (nor do they in Excel; use `MAXIFS`).
+- 3D charts are written as flat ones; bubble and surface charts are not supported.
+- SYLK and Gnumeric files cannot be read, and `setLocale()` only accepts `tr` and `en`.
+- Workbook objects cannot be passed to `serialize()`; store them as files (`$workbook->toString('Excel2007')`).
+- Some settings are kept but not written to files: pictures in headers and footers, shadows of drawings, macros and the ribbon, decorations of chart axes.
+- As with PHPExcel, PDF output needs a separate library: `composer require mpdf/mpdf`. TCPDF 6–7 and Dompdf 3 work too (`PHPExcel_Settings::setPdfRenderer`); generate the fonts of TCPDF 7 with the command in its own documentation.
 
-### Eklenenler
+### Additions
 
 ```php
-$bayt = $kitap->toString('Excel2007');             // diske yazmadan
-$kitap = PHPExcel_IOFactory::loadString($bayt);    // veritabanından, istekten
-$okuyucu->setMaxExpandedSize(50 << 20);            // zip bombasına karşı açılmış boyut sınırı
-$csv->setEscapeFormulas(true);                     // CSV'yi Excel'de açacak kişiyi formül enjeksiyonundan korur
-PHPExcel_Calculation::getInstance($kitap)->registerFunction('KDV', function ($tutar, $oran = 0.2) { return $tutar * $oran; });
-$native = $kitap->getNativeWorkbook();             // eklentinin kendi, daha yalın arayüzü (ext/sharpexcel.stub.php)
+$bytes = $workbook->toString('Excel2007');         // without writing to disk
+$workbook = PHPExcel_IOFactory::loadString($bytes); // from a database or a request
+$reader->setMaxExpandedSize(50 << 20);             // limit on the expanded size, against zip bombs
+$csv->setEscapeFormulas(true);                     // protects whoever opens the CSV in Excel from formula injection
+PHPExcel_Calculation::getInstance($workbook)->registerFunction('VAT', function ($amount, $rate = 0.2) { return $amount * $rate; });
+$native = $workbook->getNativeWorkbook();          // the extension's own, simpler interface (ext/sharpexcel.stub.php)
 ```
 
-XLOOKUP, IFS, TEXTJOIN gibi PHPExcel'de olmayan işlevlerle birlikte 456 Excel işlevi hesaplanır. `.ods` de yazılır (`createWriter($kitap, 'OpenDocument')`).
+456 Excel functions are calculated, including ones PHPExcel does not have, such as XLOOKUP, IFS and TEXTJOIN. `.ods` files can be written too (`createWriter($workbook, 'OpenDocument')`).
 
-## Hız
+## Speed
 
-Aynı PHP kodu, bir milyon hücre (100 bin satır; her satırda 8 değer, 2 formül), PHP 7.4, 2,1 GHz Xeon sanal makine:
+The same PHP code with one million cells (100,000 rows of 8 values and 2 formulas), PHP 7.4, on a virtual machine with a 2.1 GHz Xeon:
 
-| | PHPExcel 1.8.2 | Bu paket |
+| | PHPExcel 1.8.2 | This package |
 |---|--:|--:|
-| Hücreleri doldurma | 2,9 sn | 0,5 sn |
-| Hesaplama ve xlsx yazma | 7,0 sn | 1,9 sn |
-| xlsx okuma | 5,4 sn | 0,5 sn |
-| `toArray()` | 8,8 sn | 0,7 sn |
-| En çok bellek | 1,7 GB | 275 MB |
+| Filling the cells | 2.9 s | 0.5 s |
+| Calculating and writing xlsx | 7.0 s | 1.9 s |
+| Reading xlsx | 5.4 s | 0.5 s |
+| `toArray()` | 8.8 s | 0.7 s |
+| Peak memory | 1.7 GB | 275 MB |
 
-Hücreleri tek tek gezen kodda PHP'nin kendi yükü ağır basar; `fromArray()` ve `toArray()` en hızlı yoldur.
+In code that visits cells one by one, PHP's own overhead dominates; `fromArray()` and `toArray()` are the fastest way.
 
-## Güvenlik
+## Security
 
-PHPExcel 1.8.2'nin yayımlanmış 20 güvenlik açığının (XXE, SSRF, XSS) hepsi için test vardır. Neyin, nasıl denendiği ve uygulamanıza düşen işler [GUVENLIK.md](GUVENLIK.md) dosyasında.
+There are tests for all 20 published vulnerabilities of PHPExcel 1.8.2 (XXE, SSRF, XSS). [SECURITY.md](SECURITY.md) describes what was tested and how, and what is left to your application.
 
-## Testler
+## Tests
 
 ```sh
-php tests/calistir.php           # paket: uyumluluk ve güvenlik
-cd ext && phpize && ./configure && make && make test   # eklenti
+php tests/run.php                                      # the package: compatibility and security
+cd ext && phpize && ./configure && make && make test   # the extension
 ```
 
-x86-64 üzerinde Ubuntu 24.04 (PHP 7.4 – 8.6) ve Alpine 3.25 (PHP 8.5) ile denendi. Denenmeyenler: ARM işlemciler, macOS, resmî Docker imajı ve çıktının Microsoft Excel'in kendisinde açılması (openpyxl, xlrd ve ISO şemasıyla denetlendi). İlk kullanımda bir çıktıyı kendi Excel'inizde açıp bakın.
+Tested on x86-64 with Ubuntu 24.04 (PHP 7.4 – 8.6) and Alpine 3.25 (PHP 8.5). Not tested: ARM processors, macOS, the official Docker image, and opening the output in Microsoft Excel itself (it was checked with openpyxl, xlrd and the ISO schema). When you first use it, open one of your files in your own Excel and have a look.
 
-## Depo düzeni
+## Repository layout
 
-| Klasör | İçerik |
+| Directory | Content |
 |---|---|
-| `src/`, `bin/`, `tests/` | Composer paketi: PHPExcel sınıfları, kurulum betiği, uyumluluk ve güvenlik testleri |
-| `ext/` | PHP eklentisi |
-| `ext/lib/` | Motor: PHP'siz de kullanılabilen C++17 kütüphanesi ([belgesi](ext/lib/README.md)) |
+| `src/`, `bin/`, `tests/` | The Composer package: PHPExcel classes, installer, compatibility and security tests |
+| `ext/` | The PHP extension |
+| `ext/lib/` | The engine: a C++17 library that can also be used without PHP ([documentation](ext/lib/README.md)) |
 
-## Lisans
+## License
 
-[MIT](LICENSE). PHPExcel'in kaynak kodu kopyalanmadı; sınıf ve yöntem adları, sabitler ve hata metinleri uyumluluk için aynıdır. Bu proje PHPOffice ya da Microsoft ile bağlantılı değildir.
+[MIT](LICENSE). The source code of PHPExcel was not copied; class and method names, constants and error messages are the same for compatibility. This project is not affiliated with PHPOffice or Microsoft.

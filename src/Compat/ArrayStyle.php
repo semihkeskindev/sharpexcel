@@ -3,13 +3,13 @@
 namespace SharpExcel\Compat;
 
 /**
- * Hücreye bağlı olmayan stil: new PHPExcel_Style(), zengin metin yazı tipi, koşullu biçim.
+ * A style that is not attached to a cell: new PHPExcel_Style(), rich text font, conditional format.
  *
  * @internal
  */
 final class ArrayStyle extends StyleStore
 {
-    /** Verilmeyen özelliklerin değerleri */
+    /** Values of the properties that were not given */
     private const DEFAULTS = [
         'font' => [
             'name' => 'Calibri', 'size' => 11, 'bold' => false, 'italic' => false, 'underline' => 'none', 'strike' => false,
@@ -27,10 +27,10 @@ final class ArrayStyle extends StyleStore
     ];
     private const BORDER = ['style' => 'none', 'color' => ['argb' => 'FF000000']];
 
-    /** @var array yalnızca verilen özellikler */
+    /** @var array only the properties that were given */
     public $values;
 
-    /** @var bool koşullu biçimde verilmeyen özellik "yok" demektir, varsayılan değer almaz */
+    /** @var bool in a conditional format a property that was not given means "none", it does not take a default */
     public $conditional;
 
     public function __construct(array $values = [], bool $conditional = false)
@@ -52,7 +52,7 @@ final class ArrayStyle extends StyleStore
         $this->values = array_replace_recursive($this->values, $changes);
     }
 
-    /** "allborders", "outline" gibi toplu kenarlıkları tek hücrenin kenarlarına dağıtır. */
+    /** Spreads collective borders such as "allborders" and "outline" over the edges of a single cell. */
     private static function expandBorders(array $borders): array
     {
         foreach (['left', 'right', 'top', 'bottom'] as $side) {

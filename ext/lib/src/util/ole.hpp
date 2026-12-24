@@ -1,4 +1,4 @@
-// OLE2 bileşik dosya (Compound File Binary): xls dosyalarının dış kabı.
+// OLE2 compound file (Compound File Binary): the outer container of xls files.
 #pragma once
 
 #include <cstdint>
@@ -13,10 +13,10 @@ bool looksLikeOle(std::string_view data) noexcept;
 
 class Reader {
 public:
-    /// data, okuyucu yaşadığı sürece geçerli kalmalıdır.
+    /// data must stay valid for as long as the reader lives.
     explicit Reader(std::string_view data);
 
-    /// Yalnızca kök dizindeki akışlara bakar; gömülü nesnelerin içindekiler karışmaz.
+    /// Looks only at the streams in the root directory; those inside embedded objects do not get mixed in.
     bool contains(std::string_view name) const;
     std::string read(std::string_view name) const;
 
@@ -43,7 +43,8 @@ private:
     std::vector<Entry> entries_;
 };
 
-/// Kök dizine verilen akışları koyan yeni bir kap üretir. 4096 bayttan kısa akışlar sıfırla doldurulur.
+/// Creates a new container with the given streams in its root directory. Streams shorter than 4096 bytes are
+/// padded with zeros.
 std::string write(std::vector<std::pair<std::string, std::string>> streams);
 
 }  // namespace sharpexcel::ole

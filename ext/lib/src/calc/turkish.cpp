@@ -1,4 +1,4 @@
-// Türkçe Excel'in formül yazımı ↔ dosyalarda saklanan İngilizce yazım.
+// Formula notation of Turkish Excel ↔ the English notation stored in files.
 #include <iterator>
 #include <string>
 #include <unordered_map>
@@ -16,8 +16,8 @@ namespace {
 
 using Pair = std::pair<std::string_view, std::string_view>;
 
-/// Adı Türkçede değişen fonksiyonlar. IMSUB/IMSUM karşılıkları terstir: Türkçe Excel'de
-/// SANTOPLA çıkarır, SANÇIKAR toplar.
+/// Functions whose names differ in Turkish. The counterparts of IMSUB/IMSUM are swapped: in Turkish Excel
+/// SANTOPLA subtracts and SANÇIKAR adds.
 constexpr Pair kFunctions[] = {
     {"ABS", "MUTLAK"}, {"ACCRINT", "GERÇEKFAİZ"}, {"ACCRINTM", "GERÇEKFAİZV"}, {"ADDRESS", "ADRES"}, {"AGGREGATE", "TOPLAMA"}, {"AND", "VE"},
     {"ARABIC", "ARAP"}, {"AREAS", "ALANSAY"}, {"ARRAYTOTEXT", "DİZİMETİN"}, {"ASIN", "ASİN"}, {"ASINH", "ASİNH"}, {"AVEDEV", "ORTSAP"},
@@ -99,7 +99,7 @@ constexpr Pair kFunctions[] = {
     {"XIRR", "AİÇVERİMORANI"}, {"XLOOKUP", "ÇAPRAZARA"}, {"XMATCH", "ÇAPRAZEŞLEŞTİR"}, {"XNPV", "ANBD"}, {"XOR", "ÖZELVEYA"}, {"YEAR", "YIL"},
     {"YEARFRAC", "YILORAN"}, {"YIELD", "ÖDEME"}, {"YIELDDISC", "ÖDEMEİND"}, {"YIELDMAT", "ÖDEMEVADE"}};
 
-/// Büyük/küçük harf ve ı/i ayrımı gözetmeyen anahtar: "eğer", "MİN" ve "MIN" bulunur.
+/// A key that ignores case and the difference between ı and i: "eğer", "MİN" and "MIN" are found.
 std::string key(std::string_view name) {
     std::string out;
     for (char32_t c : text::toUtf32(name)) {
@@ -141,7 +141,7 @@ std::string Calculation::fromTurkish(std::string_view s) {
     for (std::size_t i = 0; i < s.size();) {
         const char c = s[i];
         if (c == '"' || c == '\'') {
-            // Metin ve tırnaklı sayfa adı olduğu gibi geçer; iki tırnak kaçış demektir.
+            // Text and quoted sheet names pass through unchanged; a doubled quote is an escape.
             std::size_t end = i + 1;
             while (end < s.size() && (s[end] != c || (end + 1 < s.size() && s[end + 1] == c))) end += s[end] == c ? 2 : 1;
             end = end < s.size() ? end + 1 : s.size();
@@ -176,7 +176,8 @@ std::string Calculation::fromTurkish(std::string_view s) {
             const bool call = end < s.size() && s[end] == '(';
             const bool sheet = end < s.size() && s[end] == '!';
             const std::string_view* english = sheet ? nullptr : toEnglish(word);
-            // Parantezsiz ad yalnızca DOĞRU/YANLIŞ ise çevrilir; ötekiler tanımlı ad olabilir.
+            // A name without parentheses is translated only if it is TRUE/FALSE; the others may be defined
+            // names.
             if (english && (call || *english == "TRUE" || *english == "FALSE")) out += *english;
             else out += word;
         } else {

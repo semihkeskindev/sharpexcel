@@ -1,4 +1,4 @@
-// OOXML okuyucusu ve yazıcısının paylaştığı sabitler ve ad ↔ numaralandırma tabloları.
+// Constants and name ↔ enumeration tables shared by the OOXML reader and writer.
 #pragma once
 
 #include <cstddef>
@@ -20,7 +20,7 @@ inline constexpr char kDrawing[] = "http://schemas.openxmlformats.org/drawingml/
 inline constexpr char kDrawingMain[] = "http://schemas.openxmlformats.org/drawingml/2006/main";
 inline constexpr char kChart[] = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 
-/// Numaralandırma değeri = dizideki yeri.
+/// Enumeration value = position in the array.
 template <class E, std::size_t N>
 E fromName(const std::string_view (&names)[N], std::string_view name, E fallback) noexcept {
     for (std::size_t i = 0; i < N; ++i) {
@@ -57,7 +57,7 @@ inline constexpr std::string_view kViewModes[] = {"normal", "pageBreakPreview", 
 inline constexpr std::string_view kStates[] = {"visible", "hidden", "veryHidden"};
 inline constexpr std::string_view kOrientations[] = {"default", "portrait", "landscape"};
 
-/// Koruma bayrakları. XML'de "1" yasak demektir; bizde true izin demektir.
+/// Protection flags. In the XML "1" means forbidden; here true means allowed.
 struct ProtectionFlag {
     std::string_view name;
     bool SheetProtection::*allow;
@@ -81,20 +81,20 @@ inline constexpr ProtectionFlag kProtectionFlags[] = {
 
 struct Relationship {
     std::string id;
-    std::string type;    ///< türün son parçası: "worksheet", "hyperlink"...
+    std::string type;    ///< last part of the type: "worksheet", "hyperlink"...
     std::string target;
     bool external = false;
 };
 
-/// Metindeki denetim karakterlerini _x000D_ biçiminde kodlar / çözer.
+/// Encodes / decodes control characters in text as _x000D_.
 std::string escapeText(std::string_view s);
 std::string unescapeText(std::string_view s);
 
-/// ref ve sqref öznitelikleri "A:A" ya da "1:3" kabul etmez; tam sütun "A1:A1048576" yazılır.
+/// The ref and sqref attributes do not accept "A:A" or "1:3"; a whole column is written as "A1:A1048576".
 std::string refText(const CellRange& range);
 std::string refText(const std::vector<CellRange>& ranges);
 
-/// Metin içeren koşullu biçim kurallarının Excel'in beklediği formülü.
+/// The formula Excel expects for conditional formatting rules that test for text.
 std::string ruleFormula(const ConditionalRule& rule, CellAddress first);
 
 }  // namespace sharpexcel::ooxml

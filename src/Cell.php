@@ -3,8 +3,8 @@
 use SharpExcel\Compat\Coordinates;
 
 /**
- * Sayfadaki bir hücre. Değer, tür ve stil motorda durur; bu nesne yalnızca adresi bilir ve
- * istenildiği kadar üretilebilir.
+ * A cell on a sheet. Value, type and style live in the engine; this object only knows the address, and any
+ * number of them can be created.
  */
 class PHPExcel_Cell
 {
@@ -15,7 +15,7 @@ class PHPExcel_Cell
     /** @var PHPExcel_Cell_IValueBinder|null */
     private static $valueBinder;
 
-    /** @var string|null varsayılan bağlayıcıda "": motor kendisi karar verir; başka bağlayıcıda null */
+    /** @var string|null "" with the default binder: the engine decides by itself; null with any other binder */
     private static $engineType = '';
 
     /** @var array<int, string> */
@@ -30,7 +30,7 @@ class PHPExcel_Cell
     /** @var string */
     private $coordinate = 'A1';
 
-    /** Hücreler normalde $sheet->getCell() ile alınır; doğrudan kurulan hücre sayfanın A1'ini gösterir. */
+    /** Cells are normally obtained with $sheet->getCell(); a cell constructed directly points to A1 of the sheet. */
     public function __construct($pValue = null, $pDataType = null, ?PHPExcel_Worksheet $pSheet = null)
     {
         $this->worksheet = $pSheet;
@@ -51,7 +51,7 @@ class PHPExcel_Cell
         return $cell;
     }
 
-    // --- Yer -----------------------------------------------------------------------------------------
+    // --- Position ------------------------------------------------------------------------------------
 
     public function getColumn()
     {
@@ -73,7 +73,7 @@ class PHPExcel_Cell
         return $this->worksheet;
     }
 
-    /** PHPExcel hücre deposunu döndürürdü; burada depo motorun içindedir. */
+    /** PHPExcel would return the cell cache; here the cells are stored inside the engine. */
     public function getParent()
     {
         return null;
@@ -99,9 +99,9 @@ class PHPExcel_Cell
     {
     }
 
-    // --- Değer ------------------------------------------------------------------------------------------
+    // --- Value ------------------------------------------------------------------------------------------
 
-    /** Ham değer: sayılar float, formüller "=..." metni, zengin metin PHPExcel_RichText olarak. */
+    /** Raw value: numbers as float, formulas as text "=...", rich text as PHPExcel_RichText. */
     public function getValue()
     {
         $value = $this->worksheet->native()->getValue($this->coordinate);
@@ -153,7 +153,7 @@ class PHPExcel_Cell
         return $this->worksheet->native()->getFormattedValue($this->coordinate);
     }
 
-    /** Formülse sonucu, değilse değerin kendisi. */
+    /** The result if it is a formula, otherwise the value itself. */
     public function getCalculatedValue($resetLog = true)
     {
         $this->worksheet->book()->prepared();
@@ -166,7 +166,7 @@ class PHPExcel_Cell
         return is_array($value) ? implode('', array_column($value, 'text')) : $value;
     }
 
-    /** Formülün dosyaya yazılacak sonucunu değiştirir; bir sonraki hesaplamada yenilenir. */
+    /** Changes the result that is written to the file for the formula; it is refreshed by the next calculation. */
     public function setCalculatedValue($pValue = null)
     {
         if ($pValue !== null && $this->isFormula()) {
@@ -197,7 +197,7 @@ class PHPExcel_Cell
     }
 
     /**
-     * ["t" => "array", "ref" => "C1:C3"] hücredeki formülü dizi formülü yapar.
+     * ["t" => "array", "ref" => "C1:C3"] turns the formula in the cell into an array formula.
      *
      * @param array|null $pAttributes
      */
@@ -226,7 +226,8 @@ class PHPExcel_Cell
     {
     }
 
-    // --- Hücreye bağlı nesneler -------------------------------------------------------------------------------
+    // --- Objects attached to the cell
+    // -------------------------------------------------------------------------
 
     public function getStyle()
     {
@@ -279,9 +280,10 @@ class PHPExcel_Cell
         return $this;
     }
 
-    // --- Birleştirme ve aralık ------------------------------------------------------------------------------------
+    // --- Merges and ranges
+    // ----------------------------------------------------------------------------------------
 
-    /** Hücrenin içinde bulunduğu birleştirme ya da false. */
+    /** The merge the cell is part of, or false. */
     public function getMergeRange()
     {
         foreach ($this->worksheet->native()->getMerges() as $range) {
@@ -314,7 +316,8 @@ class PHPExcel_Cell
         return $first[0] <= $column && $last[0] >= $column && $first[1] <= $row && $last[1] >= $row;
     }
 
-    // --- Adres hesapları -------------------------------------------------------------------------------------------------
+    // --- Address calculations
+    // --------------------------------------------------------------------------------------------
 
     /** "B7" → ["B", "7"] */
     public static function coordinateFromString($pCoordinateString = 'A1')
@@ -331,7 +334,7 @@ class PHPExcel_Cell
         throw new PHPExcel_Exception('Invalid cell coordinate ' . $pCoordinateString);
     }
 
-    /** "B7" → "$B$7", "Sayfa1!B7" → "Sayfa1!$B$7" */
+    /** "B7" → "$B$7", "Sheet1!B7" → "Sheet1!$B$7" */
     public static function absoluteCoordinate($pCoordinateString = 'A1')
     {
         [$sheet, $coordinate] = self::splitSheet($pCoordinateString);
@@ -343,7 +346,7 @@ class PHPExcel_Cell
         return $sheet . '$' . ltrim($column, '$') . '$' . ltrim($row, '$');
     }
 
-    /** Hücre, sütun ("B" → "$B") ya da satır ("7" → "$7"). */
+    /** A cell, a column ("B" → "$B") or a row ("7" → "$7"). */
     public static function absoluteReference($pCoordinateString = 'A1')
     {
         [$sheet, $coordinate] = self::splitSheet($pCoordinateString);
@@ -371,7 +374,7 @@ class PHPExcel_Cell
         }, $blocks);
     }
 
-    /** splitRange'in tersi. */
+    /** The reverse of splitRange. */
     public static function buildRange($pRange)
     {
         if (!is_array($pRange) || !$pRange || !is_array($pRange[0])) {
@@ -383,7 +386,7 @@ class PHPExcel_Cell
         }, $pRange));
     }
 
-    /** "B2:D5" → [[2, 2], [4, 5]] (sütunlar 1'den başlar). "B:D" ve "2:5" de olur. */
+    /** "B2:D5" → [[2, 2], [4, 5]] (columns start at 1). "B:D" and "2:5" work too. */
     public static function rangeBoundaries($pRange = 'A1:A1')
     {
         $corners = explode(':', strtoupper(str_replace('$', '', $pRange === '' || $pRange === null ? self::DEFAULT_RANGE : $pRange)));
@@ -403,7 +406,7 @@ class PHPExcel_Cell
         return $bounds;
     }
 
-    /** "B2:D5" → [3, 4] (sütun, satır sayısı) */
+    /** "B2:D5" → [3, 4] (number of columns, rows) */
     public static function rangeDimension($pRange = 'A1:A1')
     {
         [$first, $last] = self::rangeBoundaries($pRange);
@@ -459,7 +462,7 @@ class PHPExcel_Cell
         return $letters;
     }
 
-    /** "A1:B2 D4" → ["A1", "B1", "D4"...]; satır sırasıyla. */
+    /** "A1:B2 D4" → ["A1", "B1", "D4"...]; in row order. */
     public static function extractAllCellReferencesInRange($pRange = 'A1')
     {
         $cells = [];
@@ -484,7 +487,8 @@ class PHPExcel_Cell
         return [$a->getRow(), self::columnIndexFromString($a->getColumn())] <=> [$b->getRow(), self::columnIndexFromString($b->getColumn())];
     }
 
-    // --- Değer bağlayıcı --------------------------------------------------------------------------------------------------------
+    // --- Value binder
+    // -----------------------------------------------------------------------------------------------------------
 
     public static function getValueBinder()
     {
@@ -497,7 +501,7 @@ class PHPExcel_Cell
             throw new PHPExcel_Exception('A PHPExcel_Cell_IValueBinder is required for PHPExcel to function correctly.');
         }
         self::$valueBinder = $binder;
-        // Varsayılan kurallar motorda da var; diğer bağlayıcılara her değer tek tek sorulur.
+        // The engine has the default rules as well; other binders are asked about every single value.
         self::$engineType = get_class($binder) === PHPExcel_Cell_DefaultValueBinder::class ? '' : null;
     }
 
@@ -519,7 +523,7 @@ class PHPExcel_Cell_DataType
     const TYPE_INLINE = 'inlineStr';
     const TYPE_ERROR = 'e';
 
-    /** @return array<string, int> hata metni → Excel'deki numarası */
+    /** @return array<string, int> error text → its number in Excel */
     public static function getErrorCodes()
     {
         return ['#NULL!' => 0, '#DIV/0!' => 1, '#VALUE!' => 2, '#REF!' => 3, '#NAME?' => 4, '#NUM!' => 5, '#N/A' => 6];
@@ -530,7 +534,7 @@ class PHPExcel_Cell_DataType
         return PHPExcel_Cell_DefaultValueBinder::dataTypeForValue($pValue);
     }
 
-    /** Excel'in hücre sınırına (32767 karakter) keser, satır sonlarını LF yapar. */
+    /** Cuts to Excel's cell limit (32767 characters) and turns line breaks into LF. */
     public static function checkString($pValue = null)
     {
         if ($pValue instanceof PHPExcel_RichText) {
@@ -548,7 +552,7 @@ class PHPExcel_Cell_DataType
     }
 }
 
-/** Hücreye verilen değerin nasıl saklanacağına karar verir. */
+/** Decides how a value given to a cell is stored. */
 interface PHPExcel_Cell_IValueBinder
 {
     public function bindValue(PHPExcel_Cell $cell, $value = null);
@@ -567,7 +571,8 @@ class PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
     }
 
     /**
-     * Nesneyi hücreye yazılabilir değere çevirir: tarihler "2026-12-23 14:30:00" metni olur.
+     * Converts an object into a value that can be written to a cell: dates become text such as "2026-12-23
+     * 14:30:00".
      *
      * @internal
      */
@@ -608,7 +613,7 @@ class PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
             return PHPExcel_Cell_DataType::TYPE_FORMULA;
         }
         if (preg_match('/^[+\-]?(?:\d+\.?\d*|\d*\.?\d+)(?:[Ee][\-+]?\d{1,4})?$/D', $pValue)) {
-            // "007" ve 19 basamaktan uzun numaralar sayıya çevrilirse bozulur.
+            // "007" and numbers longer than 19 digits would be damaged by converting them to numbers.
             $digits = ltrim($pValue, '+-');
             if (strlen($digits) > 1 && $digits[0] === '0' && $digits[1] !== '.') {
                 return PHPExcel_Cell_DataType::TYPE_STRING;
@@ -625,8 +630,9 @@ class PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
 }
 
 /**
- * Metinleri Excel'e elle yazılmış gibi yorumlar ve hücreye uygun biçimi verir: "10%", "1/2", "$12.50",
- * "14:30", "2026-12-24". PHPExcel'in tanımadığı "12,5%" ya da "₺1.250,00" gibi yazımları motor çözer.
+ * Interprets text as if it had been typed into Excel and gives the cell a matching format: "10%", "1/2",
+ * "$12.50", "14:30", "2026-12-24". Notations PHPExcel does not know, such as "12,5%" or "€1.250,00", are
+ * resolved by the engine.
  */
 class PHPExcel_Cell_AdvancedValueBinder extends PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
 {
@@ -648,7 +654,7 @@ class PHPExcel_Cell_AdvancedValueBinder extends PHPExcel_Cell_DefaultValueBinder
         return true;
     }
 
-    /** @return array{0: float, 1: string}|null sayı ve biçim kodu */
+    /** @return array{0: float, 1: string}|null the number and its format code */
     private function parse(string $value): ?array
     {
         if (preg_match('/^(' . self::NUMBER . ')\s*%$/D', $value, $m)) {
@@ -677,7 +683,7 @@ class PHPExcel_Cell_AdvancedValueBinder extends PHPExcel_Cell_DefaultValueBinder
 
 class PHPExcel_Cell_Hyperlink
 {
-    /** @var PHPExcel_Worksheet|null bir hücreye bağlıysa değişiklikler hemen sayfaya yazılır */
+    /** @var PHPExcel_Worksheet|null if attached to a cell, changes are written to the sheet immediately */
     private $worksheet;
 
     /** @var string */
@@ -715,7 +721,7 @@ class PHPExcel_Cell_Hyperlink
         return $this;
     }
 
-    /** "https://...", "mailto:..." ya da kitap içi "sheet://'Sayfa 2'!A1" */
+    /** "https://...", "mailto:..." or, within the workbook, "sheet://'Sheet 2'!A1" */
     public function getUrl()
     {
         return $this->url;
@@ -796,7 +802,7 @@ class PHPExcel_Cell_DataValidation
     public function import(array $values): void
     {
         if (in_array($values['type'] ?? '', [self::TYPE_NONE, self::TYPE_LIST, self::TYPE_CUSTOM], true)) {
-            $values['operator'] = '';  // bu türlerde karşılaştırma yoktur
+            $values['operator'] = '';  // these types have no comparison
         }
         $this->values = array_intersect_key($values, $this->values) + $this->values;
     }
@@ -813,7 +819,7 @@ class PHPExcel_Cell_DataValidation
         return $this->values['formula1'];
     }
 
-    /** Liste için '"Evet,Hayır"' ya da 'Ayarlar!$A$1:$A$5'. */
+    /** For a list: '"Yes,No"' or 'Settings!$A$1:$A$5'. */
     public function setFormula1($value = '')
     {
         return $this->set('formula1', (string) $value);

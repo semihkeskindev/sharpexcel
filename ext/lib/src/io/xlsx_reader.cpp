@@ -1,4 +1,4 @@
-// Excel 2007+ (.xlsx, .xlsm) okuyucusu.
+// Reader for Excel 2007+ (.xlsx, .xlsm).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -26,7 +26,7 @@ namespace {
 
 using Event = xml::Reader::Event;
 
-/// "../media/image1.png" hedefini, ilişkiyi taşıyan parçanın klasörüne göre çözer.
+/// Resolves the target "../media/image1.png" against the folder of the part that has the relationship.
 std::string resolvePath(std::string_view part, std::string_view target) {
     if (!target.empty() && target.front() == '/') return std::string(target.substr(1));
     std::vector<std::string_view> segments;
@@ -78,8 +78,8 @@ struct SheetEntry {
 struct BookInfo {
     std::string path;
     std::map<std::string, Relationship> relations;
-    std::vector<SheetEntry> sheets;  ///< grafik sayfaları hariç
-    std::vector<int> sheetOfIndex;   ///< dosyadaki sıra → sheets dizini (-1: atlandı)
+    std::vector<SheetEntry> sheets;  ///< without chart sheets
+    std::vector<int> sheetOfIndex;   ///< order in the file → index in sheets (-1: skipped)
     bool date1904 = false;
     std::size_t activeTab = 0;
     WorkbookSecurity security;
@@ -89,7 +89,7 @@ struct BookInfo {
         bool hidden;
     };
     std::vector<Name> names;
-    std::vector<std::string> externalLinks;  ///< dış kitap parçalarının yolları, dosyadaki sırayla
+    std::vector<std::string> externalLinks;  ///< paths of the external workbook parts, in file order
 };
 
 BookInfo readBook(const zip::ZipReader& archive) {
@@ -142,7 +142,7 @@ BookInfo readBook(const zip::ZipReader& archive) {
     return book;
 }
 
-/// Sayfadaki Excel tablolarının yeri ve sütun adları.
+/// Position and column names of the Excel tables on the sheet.
 void readTables(const zip::ZipReader& archive, const std::string& sheetPath, const std::string& sheetName, formula::TableSet& out) {
     for (const auto& [id, relation] : readRelations(archive, sheetPath)) {
         if (relation.type != "table" || !archive.contains(relation.target)) continue;
@@ -170,11 +170,11 @@ void readTables(const zip::ZipReader& archive, const std::string& sheetPath, con
     }
 }
 
-/// styles.xml'in tamamı.
+/// All of styles.xml.
 struct Styles {
-    std::vector<std::uint32_t> xfs;  ///< dosyadaki xf → kitaptaki stil numarası
+    std::vector<std::uint32_t> xfs;  ///< xf in the file → style number in the workbook
     std::vector<DifferentialStyle> differentials;
-    std::vector<std::uint32_t> palette;  ///< özel indeksli renkler
+    std::vector<std::uint32_t> palette;  ///< custom indexed colors
 };
 
 class StylesParser {
@@ -188,7 +188,7 @@ public:
             if (hex.size() == 6 || hex.size() == 8) {
                 try {
                     out = Color(hex);
-                    // Bazı üreticiler alfayı 00 yazar; Excel yine opak gösterir.
+                    // Some producers write 00 for alpha; Excel shows the color as opaque anyway.
                     if ((out.value >> 24) == 0) out.value |= 0xFF000000u;
                 } catch (const Exception&) {
                 }
@@ -204,7 +204,7 @@ public:
         return out;
     }
 
-    /// Start(font|rPr) konumundayken çağrılır.
+    /// Called while positioned at Start(font|rPr).
     Font font(xml::Reader& r) const {
         Font f;
         const int depth = r.depth();
@@ -279,7 +279,8 @@ private:
     const std::vector<std::uint32_t>& palette_;
 };
 
-/// "rgb", "theme" gibi alt öğeleri okurken paleti önceden bilmek gerekir; dosyada en sondadır.
+/// The palette has to be known before reading child elements such as "rgb" and "theme", but it comes last in
+/// the file.
 std::vector<std::uint32_t> readPalette(const std::string& xml) {
     std::vector<std::uint32_t> palette;
     const std::size_t at = xml.find("indexedColors");
@@ -330,7 +331,7 @@ Styles readStyles(const std::string& xml, Workbook& workbook, detail::Budget& bu
             r.skip();
         } else if (name == "cellXfs") {
             while (r.nextChild(depth)) {
-                budget.spend(sizeof(Style));  // birkaç yazı tipi ve dolgudan milyonlarca farklı stil türetilebilir
+                budget.spend(sizeof(Style));  // millions of different styles can be derived from a few fonts and fills
                 Style s;
                 const auto pick = [](const auto& list, int index, auto& target) {
                     if (index >= 0 && static_cast<std::size_t>(index) < list.size()) target = list[static_cast<std::size_t>(index)];
@@ -414,14 +415,14 @@ RichText readRichText(xml::Reader& r, const StylesParser& parser, std::string& p
                 rich.addText(s);
             }
         } else {
-            r.skip();  // rPh: fonetik okunuş
+            r.skip();  // rPh: phonetic reading
         }
     }
     return rich;
 }
 
-/// Yorumlanmadan geri yazılan parçalar: içindeki DTD ya da varlık tanımı, dosyayı bizden sonra
-/// okuyan başka bir programa taşınmasın.
+/// Parts written back without being interpreted: a DTD or entity definition inside them must not be passed on
+/// to another program that reads the file after us.
 bool isPlainXml(std::string_view xml) {
     if (text::startsWith(xml, "\xEF\xBB\xBF")) xml.remove_prefix(3);
     if (xml.empty() || xml.front() != '<' || xml.find("<!D") != std::string_view::npos || xml.find("<!E") != std::string_view::npos) return false;
@@ -492,7 +493,7 @@ void readProperties(const zip::ZipReader& archive, DocumentProperties& p) {
     }
 }
 
-// --- Sayfa ----------------------------------------------------------------------------
+// --- Sheet ----------------------------------------------------------------------------
 
 class SheetParser {
 public:
@@ -546,7 +547,7 @@ public:
                 PageSetup& p = sheet_.getPageSetup();
                 p.paperSize = r.intAttr("paperSize", 0);
                 p.scale = r.intAttr("scale", 100);
-                if (p.scale < 10 || p.scale > 400) p.scale = 100;  // Excel'in kabul ettiği aralık
+                if (p.scale < 10 || p.scale > 400) p.scale = 100;  // the range Excel accepts
                 p.fitToWidth = r.intAttr("fitToWidth", 1);
                 p.fitToHeight = r.intAttr("fitToHeight", 1);
                 p.orientation = fromName(kOrientations, r.attr("orientation", "default"), Orientation::Default);
@@ -590,7 +591,7 @@ private:
         }
     }
 
-    // --- Hücreler ---
+    // --- Cells ------
 
     void rows(xml::Reader& r) {
         const int depth = r.depth();
@@ -664,7 +665,7 @@ private:
                         shared_[shared] = {formula, at};
                     } else if (const auto it = shared_.find(shared); it != shared_.end()) {
                         const auto& [text, origin] = it->second;
-                        budget_.spend(text.size() * 4);  // 35 baytlık hücre, uzun bir formülün tamamını kopyalatıp çözdürür
+                        budget_.spend(text.size() * 4);  // a cell of 35 bytes makes us copy and parse the whole of a long formula
                         formula = formula::shiftReferences(text, static_cast<std::int64_t>(at.column) - origin.column,
                                                            static_cast<std::int64_t>(at.row) - origin.row);
                     }
@@ -672,7 +673,7 @@ private:
                     array = true;
                     arrayRange = CellRange::tryParse(ref);
                 }
-                if (formula.empty()) hasFormula = false;  // veri tablosu gibi: yalnızca sonucu kalır
+                if (formula.empty()) hasFormula = false;  // a data table, for instance: only its result is kept
             } else if (r.name() == "is") {
                 std::string plain;
                 bool formatted = false;
@@ -730,7 +731,7 @@ private:
         target.setValueExplicit(CellValue(std::move(f)), DataType::Formula);
     }
 
-    // --- Sayfa ayarları ---
+    // --- Sheet settings ---
 
     void properties(xml::Reader& r) {
         const int depth = r.depth();
@@ -974,7 +975,7 @@ private:
         }
     }
 
-    // --- Resim, grafik ve yorumlar ---
+    // --- Pictures, charts and comments ---
 
     io::GridPoint anchorPoint(xml::Reader& r) const {
         io::GridPoint p;
@@ -1082,13 +1083,13 @@ private:
         }
     }
 
-    static constexpr std::uint64_t kColumnCost = 128;  ///< bir sütun kaydının bellekteki yaklaşık boyu
+    static constexpr std::uint64_t kColumnCost = 128;  ///< approximate size of a column record in memory
 
     const zip::ZipReader& archive_;
     detail::Budget& budget_;
     Worksheet& sheet_;
     io::RowHeights automaticHeights_;
-    std::vector<CellRange> arrays_;  ///< hücreler dolduktan sonra kaydedilir; alan içine yazmak sonra yasaktır
+    std::vector<CellRange> arrays_;  ///< recorded after the cells have been filled; writing inside the area is forbidden afterwards
     const Styles& styles_;
     StylesParser parser_;
     const std::vector<CellValue>& strings_;
@@ -1099,7 +1100,7 @@ private:
     std::unordered_map<int, std::pair<std::string, CellAddress>> shared_;
 };
 
-/// _xlnm.Print_Area gibi yerleşik adları sayfa ayarlarına, diğerlerini kitaba işler.
+/// Applies built-in names such as _xlnm.Print_Area to the sheet settings and the others to the workbook.
 void applyNames(const BookInfo& book, const std::vector<Worksheet*>& loaded, const formula::TableSet& tables, Workbook& workbook) {
     for (const BookInfo::Name& name : book.names) {
         Worksheet* scope = nullptr;
@@ -1119,7 +1120,7 @@ void applyNames(const BookInfo& book, const std::vector<Worksheet*>& loaded, con
             const std::string formula = formula::resolveTables(formula::stripFunctionPrefixes(name.formula), tables, "", std::nullopt);
             workbook.addDefinedName({name.name, formula, scope, name.hidden, name.comment});
         } catch (const Exception&) {
-            // Excel'in kendi iç adları gibi geçersiz adlar atlanır.
+            // Invalid names, such as Excel's own internal ones, are skipped.
         }
     }
 }
@@ -1172,7 +1173,7 @@ std::unique_ptr<Workbook> XlsxReader::loadFromMemory(std::string_view data) {
         }
     }
 
-    // Formüller birbirinin sayfasına başvurabildiği için önce tüm sayfaları oluştur.
+    // Create all sheets first, because formulas can refer to each other's sheets.
     io::SheetSet sheets(*workbook, budget);
     std::vector<Worksheet*> loaded;
     for (const SheetEntry& entry : book.sheets) loaded.push_back(wantsSheet(entry.name) ? &sheets.add(entry.name) : nullptr);

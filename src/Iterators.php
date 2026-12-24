@@ -95,7 +95,7 @@ class PHPExcel_Worksheet_Column
     }
 }
 
-/** Satırları gezer; foreach anahtarı satır numarasıdır. */
+/** Visits the rows; the foreach key is the row number. */
 class PHPExcel_Worksheet_RowIterator implements Iterator
 {
     /** @var PHPExcel_Worksheet */
@@ -185,13 +185,13 @@ class PHPExcel_Worksheet_RowIterator implements Iterator
     }
 }
 
-/** Sütunları gezer; foreach anahtarı sütun harfidir. */
+/** Visits the columns; the foreach key is the column letter. */
 class PHPExcel_Worksheet_ColumnIterator implements Iterator
 {
     /** @var PHPExcel_Worksheet|null */
     private $subject;
 
-    /** @var int 0'dan başlar */
+    /** @var int starts at 0 */
     private $position = 0;
 
     /** @var int */
@@ -282,7 +282,7 @@ class PHPExcel_Worksheet_ColumnIterator implements Iterator
     }
 }
 
-/** Satırdaki ve sütundaki hücreleri gezenlerin ortak bölümü. */
+/** What the iterators over the cells of a row and of a column have in common. */
 abstract class PHPExcel_Worksheet_CellIterator
 {
     /** @var PHPExcel_Worksheet|null */
@@ -294,13 +294,13 @@ abstract class PHPExcel_Worksheet_CellIterator
     /** @var bool */
     protected $onlyExistingCells = false;
 
-    /** @var array<int, true>|null yalnızca var olan hücreler gezilirken konumları */
+    /** @var array<int, true>|null positions of the existing cells, when only those are visited */
     private $existing;
 
-    /** @var int[] var olan ilk ve son konum */
+    /** @var int[] first and last existing position */
     private $bounds = [0, 0];
 
-    /** Aralıktaki var olan hücrelerin konumları, küçükten büyüğe. */
+    /** Positions of the existing cells in the range, in increasing order. */
     abstract protected function existingPositions(): array;
 
     public function getIterateOnlyExistingCells()
@@ -308,7 +308,7 @@ abstract class PHPExcel_Worksheet_CellIterator
         return $this->onlyExistingCells;
     }
 
-    /** true: sayfada bulunmayan hücreler atlanır. */
+    /** true: cells that do not exist on the sheet are skipped. */
     public function setIterateOnlyExistingCells($value = true)
     {
         $this->onlyExistingCells = (bool) $value;
@@ -321,7 +321,10 @@ abstract class PHPExcel_Worksheet_CellIterator
         $this->existing = null;
     }
 
-    /** Var olmayan hücrenin üzerindeyse verilen yönde ilerler; o yönde hücre yoksa aralığın dışına çıkar. */
+    /**
+     * If it is on a cell that does not exist, moves in the given direction, and out of the range if there is no
+     * cell in that direction.
+     */
     protected function settle(int $direction): void
     {
         if (!$this->onlyExistingCells) {
@@ -343,13 +346,13 @@ abstract class PHPExcel_Worksheet_CellIterator
     }
 }
 
-/** Bir satırın hücreleri; foreach anahtarı sütun harfidir. */
+/** The cells of a row; the foreach key is the column letter. */
 class PHPExcel_Worksheet_RowCellIterator extends PHPExcel_Worksheet_CellIterator implements Iterator
 {
     /** @var int */
     private $rowIndex;
 
-    /** @var int 0'dan başlar */
+    /** @var int starts at 0 */
     private $startColumn = 0;
 
     /** @var int */
@@ -449,7 +452,7 @@ class PHPExcel_Worksheet_RowCellIterator extends PHPExcel_Worksheet_CellIterator
     }
 }
 
-/** Bir sütunun hücreleri; foreach anahtarı satır numarasıdır. */
+/** The cells of a column; the foreach key is the row number. */
 class PHPExcel_Worksheet_ColumnCellIterator extends PHPExcel_Worksheet_CellIterator implements Iterator
 {
     /** @var string */

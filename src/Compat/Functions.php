@@ -3,20 +3,20 @@
 namespace SharpExcel\Compat;
 
 /**
- * PHPExcel_Calculation_Financial::PMT(...) gibi doğrudan çağrılar: işlevi motor hesaplar.
- * Diziler geçici bir sayfaya yazılıp aralık olarak, tek değerler formülün içinde verilir.
+ * Direct calls such as PHPExcel_Calculation_Financial::PMT(...): the function is calculated by the engine.
+ * Arrays are written to a temporary sheet and passed as ranges, single values are put into the formula.
  *
  * @internal
  */
 abstract class Functions
 {
-    /** Yöntem adı Excel'dekinden farklı olanlar */
+    /** Those whose method name differs from the name in Excel */
     protected const NAMES = [];
 
     /** @var Book|null */
     private static $scratch;
 
-    /** @return mixed sonuç; hatalar "#N/A" gibi metin */
+    /** @return mixed the result; errors as text such as "#N/A" */
     public static function __callStatic(string $name, array $arguments)
     {
         return self::evaluate(static::NAMES[$name] ?? str_replace('_', '.', strtoupper($name)), $arguments);
@@ -30,7 +30,8 @@ abstract class Functions
             throw new \BadMethodCallException("Unknown spreadsheet function: $function()");
         }
         [$least, $most] = $limits;
-        // Seçmeli argümana null vermek onu yazmamak demektir; zorunlu olanlarda ise boş hücre.
+        // Passing null for an optional argument means not writing it; for a mandatory one it means an empty
+        // cell.
         while (count($arguments) > $least && $most >= 0 && end($arguments) === null) {
             array_pop($arguments);
         }
@@ -75,12 +76,12 @@ abstract class Functions
             $value = \PHPExcel_Shared_Date::PHPToExcel($value);
         }
         if (is_int($value) || is_float($value)) {
-            // Yerel ayarın ondalık ayracından bağımsız ve kayıpsız
+            // Lossless and independent of the decimal separator of the locale
             return is_finite((float) $value) ? '(' . str_replace(',', '.', sprintf('%.17G', $value)) . ')' : '#NUM!';
         }
 
         $text = (string) $value;
-        // "#N/A" metni PHPExcel'de hatanın kendisidir: IS_NA('#N/A') → true
+        // In PHPExcel the text "#N/A" is the error itself: IS_NA('#N/A') → true
         return isset(\PHPExcel_Cell_DataType::getErrorCodes()[$text]) ? $text : '"' . str_replace('"', '""', $text) . '"';
     }
 }

@@ -41,7 +41,7 @@ bool looksLikeOle(std::string_view data) noexcept { return data.size() >= 512 &&
 std::string_view Reader::sector(std::uint32_t index) const {
     const std::uint64_t at = (static_cast<std::uint64_t>(index) + 1) * sectorSize_;
     if (at >= data_.size()) throw ReaderException("Corrupt OLE file: sector out of range");
-    return data_.substr(static_cast<std::size_t>(at), sectorSize_);  // son sektör kısa olabilir
+    return data_.substr(static_cast<std::size_t>(at), sectorSize_);  // the last sector may be short
 }
 
 std::uint32_t Reader::next(std::uint32_t index) const {
@@ -52,7 +52,8 @@ std::uint32_t Reader::next(std::uint32_t index) const {
 std::string Reader::chain(std::uint32_t start, std::uint64_t size) const {
     std::string out;
     std::size_t steps = 0;
-    // Zincir, dosyadaki sektör sayısından uzunsa aynı sektörlerden yeniden geçiyordur.
+    // If the chain is longer than the number of sectors in the file, it is passing through the same sectors
+    // again.
     const std::size_t longest = data_.size() / sectorSize_ + 1;
     for (std::uint32_t s = start; s != kEndOfChain && s != kFree && out.size() < size; s = next(s)) {
         if (++steps > longest) throw ReaderException("Corrupt OLE file: cyclic sector chain");
@@ -84,7 +85,7 @@ Reader::Reader(std::string_view data) : data_(data) {
     miniCutoff_ = read32(data, 56);
     const std::size_t maxSectors = data.size() / sectorSize_ + 1;
 
-    // FAT sektörlerinin listesi: ilk 109'u başlıkta, kalanı DIFAT zincirinde.
+    // List of FAT sectors: the first 109 are in the header, the rest in the DIFAT chain.
     std::vector<std::uint32_t> fatSectors;
     for (std::size_t i = 0; i < 109; ++i) {
         const std::uint32_t s = read32(data, 76 + 4 * i);
@@ -151,11 +152,11 @@ std::string Reader::read(std::string_view name) const {
     return entry->size < miniCutoff_ ? miniChain(entry->start, entry->size) : chain(entry->start, entry->size);
 }
 
-// --- Yazma -------------------------------------------------------------------------------
+// --- Writing -----------------------------------------------------------------------------
 
 std::string write(std::vector<std::pair<std::string, std::string>> streams) {
     constexpr std::size_t kSector = 512;
-    // Dizin ağacında adlar önce uzunluğa, sonra harfe göre sıralanır.
+    // Names in the directory tree are ordered by length first, then alphabetically.
     std::sort(streams.begin(), streams.end(), [](const auto& a, const auto& b) {
         if (a.first.size() != b.first.size()) return a.first.size() < b.first.size();
         return text::asciiUpper(a.first) < text::asciiUpper(b.first);
@@ -182,7 +183,7 @@ std::string write(std::vector<std::pair<std::string, std::string>> streams) {
         directory += wide;
         put16(directory, length);
         directory += type;
-        directory += '\x01';  // siyah düğüm
+        directory += '\x01';  // black node
         put32(directory, left);
         put32(directory, right);
         put32(directory, child);
@@ -199,14 +200,14 @@ std::string write(std::vector<std::pair<std::string, std::string>> streams) {
     };
     std::vector<Node> nodes;
     for (auto& [name, data] : streams) {
-        // 4096 bayttan kısa akışlar ayrı bir "mini" alana konur; doldurarak bundan kaçınıyoruz.
+        // Streams shorter than 4096 bytes go to a separate "mini" area; padding avoids that.
         if (data.size() < 4096) data.resize(4096, '\0');
         const std::uint32_t start = allocate(data);
         nodes.push_back({start, static_cast<std::uint32_t>(data.size())});
     }
     const std::size_t middle = nodes.size() / 2;
     for (std::size_t i = 0; i < middle; ++i) {
-        // Ortanın solundakiler: en büyüğü kök çocuğu, kalanı zincir halinde sola.
+        // Those left of the middle: the largest is the child of the root, the rest form a chain to the left.
         if (i + 1 == middle) nodes[middle].left = static_cast<std::uint32_t>(i) + 1;
         else nodes[i + 1].left = static_cast<std::uint32_t>(i) + 1;
     }
@@ -218,7 +219,7 @@ std::string write(std::vector<std::pair<std::string, std::string>> streams) {
     while (directory.size() % kSector != 0) entry("", '\0', kNoEntry, kNoEntry, kNoEntry, 0, 0);
     const std::uint32_t directoryStart = allocate(directory);
 
-    // FAT kendi sektörlerini ve DIFAT sektörlerini de kapsamalıdır.
+    // The FAT has to cover its own sectors and the DIFAT sectors as well.
     const std::size_t used = fat.size();
     std::size_t fatCount = 0, difatCount = 0;
     while (true) {

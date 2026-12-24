@@ -11,7 +11,7 @@
 
 namespace sharpexcel {
 
-// --- Renk ------------------------------------------------------------------------
+// --- Color -----------------------------------------------------------------------
 
 Color::Color(std::string_view hex) {
     if (!hex.empty() && hex.front() == '#') hex.remove_prefix(1);
@@ -58,7 +58,7 @@ Color Color::indexed(int index) noexcept {
 
 namespace {
 
-/// Tint: parlaklığı (HSL'deki L) beyaza ya da siyaha doğru kaydırır.
+/// Tint: shifts the lightness (L in HSL) towards white or black.
 std::uint32_t applyTint(std::uint32_t argb, double tint) noexcept {
     if (tint == 0) return argb;
     const double r = ((argb >> 16) & 0xFF) / 255.0;
@@ -112,7 +112,7 @@ std::string Color::toHex(const std::uint32_t* themeColors) const {
     return text::hex(resolve(themeColors), 8);
 }
 
-// --- Karşılaştırma ve özet -----------------------------------------------------------
+// --- Comparison and hashing ----------------------------------------------------------
 
 bool operator==(const Font& a, const Font& b) noexcept {
     return a.size == b.size && a.bold == b.bold && a.italic == b.italic &&
@@ -176,7 +176,7 @@ std::size_t Style::hash() const noexcept {
     return h.state;
 }
 
-// --- Düzenleyiciler --------------------------------------------------------------------
+// --- Editors ---------------------------------------------------------------------------
 
 FontEditor& FontEditor::setName(const std::string& name) {
     change([&](Style& s) { s.font.name = name; });
@@ -351,7 +351,7 @@ AlignmentEditor& AlignmentEditor::setIndent(int level) {
     if (level < 0 || level > 250) throw Exception("Indent must be between 0 and 250");
     change([&](Style& s) {
         s.alignment.indent = level;
-        // Girinti yalnızca sola/sağa/dağıtılmış hizada anlamlıdır.
+        // Indentation only makes sense with left/right/distributed alignment.
         if (level > 0 && s.alignment.horizontal != HorizontalAlignment::Left &&
             s.alignment.horizontal != HorizontalAlignment::Right &&
             s.alignment.horizontal != HorizontalAlignment::Distributed)
