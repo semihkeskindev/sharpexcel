@@ -155,11 +155,11 @@ std::size_t Engine::stackUsed() const noexcept {
 template <class F>
 auto Engine::enter(const F& calculate) {
     const StackMark mark(stackBase_);
+    refresh();
+    if (nesting_ > 0) return calculate();
     try {
-        refresh();
         return calculate();
     } catch (const WorkbookChanged&) {
-        if (nesting_ > 0) throw;
         clearCache();
         throw CalculationException("The workbook was changed while it was being calculated");
     }
@@ -182,7 +182,7 @@ Value Engine::textValue(std::string_view formula, const Worksheet& sheet, CellAd
         for (const Cell* cell : found.cells) resolve(*cell);
     }
     Context context{*this, sheet, at, arrayMode};
-    while (true) {
+    const auto attempt = [&] {
         try {
             const Value result = evaluate(root, context);
             if (arrayMode) return Value(toArray(result));
@@ -190,11 +190,19 @@ Value Engine::textValue(std::string_view formula, const Worksheet& sheet, CellAd
             return scalar.isEmpty() ? Value(0) : scalar;
         } catch (const FormulaError& e) {
             return arrayMode ? Value(toArray(Value(e.code))) : Value(e.code);
-        } catch (const NeedCell& need) {
-            // A cell requested from deep inside is calculated first, with an empty stack; then we start over.
-            if (nesting_ > 0) throw;
-            resolve(*need.cell);
         }
+    };
+    if (nesting_ > 0) return attempt();
+    while (true) {
+        const Cell* needed = nullptr;
+        try {
+            return attempt();
+        } catch (const NeedCell& need) {
+            needed = need.cell;
+        }
+        // A cell requested from deep inside is calculated first, with an empty stack; then we start over. With
+        // Microsoft's compiler the stack is only empty after the catch block.
+        resolve(*needed);
     }
 }
 
@@ -285,11 +293,15 @@ void Engine::resolve(const Cell& target) {
             }
             continue;
         }
+        // Only the outermost call takes over the chain. The inner ones let NeedCell pass: with Microsoft's compiler,
+        // catching it to throw it again would take up more of the stack each time.
+        if (nesting_ > 1) {
+            compute(*cell, *stack.back().root, stack.back().unsupported);
+            continue;
+        }
         try {
             compute(*cell, *stack.back().root, stack.back().unsupported);
         } catch (const NeedCell& need) {
-            // Only the outermost call takes over the chain; the inner ones are unwound.
-            if (nesting_ > 1) throw;
             if (requested.insert(need.cell).second) stack.push_back({need.cell, nullptr, false, true});
             else
                 failures_[cell] = {

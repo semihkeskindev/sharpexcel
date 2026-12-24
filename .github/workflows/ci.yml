@@ -109,6 +109,8 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
+      # TCPDF 6 has a known vulnerability (it follows redirects of linked pictures), but unlike version 7 it comes with fonts.
+      - run: composer config audit.block-insecure false
       - run: composer require --dev --no-update mpdf/mpdf dompdf/dompdf tecnickcom/tcpdf:^6
       - run: make test-package
 

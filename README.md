@@ -222,7 +222,7 @@ Good to know:
 - SYLK and Gnumeric files cannot be read.
 - Workbook objects cannot be passed to `serialize()`; store them as files (`$workbook->toString('Excel2007')`).
 - Some settings are kept but not written to files: pictures in headers and footers, shadows of drawings, macros and the ribbon, decorations of chart axes.
-- As with PHPExcel, PDF output needs a separate library: `composer require mpdf/mpdf`. TCPDF 6–7 and Dompdf 3 work too (`PHPExcel_Settings::setPdfRenderer`); generate the fonts of TCPDF 7 with the command in its own documentation.
+- As with PHPExcel, PDF output needs a separate library: `composer require mpdf/mpdf`. Dompdf 3 and TCPDF 7 work too (`PHPExcel_Settings::setPdfRenderer`); generate the fonts of TCPDF 7 with the command in its own documentation.
 
 ### Additions
 

@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
     for (const check::Test& test : check::tests()) {
         if (argc > 1 && std::string(test.name).find(argv[1]) == std::string::npos) continue;
         ++ran;
+        if (std::getenv("CI")) std::cout << test.name << std::endl;  // in case it does not come back
         const int before = check::failures;
         const auto start = std::chrono::steady_clock::now();
         try {

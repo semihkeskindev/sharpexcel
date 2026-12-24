@@ -119,6 +119,9 @@ final class InstallerTest extends TestCase
         $directory = $this->tools();
         copy(PHP_BINARY, "$directory/tools/php");
         chmod("$directory/tools/php", 0755);
+        if (self::execute(["$directory/tools/php", '-n', '-v'])[0] !== 0) {
+            self::markTestSkipped('This PHP does not run from another directory.');  // it looks for libraries next to itself
+        }
         [$code, $output] = self::execute(["$directory/tools/php", '-n', self::INSTALLER], ['PATH' => "$directory/tools" . PATH_SEPARATOR . '/usr/bin' . PATH_SEPARATOR . '/bin', 'TMPDIR' => $directory]);
         self::assertSame(0, $code, $output);
         self::assertFileExists("$directory/ext/sharpexcel.so");
