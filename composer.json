@@ -22,7 +22,9 @@
         "phpoffice/phpexcel": "1.8.2"
     },
     "autoload": {
-        "classmap": ["src/"]
+        "psr-0": {"PHPExcel": "src/"},
+        "psr-4": {"SharpExcel\\Compat\\": "src/Compat/"},
+        "classmap": ["src/Compat/MissingExtension.php"]
     },
     "bin": ["bin/sharpexcel-install"]
 }
