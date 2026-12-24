@@ -1,0 +1,5 @@
+foreach(example rapor_olustur dosya_oku bicim_donustur hiz_olc)
+    add_executable(${example} ${example}.cpp)
+    target_link_libraries(${example} PRIVATE sharpexcel::sharpexcel)
+    set_target_properties(${example} PROPERTIES CXX_EXTENSIONS OFF)
+endforeach()

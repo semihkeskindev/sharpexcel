@@ -1,0 +1,16 @@
+{
+    "name": "semihkeskindev/ext-sharpexcel",
+    "description": "SharpExcel elektronik tablo motorunun PHP eklentisi (PIE ile kurulabilir)",
+    "type": "php-ext",
+    "version": "1.0.0",
+    "license": "MIT",
+    "require": {
+        "php": ">=7.4"
+    },
+    "php-ext": {
+        "extension-name": "sharpexcel",
+        "support-zts": true,
+        "support-nts": true,
+        "os-families-exclude": ["windows"]
+    }
+}

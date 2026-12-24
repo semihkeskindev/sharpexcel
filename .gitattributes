@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.xlsx binary
+*.xls binary
+*.ods binary
+# Bilerek bozuk UTF-8 içerir
+/ext/tests/002_degerler.phpt -text
+
+# Composer'ın indirdiği arşive girmeyenler (depoda dururlar)
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/ext/lib/CMakeLists.txt export-ignore
+/ext/lib/examples export-ignore
+/ext/lib/tests export-ignore

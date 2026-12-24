@@ -1,0 +1,182 @@
+// Dış bağımlılık yerine yazılan alt katmanlar: sıkıştırma, zip, xml, OLE, kodlamalar.
+#include <random>
+
+#include "check.hpp"
+#include "sharpexcel/datetime.hpp"
+#include "util/deflate.hpp"
+#include "util/ole.hpp"
+#include "util/text.hpp"
+#include "util/xml.hpp"
+#include "util/zip.hpp"
+
+using namespace sharpexcel;
+
+namespace {
+
+std::string deflate(const std::string& data) {
+    std::string out;
+    zip::Deflater deflater(out);
+    // Parçalı yazma da aynı sonucu vermelidir.
+    for (std::size_t i = 0; i < data.size(); i += 777) deflater.write(std::string_view(data).substr(i, 777));
+    deflater.finish();
+    return out;
+}
+
+std::string fromHex(std::string_view hex) {
+    std::string out;
+    const auto digit = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
+    for (std::size_t i = 0; i + 1 < hex.size(); i += 2) out += static_cast<char>(digit(hex[i]) << 4 | digit(hex[i + 1]));
+    return out;
+}
+
+}  // namespace
+
+TEST(deflate_gidis_donus) {
+    std::mt19937 random(1);
+    std::string repetitive, noise, text;
+    for (int i = 0; i < 200000; ++i) repetitive += "abcab"[i % 5];
+    for (int i = 0; i < 100000; ++i) noise += static_cast<char>(random());
+    for (int i = 0; i < 20000; ++i) text += "<c r=\"A" + std::to_string(i) + "\"><v>" + std::to_string(random() % 1000) + "</v></c>";
+    for (const std::string& data : {std::string(), std::string("a"), std::string(300, 'x'), repetitive, noise, text}) {
+        const std::string packed = deflate(data);
+        CHECK(zip::inflate(packed, data.size()) == data);
+    }
+    CHECK(deflate(text).size() < text.size() / 5);
+    CHECK(deflate(noise).size() < noise.size() + 200);  // sıkışmayan veri büyümemeli
+}
+
+TEST(inflate_zlib_ciktisi) {
+    // zlib'in ürettiği üç blok türü: sıkıştırılmamış, sabit ve dinamik Huffman.
+    EQUAL(zip::inflate(fromHex("010600f9ff73746f726564"), 6), "stored");
+    EQUAL(zip::inflate(fromHex("2b4e4cca2c51c8284d4bcb4dcc532846e60100"), 27), "sabit huffman sabit huffman");
+    const std::string dynamic = zip::inflate(
+        fromHex("0dc55ba285100005d0a9ec211421c3418a5e24c419fdbdeb67454e7d1390dc0a85670a17e8849fdc83dc4957f6e026eb04d1f163f06d337eb81fc88cb1b3"
+                "8f72f050751247a18c6db764e9751612eb67b1eb177046cca6f33aa5319aacec26a8b9f0cecf6e6a69be77902ea66d1e1364cc78489eaa022fbacf5cfa45"
+                "ca8aef1369d07cd1ed91c85c94b39da58927f74d339fc7906239b16da2d48063ad37430ace90abb033d575feb8c74b123e89170c06fba5308f9882017969"
+                "0d96bf2e1a335e608b823bc61c35a1586657fdf3ff172e47dd1193578364bf25c534138205452ddeb8c5c2ace33894a3d8af779edb7355383fa9beb2d334"
+                "08daa599b1343914003ade34718b00af4b9b1e0747fa5618ddb8c21eff00"),
+        400);
+    EQUAL(zip::crc32(dynamic), 1774108128u);
+    EQUAL(zip::crc32("123456789"), 0xCBF43926u);
+    THROWS(zip::inflate(fromHex("2b4e4cca2c51c828"), 27), Exception);
+    THROWS(zip::inflate("", 5), Exception);
+}
+
+TEST(zip_paketi) {
+    zip::ZipWriter writer;
+    writer.add("ham.bin", "abc", false);
+    writer.begin("klasör/dosya.xml");
+    for (int i = 0; i < 1000; ++i) writer.write("satır ");
+    writer.end();
+    const std::string archive = writer.finish();
+    const zip::ZipReader reader(archive);
+    EQUAL(reader.names().size(), 2);
+    EQUAL(reader.read("ham.bin"), "abc");
+    EQUAL(reader.read("KLASöR/Dosya.xml").size(), 7000);
+    THROWS(reader.read("yok"), Exception);
+    // Bozulan veri CRC ile yakalanır.
+    std::string damaged = archive;
+    damaged[archive.find("abc")] = 'z';
+    THROWS(zip::ZipReader(damaged).read("ham.bin"), Exception);
+    THROWS(zip::ZipReader(std::string_view(archive).substr(0, 40)), Exception);
+}
+
+TEST(ole_kabi) {
+    std::string large;
+    for (int i = 0; i < 40000; ++i) large += static_cast<char>(i * 7);
+    const std::string file = ole::write({{"Workbook", large}, {"Kucuk", "merhaba"}});
+    const ole::Reader reader(file);
+    CHECK(reader.contains("Workbook"));
+    CHECK(reader.read("Workbook") == large);
+    EQUAL(reader.read("Kucuk").substr(0, 8), std::string("merhaba", 8));
+    CHECK(!reader.contains("Yok"));
+}
+
+TEST(xml_okuma) {
+    xml::Reader r("<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY a \"b\">]><!-- yorum --><n:kök a='1' n:b=\"&lt;&#305;&gt;\">"
+                  "<bos/>metin &amp; <![CDATA[<ham>]]><ic>x<alt/>y</ic></n:kök>");
+    using Event = xml::Reader::Event;
+    CHECK(r.next() == Event::Start);
+    EQUAL(r.name(), "kök");
+    EQUAL(r.qualifiedName(), "n:kök");
+    EQUAL(r.attr("b", ""), "<ı>");
+    EQUAL(r.intAttr("a", 0), 1);
+    CHECK(r.next() == Event::Start);
+    EQUAL(r.name(), "bos");
+    CHECK(r.next() == Event::End);
+    CHECK(r.next() == Event::Text);
+    EQUAL(r.text(), "metin & ");
+    CHECK(r.next() == Event::Text);
+    EQUAL(r.text(), "<ham>");
+    CHECK(r.next() == Event::Start);
+    EQUAL(r.readText(), "xy");
+    CHECK(r.next() == Event::End);
+    CHECK(r.next() == Event::Eof);
+}
+
+TEST(xml_satir_sonlari) {
+    xml::Reader r("<a x='1\r\n2\t3&#10;4'>a\r\nb\rc&#13;d</a>");
+    r.next();
+    EQUAL(r.attr("x", ""), "1 2 3\n4");
+    EQUAL(r.readText(), "a\nb\nc\rd");
+}
+
+TEST(xml_bozuk_belge) {
+    const auto readAll = [](std::string_view s) {
+        xml::Reader r(s);
+        while (r.next() != xml::Reader::Event::Eof) {
+        }
+        return true;
+    };
+    for (const char* s : {"<a>", "<a></b>", "<a b></a>", "<a b='1></a>", "</a>", "<a", "<a><![CDATA[x</a>"}) THROWS(readAll(s), Exception);
+}
+
+TEST(xml_yazma) {
+    xml::Writer w;
+    w.open("a").attr("b", "\"<&\n").attr("c", 0.1).attr("d", true).element("e", "x < y & z\"").open("f").close().close();
+    EQUAL(w.take(), "<a b=\"&quot;&lt;&amp;&#10;\" c=\"0.1\" d=\"1\"><e>x &lt; y &amp; z\"</e><f/></a>");
+}
+
+TEST(kodlamalar) {
+    const std::string turkish = "ğüşıöç ĞÜŞİÖÇ € “tırnak”";
+    EQUAL(text::decode(text::encode(turkish, 1254), 1254), turkish);
+    EQUAL(text::encode("ğ", 1254), "\xF0");
+    EQUAL(text::encode("ş", 1252), "?");
+    EQUAL(text::decode(text::encode(turkish + "😀", 1200), 1200), turkish + "😀");
+    EQUAL(text::codepageFromName("windows-1254"), 1254);
+    EQUAL(text::codepageFromName("iso-8859-9"), 28599);
+    CHECK(text::isValidUtf8(turkish));
+    CHECK(!text::isValidUtf8("\xF0\xFE"));
+}
+
+TEST(sayi_metin) {
+    EQUAL(text::numberToString(0.1), "0.1");
+    EQUAL(text::numberToString(1e21), "1E+21");
+    EQUAL(text::numberToText(0.1 + 0.2), "0.3");
+    EQUAL(text::roundDecimal(1.005, 2), 1.01);
+    EQUAL(text::roundDecimal(-2.5, 0), -3.0);
+    CHECK(!text::parseNumber("1,5").has_value());
+    CHECK(!text::parseNumber("12abc").has_value());
+    CHECK(!text::parseNumber("").has_value());
+    // Rastgele double'lar metne gidip aynen dönmeli.
+    std::mt19937_64 random(7);
+    for (int i = 0; i < 20000; ++i) {
+        const double v = std::ldexp(static_cast<double>(random()), static_cast<int>(random() % 200) - 100);
+        if (*text::parseNumber(text::numberToString(v)) != v) {
+            EQUAL(*text::parseNumber(text::numberToString(v)), v);
+            break;
+        }
+    }
+}
+
+TEST(iso_8601) {
+    EQUAL(Date::fromIso8601("2025-12-24T10:00:00Z").value_or(0), 1766570400);
+    EQUAL(Date::fromIso8601("2025-12-24T13:00:00+03:00").value_or(0), 1766570400);
+    EQUAL(Date::fromIso8601("2025-12-24T04:30:00-05:30").value_or(0), 1766570400);
+    EQUAL(Date::fromIso8601("2025-12-24T10:00:00.123456789").value_or(0), 1766570400);
+    EQUAL(Date::fromIso8601("2025-12-24").value_or(0), 1766534400);
+    CHECK(!Date::fromIso8601("10:00"));
+    CHECK(!Date::fromIso8601("bozuk+aa:bb"));
+    CHECK(!Date::fromIso8601(""));
+    EQUAL(Date::toIso8601(1766570400), "2025-12-24T10:00:00Z");
+}

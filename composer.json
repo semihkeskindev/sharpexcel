@@ -1,0 +1,28 @@
+{
+    "name": "semihkeskindev/sharpexcel",
+    "description": "PHPExcel adlarıyla çalışan elektronik tablo kitaplığı; dosya okuma, yazma ve formül hesabını C++ eklentisi yapar",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://github.com/semihkeskindev/sharpexcel",
+    "keywords": ["sharpexcel", "phpexcel", "excel", "xlsx", "xls", "ods", "csv", "spreadsheet"],
+    "require": {
+        "php": ">=7.4",
+        "php-64bit": "*",
+        "ext-ctype": "*",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-mbstring": "*"
+    },
+    "suggest": {
+        "ext-sharpexcel": "Zorunlu; vendor/bin/sharpexcel-kur ile derlenip kurulur (kaynağı bu paketin ext klasöründe)",
+        "ext-gd": "Bellekteki resimleri (PHPExcel_Worksheet_MemoryDrawing) eklemek için",
+        "mpdf/mpdf": "PDF yazmak için (ya da tecnickcom/tcpdf, dompdf/dompdf)"
+    },
+    "replace": {
+        "phpoffice/phpexcel": "1.8.2"
+    },
+    "autoload": {
+        "classmap": ["src/"]
+    },
+    "bin": ["bin/sharpexcel-kur"]
+}
