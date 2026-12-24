@@ -89,7 +89,7 @@ $(VENDOR): composer.json
 # The engine is measured with its own tests, the extension and the PHP classes with those that run in PHP.
 COVERAGE = build/coverage
 GCOVR_OPTIONS = --gcov-ignore-errors=no_working_dir_found --exclude-throw-branches --exclude-unreachable-branches \
-	--exclude-noncode-lines --txt-report-covered no --fail-under-line $(COVERAGE_MINIMUM)
+	--exclude-noncode-lines --fail-under-line $(COVERAGE_MINIMUM)
 
 coverage: $(VENDOR)
 	cmake -S ext/lib -B $(COVERAGE)/lib -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage -O0" -DSHARPEXCEL_BUILD_EXAMPLES=OFF
