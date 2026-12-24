@@ -354,6 +354,58 @@ TEST(xls_tokens_of_other_programs) {
     EQUAL(s.getCell("A81").getValue(), "old label");
 }
 
+TEST(xls_text_in_several_records) {
+    // The characters of a string go on in a CONTINUE record, which starts with the kind of its characters.
+    RawBook book(0x0600);
+    book.global(0x00FC, Bytes().u32(3).u32(3).u16(3).u8(0).raw("a")).global(0x003C, Bytes().u8(1).u16('b').u16(0x11F).u16(2).u8(1).u8('x')).global(0x003C, Bytes().u8(1).u16('c').u16('d').u16(1).u8(0)).global(0x003C, Bytes().u8(0).raw("e"));
+    for (unsigned i = 0; i < 3; ++i) book.sheet(0x00FD, Bytes().u16(i).u16(0).u16(0).u32(i));
+    // A note whose text is only formatted from the third character on
+    book.sheet(0x005D, Bytes().u16(0x15).u16(18).u16(0x19).u16(7).zeros(14));
+    book.sheet(0x01B6, Bytes().zeros(10).u16(4).u16(16).zeros(4)).sheet(0x003C, Bytes().u8(0).raw("note")).sheet(0x003C, Bytes().u16(2).u16(0).u32(0).u16(4).u16(0).u32(0));
+    book.sheet(0x001C, Bytes().u16(1).u16(1).u16(2).u16(7).string("Ann", 2).u8(0));
+    const auto wb = book.load();
+    const Worksheet& s = wb->getSheet(0);
+    EQUAL(s.findCell("A1")->getValue(), "abğ");
+    EQUAL(s.findCell("A2")->getValue(), "cd");
+    EQUAL(s.findCell("A3")->getValue(), "e");
+    const Comment& comment = s.getComments().at({2, 2});
+    EQUAL(comment.author + ":" + comment.text.plainText(), "Ann:note");
+    CHECK(comment.visible && !comment.text.runs().at(0).font && comment.text.runs().at(1).font);
+    EQUAL(comment.text.runs().at(1).text, "te");
+}
+
+TEST(xls_properties_of_other_programs) {
+    // Text as UTF-16, a kind of value that is not known, and a stream that is damaged
+    const auto stream = [](const std::vector<std::pair<unsigned, Bytes>>& properties) {
+        Bytes section, values;
+        section.u32(0).u32(static_cast<std::uint32_t>(properties.size()));
+        for (const auto& [id, value] : properties) {
+            section.u32(id).u32(static_cast<std::uint32_t>(8 + 8 * properties.size() + values.str().size()));
+            values.raw(value.str());
+        }
+        return Bytes().u16(0xFFFE).u16(0).u32(0x20006).zeros(16).u32(1).zeros(16).u32(48).raw(section.str()).raw(values.str()).str();
+    };
+    const auto text = [](const std::string& s) { return Bytes().u32(0x1F).u32(static_cast<std::uint32_t>(text::utf16Length(s) + 1)).raw(text::encode(s, 1200)).zeros(2 + (text::utf16Length(s) % 2 ? 0 : 2)); };
+    const std::string summary = stream({{2, text("Başlık")}, {3, Bytes().u32(0x48).zeros(16)}, {4, text("Ann")}});
+    const auto load = [&](const std::string& document) {
+        return XlsReader().loadFromMemory(ole::write({{"Workbook", RawBook(0x0600).stream()}, {"\x05SummaryInformation", summary}, {"\x05" "DocumentSummaryInformation", document}}));
+    };
+    const auto wb = load(stream({{2, text("Category")}}));
+    EQUAL(wb->getProperties().title + "|" + wb->getProperties().subject + "|" + wb->getProperties().creator + "|" + wb->getProperties().category, "Başlık||Ann|Category");
+    EQUAL(load(std::string(5000, '\xFF'))->getProperties().category, "");
+}
+
+TEST(xls_sheets_that_are_not_read) {
+    Workbook wb;
+    wb.getActiveSheet().setCellValue("A1", 1).getPageSetup().setPrintArea("A1:B2");
+    wb.createSheet("Second").setCellValue("A1", 2).getPageSetup().setPrintArea("C3:D4");
+    XlsReader reader;
+    reader.setLoadSheetsOnly({"second"});
+    const auto back = reader.loadFromMemory(IOFactory::createWriter(wb, "Xls")->saveToMemory());
+    EQUAL(back->getSheetCount(), 1);
+    EQUAL(rangeListToString(back->getSheet(0).getPageSetup().printArea), "C3:D4");
+}
+
 TEST(xls_files_that_cannot_be_read) {
     const auto refuses = [](const std::string& stream) { THROWS(XlsReader().loadFromMemory(ole::write({{"Workbook", stream}})), ReaderException); };
     refuses(std::string(20, '\0'));

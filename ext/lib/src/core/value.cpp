@@ -115,7 +115,7 @@ double CellValue::toNumber(double fallback) const noexcept {
 
 std::string CellValue::toString() const {
     switch (type()) {
-        case DataType::Null: return "";
+        case DataType::Null: break;
         case DataType::Number: return text::numberToText(number());
         case DataType::Boolean: return boolean() ? "TRUE" : "FALSE";
         case DataType::String: return string();

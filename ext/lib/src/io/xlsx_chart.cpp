@@ -47,12 +47,15 @@ constexpr TypeInfo kTypes[] = {
     {ChartType::Stock, Family::Stock, "", false, false, false},
 };
 
-const TypeInfo& infoOf(ChartType type) {
-    for (const TypeInfo& info : kTypes) {
-        if (info.type == type) return info;
+constexpr bool inOrder() {
+    for (std::size_t i = 0; i < std::size(kTypes); ++i) {
+        if (static_cast<std::size_t>(kTypes[i].type) != i) return false;
     }
-    return kTypes[0];
+    return true;
 }
+static_assert(inOrder(), "kTypes has to follow the order of ChartType");
+
+const TypeInfo& infoOf(ChartType type) { return kTypes[static_cast<std::size_t>(type)]; }
 
 constexpr std::string_view elementOf(Family family) {
     switch (family) {
@@ -63,9 +66,9 @@ constexpr std::string_view elementOf(Family family) {
         case Family::Doughnut: return "c:doughnutChart";
         case Family::Scatter: return "c:scatterChart";
         case Family::Radar: return "c:radarChart";
-        case Family::Stock: return "c:stockChart";
+        case Family::Stock: break;
     }
-    return "";
+    return "c:stockChart";
 }
 
 constexpr std::string_view kLegendPositions[] = {"", "r", "l", "t", "b", "tr"};

@@ -272,6 +272,9 @@ TEST(xlsx_charts) {
     CHECK(at != std::string::npos);
     const auto changed = Package(package).replace(part, "<a:srgbClr val=\"336699\"/>", "<a:schemeClr val=\"accent3\"/>").load();
     CHECK(changed->getSheet(0).getCharts().at(0).series.at(1).color == Color::theme(6));
+    const auto labels = Package(package).replace(part, "<c:gapWidth val=\"150\"/>", "<c:dLbls><c:showVal val=\"1\"/><c:showPercent val=\"1\"/></c:dLbls><c:gapWidth val=\"150\"/>").replace(part, "<c:f>Data!$B$1</c:f>", "<c:f>\"A name\"</c:f>").load();
+    CHECK(labels->getSheet(0).getCharts().at(0).showValues && labels->getSheet(0).getCharts().at(0).showPercent);
+    EQUAL(labels->getSheet(0).getCharts().at(0).series.at(0).name, "A name");  // as LibreOffice writes it
     const auto unknown = Package(package).replace(part, "<c:barChart>", "<c:bubbleChart>").replace(part, "</c:barChart>", "</c:bubbleChart>").load();
     EQUAL(unknown->getSheet(0).getCharts().size(), charts.size() - 1);
 }
@@ -338,7 +341,25 @@ TEST(xlsx_of_other_programs) {
     const auto withTable = Package(plain).add("xl/worksheets/_rels/sheet1.xml.rels", relations).add("xl/tables/table1.xml", table).replace(kSheet, "<f>A2</f>", "<f>SUM(Sales[Amount])</f>").load();
     EQUAL(withTable->getSheet(0).getCell("C1").getCalculatedValue(), 12);
 
-    // A workbook whose sheets are missing
+    // Rules, validations and names with something that this library does not know
+    s.addConditionalRule("B1", ConditionalRule::expression("B1>1", {}));
+    s.addDataValidation("B1", DataValidation::whole(1, 2));
+    s.getComment("B1") = Comment("note");
+    s.getPageSetup().setPrintArea("A1:B2");
+    const Package more(wb);
+    const auto changed = Package(more).replace(kSheet, "<cfRule ", "<cfRule type=\"timePeriod\" priority=\"9\"/><other/><cfRule ").replace(kSheet, "<formula1>", "<other/><formula1>").replace(kSheet, "sqref=\"A1\"", "sqref=\"nowhere\"")
+                             .replace("xl/comments1.xml", "<text>", "<other/><text>").replace("xl/workbook.xml", "Sheet1!$A$1:$B$2", "'Sheet1!$A$1").replace(styles, "patternType=\"solid\"", "patternType=\"dotted\"").load();
+    const Worksheet& c = changed->getSheet(0);
+    CHECK(c.getConditionalFormats().at(0).rules.size() == 1 && c.getDataValidations().size() == 1 && c.getPageSetup().printArea.empty());
+    EQUAL(c.getComments().at({2, 1}).text.plainText(), "note");
+    EQUAL(c.selection.toString(), "A1");
+    CHECK(c.findCell("D1")->getStyle().fill.type == FillType::None);
+    const auto theme = Package(more).replace("xl/theme/theme1.xml", "<a:accent1><a:srgbClr val=\"4F81BD\"/>", "<a:accent1><a:srgbClr val=\"nocolr\"/>").load();
+    EQUAL(theme->theme.colors[4], wb.theme.colors[4]);
+    // A workbook whose sheets are missing, and an archive with something else
+    zip::ZipWriter other;
+    other.add("word/document.xml", "<w/>");
+    THROWS(XlsxReader().loadFromMemory(other.finish()), ReaderException);
     THROWS(Package(plain).replace("xl/_rels/workbook.xml.rels", "relationships/worksheet\"", "relationships/chartsheet\"").load(), ReaderException);
 }
 

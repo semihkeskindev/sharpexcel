@@ -363,6 +363,7 @@ TEST(column_widths) {
     CHECK(width("wide text here", 0, "Unknown Font") > 0);
     CHECK(width("漢字漢字漢字") > width("abcdef"));
     CHECK(width("e\xCC\x81") == width("e"));  // a combining accent takes no room
+    CHECK(width("שלום שלום") > width("abcd") && width("שלום שלום") < width("漢字漢字漢字漢字漢"));
     RichText rich;
     rich.addText("small ");
     rich.addRun("line\nlarge text in the second line").size = 30;

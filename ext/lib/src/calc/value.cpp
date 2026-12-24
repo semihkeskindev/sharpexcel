@@ -23,10 +23,8 @@ double toNumber(const Value& v) {
             if (const auto parsed = detail::parseInput(v.string(), kDefaults)) return parsed->value;
             fail(ErrorCode::Value);
         }
-        case Value::Type::Array:
-        case Value::Type::Reference: break;  // the caller has turned them into single values
+        default: fail(ErrorCode::Value);  // arrays and references are turned into single values before
     }
-    fail(ErrorCode::Value);
 }
 
 bool toBoolean(const Value& v) {
@@ -47,10 +45,8 @@ std::string toText(const Value& v) {
         case Value::Type::Empty:
         case Value::Type::Missing: return "";
         case Value::Type::Error: fail(v.error());
-        case Value::Type::Array:
-        case Value::Type::Reference: break;
+        default: fail(ErrorCode::Value);
     }
-    fail(ErrorCode::Value);
 }
 
 bool approximatelyEqual(double a, double b) noexcept {
@@ -85,7 +81,7 @@ Value limitedText(std::string s) { return isTooLong(s) ? Value(ErrorCode::Value)
 
 Value fromCellValue(const CellValue& v) {
     switch (v.type()) {
-        case DataType::Null: return Value();
+        case DataType::Null: break;
         case DataType::Number: return v.number();
         case DataType::Boolean: return v.boolean();
         case DataType::String: return v.sharedText();

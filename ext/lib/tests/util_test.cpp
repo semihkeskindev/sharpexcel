@@ -194,6 +194,22 @@ TEST(inflate_zlib_output) {
     EQUAL(zip::crc32("123456789"), 0xCBF43926u);
     THROWS(zip::inflate(fromHex("4bcbac484d51c828"), 27), Exception);
     THROWS(zip::inflate("", 5), Exception);
+    // Whatever is changed in the compressed data, the result has the right size or there is an exception.
+    std::string text;
+    std::mt19937 random(11);
+    for (int i = 0; i < 300; ++i) text += "<v>" + std::to_string(random() % 5000) + "</v>";
+    const std::string packed = deflate(text);
+    int refused = 0;
+    for (int i = 0; i < 4000; ++i) {
+        std::string damaged = packed;
+        damaged[random() % (i % 2 ? 90 : damaged.size())] = static_cast<char>(random());
+        try {
+            EQUAL(zip::inflate(damaged, text.size()).size(), text.size());
+        } catch (const ReaderException&) {
+            ++refused;
+        }
+    }
+    CHECK(refused > 1000);
 }
 
 TEST(zip_package) {
@@ -208,6 +224,9 @@ TEST(zip_package) {
     EQUAL(reader.read("raw.bin"), "abc");
     EQUAL(reader.read("GRößE/File.xml").size(), 7000);
     THROWS(reader.read("missing"), Exception);
+    zip::ZipWriter many;
+    for (int i = 0; i < 65536; ++i) many.add(std::to_string(i), "", false);
+    THROWS(many.finish(), WriterException);
     // Damaged data is caught by the CRC.
     std::string damaged = archive;
     damaged[archive.find("abc")] = 'z';

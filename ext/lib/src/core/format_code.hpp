@@ -62,8 +62,7 @@ struct Section {
         if (condition == ">") return v > limit;
         if (condition == ">=") return v >= limit;
         if (condition == "=") return v == limit;
-        if (condition == "<>") return v != limit;
-        return false;
+        return v != limit;  // <>
     }
     /// Does the condition select negative numbers only? In that case no minus sign is written.
     bool onlyNegative() const { return (condition == "<" && limit <= 0) || (condition == "<=" && limit < 0); }

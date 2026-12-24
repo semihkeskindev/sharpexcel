@@ -112,8 +112,7 @@ Value aggregate(int code, const std::vector<double>& v, std::size_t filled) {
             const double variance = sumOfSquaredDeviations(v) / n;
             return code == 8 ? std::sqrt(variance) : variance;
         }
-        case 9: return sum(v);
-        default: return ErrorCode::Value;
+        default: return sum(v);  // 9
     }
 }
 

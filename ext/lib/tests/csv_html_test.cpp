@@ -216,6 +216,13 @@ TEST(html_styles) {
 TEST(html_content) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
+    // Browsers cannot show every kind of picture.
+    Drawing picture;
+    picture.width = picture.height = 10;
+    picture.data = "GIF89a";
+    s.addDrawing(picture);
+    picture.data = "\xD7\xCD\xC6\x9A";
+    s.addDrawing(picture);
     RichText rich("a & b\n");
     Font bold = wb.getStyleByIndex(0).font;
     bold.bold = true;
@@ -231,6 +238,8 @@ TEST(html_content) {
     const std::string html = HtmlWriter(wb).saveToMemory();
     CHECK(contains(html, "a &amp; b<br><span style=\"font-weight:bold;\">bold&emsp;end</span>"));
     CHECK(contains(html, ">TRUE<") && contains(html, ">#N/A<"));
+    const std::size_t image = html.find("<img");
+    CHECK(contains(html, "data:image/gif;base64,") && html.find("<img", image + 1) == std::string::npos);
     CHECK(contains(html, "href=\"mailto:ann@example.com\"") && contains(html, "href=\"other.html\""));
     CHECK(contains(html, "<title>A &lt;title&gt;</title>") && contains(html, " dir=\"rtl\""));
     CHECK(!contains(html, "in a hidden row") && !contains(html, "from the hidden sheet"));

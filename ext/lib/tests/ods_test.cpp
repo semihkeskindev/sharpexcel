@@ -124,7 +124,7 @@ TEST(ods_styles_of_other_programs) {
     const std::string styles = "<style:font-face style:name=\"F1\" svg:font-family=\"'Liberation Sans'\"/>"
         "<style:style style:name=\"parent\" style:family=\"table-cell\"><style:table-cell-properties fo:border=\"0.06pt solid #ff0000\" style:text-align-source=\"fix\" style:cell-protect=\"none\"/><style:text-properties style:font-name=\"F1\" fo:font-weight=\"700\"/></style:style>"
         "<style:style style:name=\"ce1\" style:family=\"table-cell\" style:parent-style-name=\"parent\"><style:table-cell-properties fo:border-left=\"none\" fo:border-top=\"2pt ridge #00ff00\" style:rotation-angle=\"400\"/><style:paragraph-properties fo:text-align=\"end\"/>"
-        "<style:text-properties fo:font-size=\"120%\" fo:color=\"red\" fo:font-family=\"&apos;Times New Roman&apos;\" fo:font-style=\"oblique\"/></style:style>"
+        "<style:text-properties fo:font-size=\"120%\" fo:color=\"#nohexa\" fo:font-family=\"&apos;Times New Roman&apos;\" fo:font-style=\"oblique\"/></style:style>"
         "<style:style style:name=\"ce2\" style:family=\"table-cell\"><style:table-cell-properties fo:border=\"1px\" fo:background-color=\"transparent\"/><style:text-properties fo:font-size=\"1pc\"/></style:style>"
         "<style:style style:name=\"ce3\" style:family=\"table-cell\" style:parent-style-name=\"ce3\"/>"
         "<style:style style:name=\"co1\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"25.4mm\"/></style:style>"
@@ -213,6 +213,9 @@ TEST(ods_repeated_and_merged_cells) {
     const std::string styles = "<style:style style:name=\"ce1\" style:family=\"table-cell\"><style:text-properties fo:font-weight=\"bold\"/></style:style>";
     const auto wide = load(styles, table("<table:table-row table:number-rows-repeated=\"100000\"><table:table-cell table:style-name=\"ce1\" table:number-columns-repeated=\"100\"/></table:table-row>"));
     EQUAL(wide->getSheet(0).getCellCount(), 0);
+    std::string rows;
+    for (int i = 0; i < 6; ++i) rows += "<table:table-row table:number-rows-repeated=\"1000\"><table:table-cell table:style-name=\"ce1\" table:number-columns-repeated=\"1000\"/></table:table-row>";
+    EQUAL(load(styles, table(rows))->getSheet(0).getCellCount(), 4000000);
     THROWS(load("", table("<table:table-row table:number-rows-repeated=\"100000\"><table:table-cell office:value-type=\"float\" office:value=\"1\" table:number-columns-repeated=\"100\"/></table:table-row>")), ReaderException);
     THROWS(load("", ""), ReaderException);
 }

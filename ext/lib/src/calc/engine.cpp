@@ -672,12 +672,10 @@ Value Engine::applyBinary(BinaryOp op, const Value& a, const Value& b) {
                 if (y == 0) return ErrorCode::Div0;
                 r = x / y;
                 break;
-            case BinaryOp::Power:
+            default:  // Power
                 if (x == 0 && y == 0) return ErrorCode::Num;
                 if (x == 0 && y < 0) return ErrorCode::Div0;
                 r = std::pow(x, y);
-                break;
-            default: break;
         }
         if (!std::isfinite(r)) return ErrorCode::Num;
         return r;

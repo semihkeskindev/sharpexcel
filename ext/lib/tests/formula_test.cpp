@@ -376,7 +376,7 @@ TEST(syntax_errors) {
         {"'a!A1", "Formula Error at position 1: unterminated sheet name in ''a!A1'"}, {"'a'A1", "Formula Error at position 1: expected '!' after sheet name in ''a'A1'"}, {"1+2a", "Formula Error at position 3: invalid number in '1+2a'"},
         {"1e999", "Formula Error at position 1: invalid number in '1e999'"}, {"#", "Formula Error at position 1: unexpected '#' in '#'"}, {"Data!", "Formula Error at position 6: expected a reference in 'Data!'"},
         {"A$B1", "Formula Error at position 1: invalid reference 'A$B1' in 'A$B1'"}, {"[1", "Formula Error at position 1: unterminated '[' in '[1'"}, {"T[[a]", "Formula Error at position 1: unterminated '[' in 'T[[a]'"},
-        {"1~2", "Formula Error at position 2: unexpected character '~' in '1~2'"}, {"SUM(1", "Formula Error: expected ')' in 'SUM(1'"}, {")", "Formula Error: unexpected ')' in ')'"}, {"1 2", "Formula Error: unexpected '2' in '1 2'"},
+        {"1~2", "Formula Error at position 2: unexpected character '~' in '1~2'"}, {"SUM(1", "Formula Error: expected ')' in 'SUM(1'"}, {")", "Formula Error: unexpected ')' in ')'"}, {"1 2", "Formula Error: unexpected '2' in '1 2'"}, {"1%:2", "Formula Error: unexpected ':' in '1%:2'"},
         {"{1,2;3}", "Formula Error: array rows have different lengths in '{1,2;3}'"}, {"{A1}", "Formula Error: array constants may only hold values in '{A1}'"}, {"{1", "Formula Error: expected '}' in '{1'"},
         {"IF()", "Wrong number of arguments for IF(): 0 given, 1-3 expected"}};
     Workbook wb;
@@ -404,7 +404,9 @@ TEST(what_cannot_be_calculated) {
     EQUAL(value("NOT(\"false\")"), true);
     EQUAL(value("MATCH(\"z*\",B1:B2,0)"), ErrorCode::NA);
     EQUAL(value("CONVERT(0,\"C\",\"K\")"), 273.15);
+    EQUAL(value("CONVERT(273.15,\"K\",\"C\")"), 0);
     EQUAL(value("GAMMADIST(1E10,1E10,1,TRUE)"), ErrorCode::Num);   // would take too many steps
+    EQUAL(value("GAMMADIST(1E14+2,1E14,1,TRUE)"), ErrorCode::Num);
     EQUAL(value("GAMMADIST(1E12,1.0000001E12,1,TRUE)"), ErrorCode::Num);
     EQUAL(value("GAMMADIST(1E11,1E10,1,TRUE)"), 1);
     // Results that would not fit into memory
@@ -435,6 +437,7 @@ TEST(hidden_dependencies) {
     } catch (const CalculationException& e) {
         CHECK(std::string(e.what()).find("Circular reference at Sheet1!A") != std::string::npos);
     }
+    s.setCellValue("C1", "=2-1");
     // A formula that can be calculated on its own can also be calculated at the end of a long chain, where part of
     // the stack is in use. Whether a very deep one can be calculated at all depends on the compiler.
     const auto result = [&](const std::string& formula) {
@@ -446,7 +449,7 @@ TEST(hidden_dependencies) {
     };
     for (int i = 0; i < 16; ++i) {
         const std::string name = "Deep" + std::to_string(i);
-        std::string deep = i == 0 ? "1" : "Deep" + std::to_string(i - 1);
+        std::string deep = i == 0 ? "INDIRECT(\"C1\")" : "Deep" + std::to_string(i - 1);
         for (int k = 0; k < 90; ++k) deep = "ABS(" + deep + ")";
         wb.addDefinedName({name, deep});
         for (std::uint32_t row = 1; row < 40; ++row) s.setCellValue(1, row, "=" + indirect(row + 1) + "+" + name);

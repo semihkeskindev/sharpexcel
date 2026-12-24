@@ -36,26 +36,21 @@ std::string Cursor::characters(std::size_t count, bool wide) {
     std::u16string out;
     out.reserve(std::min<std::size_t>(count, 32768));
     while (count > 0) {
-        // If we are at a CONTINUE boundary, the new part starts with a flag byte of its own.
         std::size_t segmentEnd = data_.size();
         if (breaks_) {
-            const auto next = std::lower_bound(breaks_->begin(), breaks_->end(), at_);
-            if (next != breaks_->end() && *next == at_ && !out.empty()) {
+            auto next = std::lower_bound(breaks_->begin(), breaks_->end(), at_);
+            // The part in a CONTINUE record starts with a flag byte of its own.
+            if (next != breaks_->end() && *next == at_) {
                 wide = (u8() & 1) != 0;
-                const auto after = std::upper_bound(breaks_->begin(), breaks_->end(), at_);
-                if (after != breaks_->end()) segmentEnd = *after;
-            } else if (next != breaks_->end()) {
-                segmentEnd =
-                    *next == at_ ? (std::next(next) != breaks_->end() ? *std::next(next) : data_.size()) : *next;
+                ++next;
             }
+            if (next != breaks_->end()) segmentEnd = *next;
         }
         const std::size_t width = wide ? 2 : 1;
-        const std::size_t available = (segmentEnd - at_) / width;
-        const std::size_t n = std::min(count, available);
+        const std::size_t n = std::min(count, (segmentEnd - at_) / width);
         if (n == 0) {
             if (segmentEnd >= data_.size()) fail();
             at_ = segmentEnd;
-            if (out.empty()) wide = (u8() & 1) != 0;
             continue;
         }
         for (std::size_t i = 0; i < n; ++i) out += static_cast<char16_t>(wide ? u16() : u8());

@@ -1159,8 +1159,6 @@ private:
                     CellAddress{static_cast<std::uint32_t>(column) + 1, static_cast<std::uint32_t>(row) + 1});
                 if (found != sheet_.getComments().end()) commentBox(found->second, style, fill);
             }
-        } catch (const LimitException&) {
-            throw;
         } catch (const ReaderException&) {
             // Excel's VML is not always well-formed XML; the remaining boxes keep the default size.
         }
