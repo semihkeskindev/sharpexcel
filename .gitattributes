@@ -7,9 +7,12 @@
 
 # Left out of the archive that Composer downloads (they stay in the repository)
 /.clang-format export-ignore
+/.editorconfig export-ignore
 /.gitattributes export-ignore
+/.github export-ignore
 /.gitignore export-ignore
 /.php-cs-fixer.dist.php export-ignore
+/Makefile export-ignore
 /phpunit.xml.dist export-ignore
 /tests export-ignore
 /ext/lib/CMakeLists.txt export-ignore

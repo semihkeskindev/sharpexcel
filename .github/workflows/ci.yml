@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  style:
+    name: Code style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: pipx install clang-format==23.1.8
+      - run: make check
+
+  engine:
+    name: Engine (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: GCC 9, os: ubuntu-24.04, cxx: g++-9, packages: g++-9 }
+          - { name: GCC 14, os: ubuntu-24.04, cxx: g++-14 }
+          - { name: Clang 18, os: ubuntu-24.04, cxx: clang++-18 }
+          - { name: GCC on ARM, os: ubuntu-24.04-arm, cxx: g++ }
+          - { name: macOS, os: macos-latest, cxx: clang++ }
+          - { name: Windows, os: windows-latest }
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.packages
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.packages }}
+      - run: cmake -S ext/lib -B build
+      - run: cmake --build build --config Release --parallel 4
+      - run: ctest --test-dir build -C Release --output-on-failure
+
+  sanitizers:
+    name: Sanitizers and fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make sanitize
+      - run: make fuzz FUZZ_CXX=clang++-18 FUZZ_SECONDS=120
+
+  php:
+    name: PHP ${{ matrix.php }} (${{ matrix.name || 'Linux' }})
+    runs-on: ${{ matrix.os || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: '7.4' }
+          - { php: '8.0' }
+          - { php: '8.1' }
+          - { php: '8.2' }
+          - { php: '8.3' }
+          - { php: '8.4' }
+          - { php: '8.5' }
+          - { php: '8.6' }
+          - { php: '8.5', name: thread-safe, ts: ts }
+          - { php: '8.5', name: Linux on ARM, os: ubuntu-24.04-arm }
+          - { php: '8.5', name: macOS, os: macos-latest }
+          - { php: '7.4', name: macOS, os: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+        env:
+          phpts: ${{ matrix.ts || 'nts' }}
+          fail-fast: true
+      - run: make ext
+      - run: make test-ext
+      - run: make test-package
