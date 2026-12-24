@@ -1,5 +1,7 @@
 <?php
 
+use SharpExcel\Compat\Revision;
+
 class PHPExcel_RichText_Run extends PHPExcel_RichText_TextElement implements PHPExcel_RichText_ITextElement
 {
     /** @var PHPExcel_Style_Font|null */
@@ -19,6 +21,7 @@ class PHPExcel_RichText_Run extends PHPExcel_RichText_TextElement implements PHP
     public function setFont(?PHPExcel_Style_Font $pFont = null)
     {
         $this->font = $pFont;
+        ++Revision::$number;
 
         return $this;
     }

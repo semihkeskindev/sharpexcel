@@ -32,11 +32,12 @@ Unless stated otherwise, the tests ran on builds with sanitizers that detect mem
 - **Damaged files:** more than 3 hours of libFuzzer in total; xlsx and ods parts, xls records, csv, zip, number formats and formulas were damaged, read, calculated and written again.
 - **Formula functions:** each of the 456 functions was tried with more than a hundred kinds of values and nested 199 levels deep: 40 million calculations, 1.7 million of them under the sanitizers. The same functions were also run on ranges of tens of thousands of rows.
 - **Dependencies:** 800,000 random tables with loops, broken cells and `INDIRECT` were compared with a plain calculator that stores nothing.
+- **Readers and classes written in PHP:** `make fuzz-package` reads random HTML and Excel 2003 XML documents and calls the methods of all classes with random values. 1.7 million documents and 2.9 million calls ended with a result or a `PHPExcel_Exception`; no crash, no endless loop, no PHP warning.
 - **Interface of the extension:** all methods were called 840,000 times with random and invalid values, also from callbacks and with arrays that contain themselves (PHP 8.4 and thread-safe 8.6).
 - **Running out of memory:** 159 different memory limits in the extension, and every single allocation in the library made to fail in turn; each time there was an error that could be caught, and nothing leaked.
 - **PHP-FPM:** 450 mixed requests to a single worker (fatal errors, timeouts, `exit`, damaged files); the worker survived, and no state or memory was carried over between requests.
 - **Real files:** 268 xlsx, xls and ods files from open source projects were opened, and their 60,553 formulas recalculated.
-- **Known attacks:** `tests/SecurityTest.php` (18 tests) and `ext/tests` (23 tests), on PHP 7.4 – 8.6. GitHub runs them again on every change, along with two minutes of fuzzing and the engine's tests under the sanitizers.
+- **Known attacks:** `tests/SecurityTest.php` (19 tests) and `ext/tests` (24 tests), on PHP 7.4 – 8.6. GitHub runs them again on every change, along with two minutes of fuzzing for the engine, one minute for the classes on every version of PHP, and the engine's tests under the sanitizers.
 - **Static analysis:** cppcheck and clang-tidy.
 
 The compiled `sharpexcel.so` is hardened (full RELRO, stack protection, non-executable stack, `_FORTIFY_SOURCE`). The bounds checks of the standard library are on as well: an overflow that was missed stops the request instead of reading memory.
@@ -60,8 +61,9 @@ The tests brought the following to light during development. All of it was fixed
 
 - **Formulas that read past the end of an array:** a call without its fourth value, such as `=AGGREGATE(14,1,A1:A5)`, read outside the allocated memory. All values passed to functions now go through a bounds check.
 - **Formulas that crashed the process:** `=1+1+...` with 20,000 terms, 100 `INDIRECT` cells calling each other, or nested names in a thread with a small stack overflowed the stack.
-- **Files that used up memory:** a chain of `=A1&A1` in which every cell doubles the previous one, shared formulas and strings copied for every cell, the same zip part expanded many times, a repeated column definition with `max="16384"`.
-- **Input that kept the CPU busy:** functions that went into an endless loop with a single-cell formula (`ACCRINTM`, `PRICEMAT`, `CUMIPMT`, `VDB`, `LCM`, `BINOM.INV`...), long columns with a broken first cell (22 seconds for 8,000 rows), quadratic wildcard searches and lists of merges, names and comments, hash collisions.
+- **An address that used up the memory:** `getCell('A0')` called itself forever. Rows start at 1; now there is an exception.
+- **Files that used up memory:** a chain of `=A1&A1` in which every cell doubles the previous one, shared formulas and strings copied for every cell, the same zip part expanded many times, a repeated column definition with `max="16384"`, an HTML table of 200 bytes whose cells span 65,535 rows.
+- **Input that kept the CPU busy:** functions that went into an endless loop with a single-cell formula (`ACCRINTM`, `PRICEMAT`, `CUMIPMT`, `VDB`, `LCM`, `BINOM.INV`...), long columns with a broken first cell (22 seconds for 8,000 rows), quadratic wildcard searches and lists of merges, names and comments, hash collisions. In the parts written in PHP: huge column numbers in an Excel 2003 XML file and ranges such as `1:9223372036854775807` (an endless loop), and 300 KB of digits passed to `AdvancedValueBinder` (14 seconds).
 - **A workbook changed from inside its own calculation:** in the C++ library, a custom function that deleted cells left the engine working with freed memory. The calculation is now given up. (In PHP, such changes were always refused with an exception.)
 - **Injection into HTML and XML:** HTML injection through picture extensions, font names and the language attribute; the DOCTYPE of a theme copied into the new file.
 
@@ -69,6 +71,9 @@ The same tests also found bugs unrelated to security, which were fixed as well:
 
 - Lookups with an empty last argument, such as `=VLOOKUP(x,A:B,2,)` and `=MATCH(x,A:A,)`, did an approximate search instead of an exact one and **could return the wrong row**.
 - `VLOOKUP`, `HLOOKUP`, `MATCH` and `XLOOKUP` in ranges of more than 16 cells gave `#VALUE!` instead of `#N/A` when the value was missing, so that `IFNA` did not catch it.
+- `SUBTOTAL(109,...)` did not change when a row was hidden or shown after the first calculation.
+- `setBreak('A10', ...)` for a row was undone by `setBreak('D10', ...)` for a column.
+- 10,000 hyperlinks took half a minute or more, as did asking 10,000 cells whether they are merged, and filling a column with a running balance and reading each result at once. Every call went through the whole list; now they take a few hundredths of a second.
 - Files written as ods lost repeated spaces, and some number formats came back differently (`# ?/8`, `000-00-0000`, `0.##`).
 - In files with the 1904 calendar (old Mac files), date functions such as `WORKDAY`, `WEEKNUM` and `EDATE` gave the wrong day.
 - A `toArray()` call for 17 billion cells killed the PHP process; now it throws an exception that can be caught.

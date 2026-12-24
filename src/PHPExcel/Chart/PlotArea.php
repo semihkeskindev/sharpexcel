@@ -55,7 +55,7 @@ class PHPExcel_Chart_PlotArea
 
     public function getPlotGroupByIndex($index)
     {
-        return $this->plotSeries[$index];
+        return $this->plotSeries[$index] ?? null;
     }
 
     public function setPlotSeries($plotSeries = [])

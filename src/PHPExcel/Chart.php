@@ -284,7 +284,7 @@ class PHPExcel_Chart
 
     public function setTopLeftPosition($cell, $xOffset = null, $yOffset = null)
     {
-        $this->topLeft['cell'] = strtoupper($cell);
+        $this->topLeft['cell'] = strtoupper((string) $cell);
 
         return $this->setTopLeftOffset($xOffset, $yOffset);
     }
@@ -301,7 +301,7 @@ class PHPExcel_Chart
 
     public function setTopLeftCell($cell)
     {
-        $this->topLeft['cell'] = strtoupper($cell);
+        $this->topLeft['cell'] = strtoupper((string) $cell);
 
         return $this;
     }
@@ -342,7 +342,7 @@ class PHPExcel_Chart
 
     public function setBottomRightPosition($cell, $xOffset = null, $yOffset = null)
     {
-        $this->bottomRight['cell'] = strtoupper($cell);
+        $this->bottomRight['cell'] = strtoupper((string) $cell);
 
         return $this->setBottomRightOffset($xOffset, $yOffset);
     }
@@ -354,7 +354,7 @@ class PHPExcel_Chart
 
     public function setBottomRightCell($cell)
     {
-        $this->bottomRight['cell'] = strtoupper($cell);
+        $this->bottomRight['cell'] = strtoupper((string) $cell);
 
         return $this;
     }

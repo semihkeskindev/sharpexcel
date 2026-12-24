@@ -51,7 +51,7 @@ The interface is declared in `sharpexcel.stub.php`; `make arginfo` generates `sh
 
 **Formulas** are stored as text, always with English names and commas. Other languages exist only at the edges: when a formula is translated, when a value is displayed, and when text is read from a CSV file or from a user. Inserting or deleting rows rewrites the references in all formulas of the workbook.
 
-**Calculation.** `calc::Engine` first finds the cells a formula depends on and calculates them in order, one after the other. Long chains of cells therefore do not use up the stack. Results are kept until something in the workbook changes; any change raises `Workbook::revision()`. A function is a line in a table with its name, number of arguments, the kind of each argument and a function that calculates it (`calc/function.hpp`).
+**Calculation.** `calc::Engine` first finds the cells a formula depends on and calculates them in order, one after the other. Long chains of cells therefore do not use up the stack. Results are kept until something in the workbook changes; any change raises `Workbook::revision()`. The exception is a cell further down than anything the results have used: it cannot affect them (`Engine::forget()`), so that filling a sheet row by row and reading each result at once stays fast. This is why code that reads cells in a new way has to call `Engine::noteRead()`. A function is a line in a table with its name, number of arguments, the kind of each argument and a function that calculates it (`calc/function.hpp`).
 
 **Files.** xlsx is XML in a zip file (`xlsx_reader.cpp`, `xlsx_writer.cpp`, `ooxml.hpp`), ods is a different XML in a zip file, and xls is a series of binary records (`biff.hpp`) in an OLE container. The type of a file is recognized from its content. Zip, XML and OLE were written for this project, so that there are no dependencies, and limits could be built in from the start.
 
@@ -61,10 +61,10 @@ The interface is declared in `sharpexcel.stub.php`; `make arginfo` generates `sh
 
 | Where | What |
 |---|---|
-| `ext/lib/tests` | The engine. `data/formulas.tsv` has formulas with verified results; `xls_test.cpp`, `xlsx_test.cpp` and `ods_test.cpp` build files as other programs write them; `security_test.cpp` and `robustness_test.cpp` have malicious input, `oom_test.cpp` makes every single allocation fail once, and `fuzz/` damages files at random |
-| `ext/tests` | The extension: conversions, limits, exceptions, garbage collection, callbacks |
+| `ext/lib/tests` | The engine. `data/formulas.tsv` has formulas with verified results; `xls_test.cpp`, `xlsx_test.cpp` and `ods_test.cpp` build files as other programs write them; `security_test.cpp` and `robustness_test.cpp` have malicious input, `oom_test.cpp` makes every single allocation fail once, `readme/` is a project that uses the installed library with the code of its README, and `fuzz/` damages files at random. The programs in `examples/` run as tests too |
+| `ext/tests` | The extension: conversions, limits, exceptions, garbage collection, callbacks, and whether it has the interface that `sharpexcel.stub.php` describes |
 | `tests/Compatibility` | What PHPExcel does. These tests run with this package and with PHPExcel 1.8.2 itself |
-| `tests` | Intentional differences, additions, wrong input, the installer, PDF output, and the published vulnerabilities of PHPExcel |
+| `tests` | Intentional differences, additions, wrong input, the installer, PDF output, the examples of the README, the published vulnerabilities of PHPExcel, and the speed of calls that are made for every row. `fuzz.php` tries random documents and values |
 
 `make coverage` lists the lines that no test reaches. What remains are safeguards that cannot be triggered from a test, such as running out of disk space or a file of more than 4 GB.
 

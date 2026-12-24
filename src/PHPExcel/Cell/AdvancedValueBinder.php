@@ -7,7 +7,7 @@
  */
 class PHPExcel_Cell_AdvancedValueBinder extends PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
 {
-    private const NUMBER = '[+\-]?(?:\d+\.?\d*|\.\d+)';
+    private const NUMBER = '[+\-]?(?:\d++(?:\.\d*+)?|\.\d++)';
 
     public function bindValue(PHPExcel_Cell $cell, $value = null)
     {

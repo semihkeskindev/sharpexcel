@@ -332,6 +332,24 @@ final class DifferencesTest extends TestCase
         self::assertFalse($reader->setReadDataOnly(true)->load($file)->getActiveSheet()->getStyle('A1')->getFont()->getBold());
     }
 
+    public function testExcel2003XmlWithAbsurdValues(): void
+    {
+        $read = static function (string $table, string $styles = ''): PHPExcel_Worksheet {
+            return (new PHPExcel_Reader_Excel2003XML())->loadString('<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+                . "<Styles>$styles</Styles><Worksheet ss:Name=\"Data\"><Table>$table</Table></Worksheet></Workbook>")->getActiveSheet();
+        };
+        $sheet = $read('<Column ss:Span="99999999999999999999" ss:Width="52.5"/><Column ss:Index="-9223372036854775808" ss:Span="9223372036854775807" ss:Width="5"/><Row><Cell ss:Formula="=R[9223372036854775807]C+RC[99999]+R1048577C+RC"/></Row>');
+        self::assertSame('=#REF!+#REF!+#REF!+A1', $sheet->getCell('A1')->getValue());
+        self::assertSame([10.0, 10.0], [(float) $sheet->getColumnDimension('A')->getWidth(), (float) $sheet->getColumnDimension('XFD')->getWidth()]);
+        foreach (['<Row ss:Span="9223372036854775807"/><Row><Cell><Data/></Cell></Row>', '<Row><Cell ss:MergeAcross="9223372036854775807"/></Row>', '<Row ss:Index="-3"><Cell ss:MergeDown="9223372036854775807"/></Row>', '<Row><Cell ss:Index="-1"/></Row>'] as $table) {
+            self::assertThrows(PHPExcel_Exception::class, static function () use ($read, $table) {
+                $read($table);
+            });
+        }
+        $style = $read('<Row><Cell ss:StyleID="a"/></Row>', '<Style ss:ID="a"><Font ss:Underline="Wavy" ss:Bold="1"/><Alignment ss:Horizontal="Top" ss:Vertical="Left"/></Style>')->getStyle('A1');
+        self::assertSame([true, 'none', 'general', 'bottom'], [$style->getFont()->getBold(), $style->getFont()->getUnderline(), $style->getAlignment()->getHorizontal(), $style->getAlignment()->getVertical()]);
+    }
+
     public function testEmptySheetsHaveNoRows(): void
     {
         $file = $this->temporary('empty.xlsx');

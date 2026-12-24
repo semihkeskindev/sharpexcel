@@ -10,10 +10,14 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
 {
     private const SS = 'urn:schemas-microsoft-com:office:spreadsheet';
 
-    private const ALIGNMENTS = [
+    private const HORIZONTAL = [
         'Left' => 'left', 'Center' => 'center', 'Right' => 'right', 'Fill' => 'fill', 'Justify' => 'justify',
-        'CenterAcrossSelection' => 'centerContinuous', 'Distributed' => 'distributed', 'Top' => 'top', 'Bottom' => 'bottom',
+        'CenterAcrossSelection' => 'centerContinuous', 'Distributed' => 'distributed',
     ];
+
+    private const VERTICAL = ['Top' => 'top', 'Center' => 'center', 'Bottom' => 'bottom', 'Justify' => 'justify', 'Distributed' => 'distributed'];
+
+    private const UNDERLINES = ['Single' => 'single', 'Double' => 'double', 'SingleAccounting' => 'singleAccounting', 'DoubleAccounting' => 'doubleAccounting'];
 
     private const LINES = ['Continuous' => 'thin', 'Dash' => 'dashed', 'Dot' => 'dotted', 'DashDot' => 'dashDot', 'DashDotDot' => 'dashDotDot', 'Double' => 'double', 'SlantDashDot' => 'slantDashDot'];
 
@@ -41,6 +45,12 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
     private static function attr(DOMElement $element, string $name): string
     {
         return $element->getAttributeNS(self::SS, $name);
+    }
+
+    /** The attribute as a whole number, limited so that sums of them do not overflow. */
+    private static function number(DOMElement $element, string $name): int
+    {
+        return max(-0x7FFFFFFF, min(0x7FFFFFFF, (int) self::attr($element, $name)));
     }
 
     /** @return DOMElement[] direct children with the given name */
@@ -85,7 +95,8 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
             } catch (PHPExcel_Exception $e) {
                 // A name Excel does not accept: the next default name stays.
             }
-            foreach (self::children($element, 'Table') as $table) {
+            $table = self::children($element, 'Table')[0] ?? null;
+            if ($table) {
                 $this->readTable($sheet, $table, $styles);
             }
         }
@@ -105,7 +116,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
                     $style['font'] = array_filter([
                         'name' => self::attr($font, 'FontName') ?: null, 'size' => (float) self::attr($font, 'Size') ?: null,
                         'bold' => self::attr($font, 'Bold') === '1', 'italic' => self::attr($font, 'Italic') === '1',
-                        'strike' => self::attr($font, 'StrikeThrough') === '1', 'underline' => lcfirst(self::attr($font, 'Underline')) ?: null,
+                        'strike' => self::attr($font, 'StrikeThrough') === '1', 'underline' => self::UNDERLINES[self::attr($font, 'Underline')] ?? null,
                         'color' => self::color(self::attr($font, 'Color')),
                     ], static function ($value) {
                         return $value !== null && $value !== false;
@@ -119,7 +130,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
                 }
                 foreach (self::children($element, 'Alignment') as $alignment) {
                     $style['alignment'] = array_filter([
-                        'horizontal' => self::ALIGNMENTS[self::attr($alignment, 'Horizontal')] ?? null, 'vertical' => self::ALIGNMENTS[self::attr($alignment, 'Vertical')] ?? null,
+                        'horizontal' => self::HORIZONTAL[self::attr($alignment, 'Horizontal')] ?? null, 'vertical' => self::VERTICAL[self::attr($alignment, 'Vertical')] ?? null,
                         'wrap' => self::attr($alignment, 'WrapText') === '1', 'indent' => (int) self::attr($alignment, 'Indent'),
                     ]);
                 }
@@ -154,8 +165,12 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
     {
         $column = 1;
         foreach (self::children($table, 'Column') as $element) {
-            $column = (int) self::attr($element, 'Index') ?: $column;
-            $last = $column + max(0, (int) self::attr($element, 'Span'));
+            $index = self::number($element, 'Index') ?: $column;
+            if ($index < $column) {
+                continue;  // They are in ascending order. A small file must not define all columns over and over again.
+            }
+            $column = $index;
+            $last = $column + max(0, self::number($element, 'Span'));
             $width = (float) self::attr($element, 'Width');  // points; one character is about 5.25 points
             for (; $column <= min($last, 16384); ++$column) {
                 if (!$this->readDataOnly && $width > 0) {
@@ -165,25 +180,25 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
         }
         $row = 1;
         foreach (self::children($table, 'Row') as $line) {
-            $row = (int) self::attr($line, 'Index') ?: $row;
+            $row = self::number($line, 'Index') ?: $row;
             if (!$this->readDataOnly && (float) self::attr($line, 'Height') > 0) {
                 $sheet->setRow($row, ['height' => (float) self::attr($line, 'Height')]);
             }
             $column = 1;
             foreach (self::children($line, 'Cell') as $cell) {
-                $column = (int) self::attr($cell, 'Index') ?: $column;
+                $column = self::number($cell, 'Index') ?: $column;
                 $letter = PHPExcel_Cell::stringFromColumnIndex($column - 1);
                 if ($this->readFilter->readCell($letter, $row, $sheet->getTitle())) {
                     $this->readCell($sheet, $cell, $row, $column, $styles[self::attr($cell, 'StyleID') ?: self::attr($line, 'StyleID')] ?? []);
                 }
-                $right = $column + max(0, (int) self::attr($cell, 'MergeAcross'));
-                $bottom = $row + max(0, (int) self::attr($cell, 'MergeDown'));
+                $right = $column + max(0, self::number($cell, 'MergeAcross'));
+                $bottom = $row + max(0, self::number($cell, 'MergeDown'));
                 if ($right > $column || $bottom > $row) {
                     $sheet->merge($letter . $row . ':' . PHPExcel_Cell::stringFromColumnIndex($right - 1) . $bottom);
                 }
                 $column = $right + 1;
             }
-            $row += 1 + max(0, (int) self::attr($line, 'Span'));
+            $row += 1 + max(0, self::number($line, 'Span'));
         }
     }
 
@@ -255,7 +270,7 @@ class PHPExcel_Reader_Excel2003XML extends PHPExcel_Reader_Abstract implements P
                 [$r, $rowMark] = $resolve($m[1], $row);
                 [$c, $columnMark] = $resolve($m[2], $column);
 
-                return $r < 1 || $c < 1 || $c > 16384 ? '#REF!' : $columnMark . PHPExcel_Cell::stringFromColumnIndex($c - 1) . $rowMark . $r;
+                return $r < 1 || $r > 1048576 || $c < 1 || $c > 16384 ? '#REF!' : $columnMark . PHPExcel_Cell::stringFromColumnIndex($c - 1) . $rowMark . $r;
             }, $part);
         }
 

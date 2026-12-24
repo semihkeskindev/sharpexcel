@@ -13,5 +13,6 @@ if (PHP_VERSION_ID >= 80000 || !is_file($original)) {
     exit(1);
 }
 // PHPExcel puts its own autoloader first. It was written for older versions of PHP, hence the notices.
-error_reporting(E_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR);
+SharpExcel\Tests\TestCase::$errorLevel = E_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
+error_reporting(SharpExcel\Tests\TestCase::$errorLevel);
 require $original;

@@ -229,6 +229,11 @@ final class WorksheetTest extends TestCase
         self::assertLike(['A5' => PHPExcel_Worksheet::BREAK_ROW, 'D1' => PHPExcel_Worksheet::BREAK_COLUMN], $sheet->getBreaks());
         $sheet->setBreak('A5', PHPExcel_Worksheet::BREAK_NONE);
         self::assertLike(['D1' => PHPExcel_Worksheet::BREAK_COLUMN], $sheet->getBreaks());
+        // Two breaks that have the row or the column of their cells in common
+        $sheet->setBreak('A10', PHPExcel_Worksheet::BREAK_ROW)->setBreak('E10', PHPExcel_Worksheet::BREAK_COLUMN)->setBreak('D20', PHPExcel_Worksheet::BREAK_ROW);
+        self::assertLike(['D1' => PHPExcel_Worksheet::BREAK_COLUMN, 'A10' => PHPExcel_Worksheet::BREAK_ROW, 'E10' => PHPExcel_Worksheet::BREAK_COLUMN, 'D20' => PHPExcel_Worksheet::BREAK_ROW], $sheet->getBreaks());
+        $sheet->setBreak('E10', PHPExcel_Worksheet::BREAK_ROW)->setBreak('D20', PHPExcel_Worksheet::BREAK_NONE);
+        self::assertLike(['D1' => PHPExcel_Worksheet::BREAK_COLUMN, 'A10' => PHPExcel_Worksheet::BREAK_ROW, 'E10' => PHPExcel_Worksheet::BREAK_ROW], $sheet->getBreaks());
         self::assertThrows(PHPExcel_Exception::class, static function () use ($sheet) {
             $sheet->setBreak('');
         }, 'No cell coordinate specified.');

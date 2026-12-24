@@ -14,6 +14,9 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
     private const MAX_ROWS = 1048576;
     private const MAX_COLUMNS = 16384;
 
+    /** How often a cell that spans several rows may be taken into account; a small file must not keep PHP busy. */
+    private const MAX_SPAN_CHECKS = 5000000;
+
     /** Font sizes of the headings outside the tables, as in PHPExcel */
     private const HEADINGS = ['h1' => 24, 'h2' => 18, 'h3' => 13.5, 'h4' => 12, 'h5' => 10, 'h6' => 7.5];
 
@@ -25,6 +28,9 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
 
     /** @var int */
     private $sheetIndex = 0;
+
+    /** @var int */
+    private $spanChecks = 0;
 
     public function setInputEncoding($pValue = 'ANSI')
     {
@@ -85,12 +91,12 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         if (!class_exists(DOMDocument::class)) {
             throw new PHPExcel_Reader_Exception('Reading HTML files needs the PHP dom extension.');
         }
-        $html = $this->toUtf8($data);
+        $html = str_replace("\0", '', $this->toUtf8($data));  // libxml would stop reading there
         if (!preg_match('/<\s*(?:html|body|table|tr|div|p)\b/i', $html)) {
             throw new PHPExcel_Reader_Exception('The file is not an HTML document.');
         }
         // The text is UTF-8 now, whatever the document says about itself.
-        $html = (string) preg_replace('/(<meta\b[^>]*\bcharset\s*=\s*["\']?)[\w\-]+/i', '$1utf-8', $html);
+        $html = preg_replace('/(<meta\b[^>]{0,1000}\bcharset\s{0,9}=\s{0,9}["\']?)[\w\-]+/i', '$1utf-8', $html) ?? $html;
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         $loaded = $document->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_COMPACT);
@@ -105,7 +111,10 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
         $xpath = new DOMXPath($document);
         $title = $xpath->query('//title')->item(0);
         $sheet->setTitle($title ? self::sheetTitle($title->textContent) : 'Worksheet');
-        $this->readDocument($sheet, $xpath, $document->documentElement);
+        if ($document->documentElement) {  // there is none if the whole document is a comment
+            $this->spanChecks = 0;
+            $this->readDocument($sheet, $xpath, $document->documentElement);
+        }
 
         return PHPExcel::wrap($book);
     }
@@ -227,18 +236,25 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
     /** @return int the first row after the table */
     private function readTable(SharpExcel\Worksheet $sheet, DOMXPath $xpath, DOMElement $table, int $row): int
     {
-        $covered = [];  // row => [column => true]: places covered by a rowspan from above
-        foreach ($xpath->query('./tr | ./thead/tr | ./tbody/tr | ./tfoot/tr', $table) as $line) {
+        $above = [];  // cells of the rows above that reach down to this one: [first column, last column, last row]
+        $lines = $xpath->query('./tr | ./thead/tr | ./tbody/tr | ./tfoot/tr', $table);
+        foreach ($lines as $number => $line) {
             if ($row > self::MAX_ROWS) {
                 throw new PHPExcel_Reader_Exception('The HTML table has too many rows.');
             }
+            $this->spanChecks += count($above);
+            if ($this->spanChecks > self::MAX_SPAN_CHECKS) {
+                throw new PHPExcel_Reader_Exception('The HTML document has too many cells that span several rows.');
+            }
             $column = 1;
+            $next = 0;
+            $below = [];
             foreach ($xpath->query('./td | ./th', $line) as $cell) {
-                while (isset($covered[$row][$column])) {
-                    ++$column;
+                for (; isset($above[$next]) && $above[$next][0] <= $column; ++$next) {
+                    $column = max($column, $above[$next][1] + 1);
                 }
                 $width = max(1, min((int) $cell->getAttribute('colspan'), self::MAX_COLUMNS));
-                $height = max(1, min((int) $cell->getAttribute('rowspan'), 65535));
+                $height = max(1, min((int) $cell->getAttribute('rowspan'), $lines->length - $number));  // it ends with the table
                 if ($column + $width - 1 > self::MAX_COLUMNS) {
                     throw new PHPExcel_Reader_Exception('The HTML table has too many columns.');
                 }
@@ -246,19 +262,22 @@ class PHPExcel_Reader_HTML extends PHPExcel_Reader_Abstract implements PHPExcel_
                 if ($this->readFilter->readCell(PHPExcel_Cell::stringFromColumnIndex($column - 1), $row, $sheet->getTitle())) {
                     $this->readCell($sheet, $xpath, $cell, $coordinate);
                 }
+                if ($height > 1) {
+                    $below[] = [$column, $column + $width - 1, $row + $height - 1];
+                }
                 if ($width > 1 || $height > 1) {
                     $sheet->merge($coordinate . ':' . PHPExcel_Cell::stringFromColumnIndex($column + $width - 2) . min($row + $height - 1, self::MAX_ROWS));
-                    if ($width * $height > 1000000) {
-                        throw new PHPExcel_Reader_Exception('The HTML table spans too many cells.');
-                    }
-                    for ($r = $row + 1; $r < $row + $height; ++$r) {
-                        $covered[$r] = ($covered[$r] ?? []) + array_fill($column, $width, true);
-                    }
                 }
                 $column += $width;
             }
-            unset($covered[$row]);
             ++$row;
+            $above = array_values(array_filter($above, static function (array $span) use ($row): bool {
+                return $span[2] >= $row;
+            }));
+            if ($below) {
+                $above = array_merge($above, $below);
+                sort($above);
+            }
         }
 
         return $row;

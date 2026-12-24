@@ -65,25 +65,25 @@ class PHPExcel_Shared_String
     {
         return preg_replace_callback('/_x00([01][0-9A-F])_/', static function (array $m) {
             return chr((int) hexdec($m[1]));
-        }, $value);
+        }, (string) $value);
     }
 
     public static function ControlCharacterPHP2OOXML($value = '')
     {
         return preg_replace_callback('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', static function (array $m) {
             return sprintf('_x%04X_', ord($m[0]));
-        }, $value);
+        }, (string) $value);
     }
 
     /** Drops malformed UTF-8 sequences. */
     public static function SanitizeUTF8($value)
     {
-        return self::IsUTF8($value) ? $value : self::ConvertEncoding($value, 'UTF-8', 'UTF-8');
+        return self::IsUTF8($value) ? $value : self::ConvertEncoding((string) $value, 'UTF-8', 'UTF-8');
     }
 
     public static function IsUTF8($value = '')
     {
-        return $value === '' || preg_match('/^./su', $value) === 1;
+        return $value === '' || preg_match('/^./su', (string) $value) === 1;
     }
 
     /** Writes a number with a dot, whatever the locale. */
@@ -119,6 +119,7 @@ class PHPExcel_Shared_String
 
     public static function utf16_decode($str, $bom_be = true)
     {
+        $str = (string) $str;
         if (strncmp($str, "\xFE\xFF", 2) === 0 || strncmp($str, "\xFF\xFE", 2) === 0) {
             $bom_be = $str[0] === "\xFE";
             $str = substr($str, 2);
@@ -129,49 +130,49 @@ class PHPExcel_Shared_String
 
     public static function CountCharacters($value, $enc = 'UTF-8')
     {
-        return function_exists('mb_strlen') ? mb_strlen($value, $enc) : (int) preg_match_all('/./su', $value);
+        return function_exists('mb_strlen') ? mb_strlen((string) $value, $enc) : (int) preg_match_all('/./su', (string) $value);
     }
 
     public static function Substring($pValue = '', $pStart = 0, $pLength = 0)
     {
         if (function_exists('mb_substr')) {
-            return mb_substr($pValue, $pStart, $pLength, 'UTF-8');
+            return mb_substr((string) $pValue, (int) $pStart, $pLength, 'UTF-8');
         }
-        preg_match_all('/./su', $pValue, $m);
+        preg_match_all('/./su', (string) $pValue, $m);
 
-        return implode('', array_slice($m[0], $pStart, $pLength));
+        return implode('', array_slice($m[0], (int) $pStart, $pLength));
     }
 
     public static function StrToUpper($pValue = '')
     {
-        return function_exists('mb_convert_case') ? mb_convert_case($pValue, MB_CASE_UPPER, 'UTF-8') : strtoupper($pValue);
+        return function_exists('mb_convert_case') ? mb_convert_case((string) $pValue, MB_CASE_UPPER, 'UTF-8') : strtoupper((string) $pValue);
     }
 
     public static function StrToLower($pValue = '')
     {
-        return function_exists('mb_convert_case') ? mb_convert_case($pValue, MB_CASE_LOWER, 'UTF-8') : strtolower($pValue);
+        return function_exists('mb_convert_case') ? mb_convert_case((string) $pValue, MB_CASE_LOWER, 'UTF-8') : strtolower((string) $pValue);
     }
 
     public static function StrToTitle($pValue = '')
     {
-        return function_exists('mb_convert_case') ? mb_convert_case($pValue, MB_CASE_TITLE, 'UTF-8') : ucwords($pValue);
+        return function_exists('mb_convert_case') ? mb_convert_case((string) $pValue, MB_CASE_TITLE, 'UTF-8') : ucwords((string) $pValue);
     }
 
     public static function mb_is_upper($char)
     {
-        return self::StrToLower($char) !== $char;
+        return self::StrToLower($char) !== (string) $char;
     }
 
     public static function mb_str_split($string)
     {
-        return preg_split('/(?<!^)(?!$)/su', $string);
+        return preg_split('/(?<!^)(?!$)/su', (string) $string);
     }
 
     public static function StrCaseReverse($pValue = '')
     {
         return implode('', array_map(static function (string $char) {
             return self::mb_is_upper($char) ? self::StrToLower($char) : self::StrToUpper($char);
-        }, self::mb_str_split($pValue)));
+        }, self::mb_str_split(self::SanitizeUTF8($pValue))));
     }
 
     /** "1 1/2" → 1.5 */

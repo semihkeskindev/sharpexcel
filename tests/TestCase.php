@@ -10,9 +10,19 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     /** @var string|null */
     private $directory;
 
-    /** Warnings, notices and deprecations fail the test in every version of PHPUnit. */
+    /** @var int what fails a test */
+    public static $errorLevel = E_ALL;
+
+    /** @var int */
+    private $previousLevel;
+
+    /**
+     * Warnings, notices and deprecations fail the test in every version of PHPUnit. Newer versions turn them off
+     * with error_reporting(), which would look to the handler as if "@" had been used.
+     */
     protected function setUp(): void
     {
+        $this->previousLevel = error_reporting(self::$errorLevel);
         set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
             if (error_reporting() & $level) {
                 throw new ErrorException($message, 0, $level, $file, $line);
@@ -25,6 +35,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected function tearDown(): void
     {
         restore_error_handler();
+        error_reporting($this->previousLevel);
         if ($this->directory !== null) {
             self::delete($this->directory);
             $this->directory = null;

@@ -1,5 +1,7 @@
 <?php
 
+use SharpExcel\Compat\Revision;
+
 /** Text whose parts can have different fonts. */
 class PHPExcel_RichText implements PHPExcel_IComparable
 {
@@ -24,6 +26,7 @@ class PHPExcel_RichText implements PHPExcel_IComparable
     public static function fromRuns(array $runs): self
     {
         $richText = new self();
+        $revision = Revision::$number;
         foreach ($runs as $run) {
             if ($run['font'] === null) {
                 $richText->createText($run['text']);
@@ -31,6 +34,7 @@ class PHPExcel_RichText implements PHPExcel_IComparable
                 $richText->createTextRun($run['text'])->getFont()->applyFromArray($run['font']);
             }
         }
+        Revision::$number = $revision;  // Nobody has changed anything yet.
 
         return $richText;
     }
@@ -49,6 +53,7 @@ class PHPExcel_RichText implements PHPExcel_IComparable
     {
         if ($pText) {
             $this->richTextElements[] = $pText;
+            ++Revision::$number;
         }
 
         return $this;
@@ -57,13 +62,17 @@ class PHPExcel_RichText implements PHPExcel_IComparable
     /** Appends a run that is shown in the font of the cell. */
     public function createText($pText = '')
     {
-        return $this->richTextElements[] = new PHPExcel_RichText_TextElement($pText);
+        $this->addText($text = new PHPExcel_RichText_TextElement($pText));
+
+        return $text;
     }
 
     /** Appends a run with a font of its own: createTextRun('important')->getFont()->setBold(true) */
     public function createTextRun($pText = '')
     {
-        return $this->richTextElements[] = new PHPExcel_RichText_Run($pText);
+        $this->addText($run = new PHPExcel_RichText_Run($pText));
+
+        return $run;
     }
 
     public function getPlainText()
@@ -92,6 +101,7 @@ class PHPExcel_RichText implements PHPExcel_IComparable
             throw new PHPExcel_Exception('Invalid PHPExcel_RichText_ITextElement[] array passed.');
         }
         $this->richTextElements = $pElements;
+        ++Revision::$number;
 
         return $this;
     }

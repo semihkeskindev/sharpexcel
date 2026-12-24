@@ -30,6 +30,7 @@ make test
 | `make check` | fails if something is not formatted |
 | `make sanitize` | tests of the engine with the address and undefined behavior sanitizers |
 | `make fuzz` | feeds damaged files and formulas to the engine for a minute (needs `clang++`) |
+| `make fuzz-package` | feeds random documents to the readers written in PHP, and random values to all methods of the classes; `FUZZ_SEED=2` tries others |
 
 - For another version of PHP: `make test PHP_CONFIG=/usr/bin/php-config8.4`. `vendor/` is made for one version, so Composer runs again after switching.
 - If your PHP already loads an installed `sharpexcel`, turn it off while you work: `make test-package` would test the installed one.

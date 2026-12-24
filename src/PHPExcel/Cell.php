@@ -289,13 +289,7 @@ class PHPExcel_Cell
     /** The merge the cell is part of, or false. */
     public function getMergeRange()
     {
-        foreach ($this->worksheet->native()->getMerges() as $range) {
-            if ($this->isInRange($range)) {
-                return $range;
-            }
-        }
-
-        return false;
+        return $this->worksheet->native()->getMerge($this->coordinate) ?: false;
     }
 
     public function isInMergeRange()
@@ -325,6 +319,7 @@ class PHPExcel_Cell
     /** "B7" → ["B", "7"] */
     public static function coordinateFromString($pCoordinateString = 'A1')
     {
+        $pCoordinateString = (string) $pCoordinateString;
         if (preg_match('/^(\$?[A-Z]{1,3})(\$?[0-9]{1,7})$/D', $pCoordinateString, $m)) {
             return [$m[1], $m[2]];
         }
@@ -340,7 +335,7 @@ class PHPExcel_Cell
     /** "B7" → "$B$7", "Sheet1!B7" → "Sheet1!$B$7" */
     public static function absoluteCoordinate($pCoordinateString = 'A1')
     {
-        [$sheet, $coordinate] = self::splitSheet($pCoordinateString);
+        [$sheet, $coordinate] = self::splitSheet((string) $pCoordinateString);
         if (strpbrk($coordinate, ':,') !== false) {
             throw new PHPExcel_Exception('Cell coordinate string can not be a range of cells');
         }
@@ -352,7 +347,7 @@ class PHPExcel_Cell
     /** A cell, a column ("B" → "$B") or a row ("7" → "$7"). */
     public static function absoluteReference($pCoordinateString = 'A1')
     {
-        [$sheet, $coordinate] = self::splitSheet($pCoordinateString);
+        [$sheet, $coordinate] = self::splitSheet((string) $pCoordinateString);
         if (strpbrk($coordinate, ':,') !== false) {
             throw new PHPExcel_Exception('Cell coordinate string can not be a range of cells');
         }
@@ -397,7 +392,7 @@ class PHPExcel_Cell
         if (preg_match('/^[A-Z]+:[A-Z]+$/D', "$first:$last")) {
             return [[self::columnIndexFromString($first), 1], [self::columnIndexFromString($last), 1048576]];
         }
-        if (preg_match('/^[0-9]+:[0-9]+$/D', "$first:$last")) {
+        if (preg_match('/^[0-9]{1,7}:[0-9]{1,7}$/D', "$first:$last")) {
             return [[1, (int) $first], [16384, (int) $last]];
         }
         $bounds = [];
@@ -455,8 +450,8 @@ class PHPExcel_Cell
             throw new PHPExcel_Exception('Column index can not be negative: ' . $pColumnIndex);
         }
         $letters = '';
-        for ($n = $pColumnIndex + 1; $n > 0; $n = intdiv($n - 1, 26)) {
-            $letters = chr(65 + ($n - 1) % 26) . $letters;
+        for ($n = $pColumnIndex; $n >= 0; $n = intdiv($n, 26) - 1) {
+            $letters = chr(65 + $n % 26) . $letters;
         }
         if ($pColumnIndex < 16384) {
             self::$letters[$pColumnIndex] = $letters;

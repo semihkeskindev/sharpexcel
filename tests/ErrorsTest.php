@@ -21,6 +21,7 @@ use PHPExcel_ReferenceHelper;
 use PHPExcel_RichText;
 use PHPExcel_Shared_Drawing;
 use PHPExcel_Shared_String;
+use PHPExcel_Style_Color;
 use PHPExcel_Worksheet;
 use PHPExcel_Worksheet_BaseDrawing;
 use PHPExcel_Worksheet_MemoryDrawing;
@@ -103,6 +104,53 @@ final class ErrorsTest extends TestCase
         ] as $message => $call) {
             self::assertThrows(PHPExcel_Exception::class, $call, $message);
         }
+    }
+
+    public function testAddressesOutsideTheSheet(): void
+    {
+        $sheet = self::sheet();
+        self::assertSame('A7', $sheet->getCell('a007')->getCoordinate());
+        self::assertSame(14, strlen(PHPExcel_Cell::stringFromColumnIndex(PHP_INT_MAX)));
+        $workbook = $sheet->getParent();
+        $workbook->addNamedRange(new PHPExcel_NamedRange('Itself', $sheet, 'Itself'));
+        $workbook->addNamedRange(new PHPExcel_NamedRange('Columns', $sheet, 'A:C'));
+        foreach (['A0', 'Data!B00', 'FF0000', 'A12345678', 'Itself', 'Columns'] as $address) {
+            self::assertThrows(PHPExcel_Exception::class, static function () use ($sheet, $address) {
+                $sheet->getCell($address);
+            }, 'Invalid cell coordinate ' . substr($address, (int) strrpos("!$address", '!')));
+        }
+        self::assertThrows(PHPExcel_Exception::class, static function () use ($sheet) {
+            $sheet->setCellValueByColumnAndRow(0, 0, 'rows start at 1');
+        }, 'Invalid cell coordinate A0');
+        foreach (['A0', 'A1048577', 'XFE1'] as $address) {
+            self::assertThrows(PHPExcel_Exception::class, static function () use ($sheet, $address) {
+                $sheet->setBreak($address, PHPExcel_Worksheet::BREAK_ROW);
+            }, "Invalid cell coordinate: '$address'");
+        }
+        foreach (['rangeBoundaries', 'extractAllCellReferencesInRange'] as $method) {
+            self::assertThrows(PHPExcel_Exception::class, static function () use ($method) {
+                PHPExcel_Cell::$method('1:9223372036854775807');
+            }, 'Invalid cell coordinate');
+        }
+        self::assertThrows(PHPExcel_Exception::class, static function () {
+            PHPExcel_Cell::coordinateFromString(null);
+        }, 'Cell coordinate can not be zero-length string');
+    }
+
+    /** PHP complains about null where text is expected since version 8.1; PHPExcel treats it like empty text. */
+    public function testNullInsteadOfText(): void
+    {
+        foreach (['StrToUpper', 'StrToLower', 'StrToTitle', 'StrCaseReverse', 'Substring', 'SanitizeUTF8', 'utf16_decode', 'ControlCharacterOOXML2PHP', 'ControlCharacterPHP2OOXML'] as $method) {
+            self::assertSame('', (string) PHPExcel_Shared_String::$method(null), $method);
+        }
+        self::assertSame([0, false, false], [PHPExcel_Shared_String::CountCharacters(null), PHPExcel_Shared_String::IsUTF8(null), PHPExcel_Shared_String::mb_is_upper(null)]);
+        self::assertSame(['', 0, 'FFFFFF'], [PHPExcel_Style_Color::getRed(null), PHPExcel_Style_Color::getBlue(null, false), PHPExcel_Style_Color::changeBrightness(null, 1)]);
+        self::assertSame(['', ['', '']], [PHPExcel_Worksheet::extractSheetTitle(null), PHPExcel_Worksheet::extractSheetTitle(null, true)]);
+        $sheet = self::sheet();
+        self::assertNull($sheet->getParent()->getRibbonXMLData(null));
+        self::assertThrows(PHPExcel_Exception::class, static function () use ($sheet) {
+            $sheet->setBreak(null);
+        }, 'No cell coordinate specified.');
     }
 
     public function testMovingSheetsBetweenWorkbooks(): void

@@ -148,3 +148,4 @@ jobs:
       - run: make ext
       - run: make test-ext
       - run: make test-package
+      - run: make fuzz-package FUZZ_SECONDS=20

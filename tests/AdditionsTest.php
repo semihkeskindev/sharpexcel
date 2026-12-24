@@ -190,6 +190,22 @@ final class AdditionsTest extends TestCase
         self::assertTrue(PHPExcel_Calculation_Functions::IS_NA(PHPExcel_Calculation_Functions::NA()));
     }
 
+    public function testTotalsWithoutHiddenRows(): void
+    {
+        $sheet = self::workbook()->createSheet()->fromArray([[1, '=SUBTOTAL(9,A1:A4)'], [2, '=SUBTOTAL(109,A1:A4)'], [3, '=AGGREGATE(9,5,A1:A4)'], [4]]);
+        $totals = static function () use ($sheet): array {
+            return array_map('floatval', array_column($sheet->rangeToArray('B1:B3', null, true, false), 0));
+        };
+        self::assertSame([10.0, 10.0, 10.0], $totals());
+        $sheet->getRowDimension(2)->setVisible(false);
+        self::assertSame([10.0, 8.0, 8.0], $totals());
+        $sheet->getRowDimension(2)->setVisible(true);
+        self::assertSame([10.0, 10.0, 10.0], $totals());
+        $sheet->setAutoFilter('A1:A4')->getAutoFilter()->getColumn('A')->createRule()->setRule('equal', '3');
+        $sheet->getAutoFilter()->showHideRows();
+        self::assertSame([4.0, 4.0, 4.0], $totals());
+    }
+
     public function testHtmlEncodings(): void
     {
         $html = '<html><head>%s</head><body><table><tr><td>%s</td></tr></table></body></html>';
@@ -223,13 +239,19 @@ final class AdditionsTest extends TestCase
         $reader = (new PHPExcel_Reader_HTML())->setReadDataOnly(true);
         self::assertFalse($reader->loadString('<h1>Title</h1><hr><table><tr><th>a</th></tr></table>')->getActiveSheet()->getStyle('A1')->getFont()->getBold());
         self::assertSame(['Page'], $reader->listWorksheetNames($this->write('page.html', '<title>Page</title><p>x</p>')));
+        $sheet = $reader->loadString('<table><tr><td rowspan="2" colspan="2">a</td><td>b</td><td rowspan="3">c</td></tr><tr><td>d</td><td>e</td></tr><tr><td>f</td><td rowspan="65535" colspan="2">g</td></tr></table><table><tr><td>h</td></tr></table>')->getActiveSheet();
+        self::assertSame([['a', null, 'b', 'c', null], [null, null, 'd', null, 'e'], ['f', 'g', null, null, null], [null, null, null, null, null], ['h', null, null, null, null]], $sheet->toArray());
+        $merged = array_values($sheet->getMergeCells());
+        sort($merged);
+        self::assertSame(['A1:B2', 'B3:C3', 'D1:D3'], $merged, 'a cell does not reach below its table');
+        self::assertSame([['ab', 'c']], $reader->loadString("\0<table><tr><td>a\0b</td><td>c</td></tr></table>")->getActiveSheet()->toArray());
+        self::assertSame([[null]], $reader->loadString('<!-- <p>the comment does not end</p>')->getActiveSheet()->toArray());
     }
 
     public function testHtmlThatIsTooLarge(): void
     {
         foreach ([
             'too many columns' => '<table><tr><td colspan="16384">a</td><td>b</td></tr></table>',
-            'spans too many cells' => '<table><tr><td colspan="16384" rowspan="65535">a</td></tr></table>',
             'The HTML document has too many rows' => str_repeat('<hr>', 349526) . '<p>end</p>',
             'The HTML table has too many rows' => str_repeat('<hr>', 349526) . '<table><tr><td>end</td></tr></table>',
         ] as $message => $html) {

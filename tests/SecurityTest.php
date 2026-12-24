@@ -9,6 +9,7 @@ use PHPExcel;
 use PHPExcel_Calculation;
 use PHPExcel_Calculation_Exception;
 use PHPExcel_Calculation_MathTrig;
+use PHPExcel_Cell_DataType;
 use PHPExcel_Exception;
 use PHPExcel_IOFactory;
 use PHPExcel_Reader_CSV;
@@ -406,6 +407,25 @@ final class SecurityTest extends TestCase
             $sheet->setCellValue('A1', 1);
             self::assertValue(20000.0, $sheet->getCell('A20000')->getCalculatedValue());
         }
+    }
+
+    /** Small documents and texts that kept the parts written in PHP busy for minutes, or used up the memory. */
+    public function testInputMadeToBeSlow(): void
+    {
+        $spreadsheet = static function (string $content): string {
+            return '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Data">' . $content . '</Worksheet></Workbook>';
+        };
+        $columns = '<Column ss:Index="1" ss:Span="16383" ss:Width="5"/>';
+        $start = microtime(true);
+        self::assertSame('s', PHPExcel_Cell_DataType::dataTypeForValue(str_repeat('1', 300000) . '%'));
+        foreach (['<Table>' . str_repeat($columns, 5000) . '</Table>', str_repeat("<Table>$columns</Table>", 5000)] as $content) {
+            self::assertCount(1, (new PHPExcel_Reader_Excel2003XML())->loadString($spreadsheet($content))->getAllSheets());
+        }
+        self::assertSame('x', (new PHPExcel_Reader_HTML())->loadString(str_repeat('<meta ', 50000) . '><p>x</p>')->getActiveSheet()->getCell('A1')->getValue());
+        self::assertThrows(PHPExcel_Reader_Exception::class, static function () {
+            (new PHPExcel_Reader_HTML())->loadString('<table><tr>' . str_repeat('<td rowspan="9999" colspan="16">', 1000) . str_repeat('<tr><td>', 9999));
+        }, 'too many cells that span several rows');
+        self::assertTrue(microtime(true) - $start < 30, 'time');
     }
 
     public function testEveryFunctionWithEveryKindOfValue(): void

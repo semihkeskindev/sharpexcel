@@ -120,7 +120,7 @@ class PHPExcel_Worksheet_AutoFilter
     public function getColumn($pColumn)
     {
         $this->testColumnInRange($pColumn);
-        $letter = strtoupper($pColumn);
+        $letter = strtoupper((string) $pColumn);
 
         return $this->columns[$letter] ?? $this->columns[$letter] = new PHPExcel_Worksheet_AutoFilter_Column($letter, $this);
     }
@@ -148,7 +148,7 @@ class PHPExcel_Worksheet_AutoFilter
         } else {
             $pColumn = new PHPExcel_Worksheet_AutoFilter_Column($letter, $this);
         }
-        $this->columns[strtoupper($letter)] = $pColumn;
+        $this->columns[strtoupper((string) $letter)] = $pColumn;
         ksort($this->columns);
 
         return $this;
@@ -157,7 +157,7 @@ class PHPExcel_Worksheet_AutoFilter
     public function clearColumn($pColumn)
     {
         $this->testColumnInRange($pColumn);
-        unset($this->columns[strtoupper($pColumn)]);
+        unset($this->columns[strtoupper((string) $pColumn)]);
 
         return $this;
     }

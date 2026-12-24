@@ -54,6 +54,7 @@ final class ArrayStyle extends StyleStore
             unset($changes['fill']['color']);
         }
         $this->values = array_replace_recursive($this->values, self::expandColors($changes));
+        ++Revision::$number;
     }
 
     /** ['rgb' => 'FF0000'] → ['argb' => 'FFFF0000'] at any depth */

@@ -67,9 +67,10 @@ class PHPExcel_Style_Color extends PHPExcel_Style_Supervisor implements PHPExcel
 
     private static function component($RGB, int $offset, $hex)
     {
-        $component = substr($RGB, strlen($RGB) - 6 + $offset, 2);
+        $RGB = (string) $RGB;
+        $component = (string) substr($RGB, strlen($RGB) - 6 + $offset, 2);
 
-        return $hex ? $component : (int) hexdec($component);
+        return $hex ? $component : (int) hexdec((string) preg_replace('/[^0-9A-F]+/i', '', $component));
     }
 
     public static function getRed($RGB, $hex = true)
@@ -90,7 +91,7 @@ class PHPExcel_Style_Color extends PHPExcel_Style_Supervisor implements PHPExcel
     /** @param float $adjustPercentage from -1 (towards black) to 1 (towards white) */
     public static function changeBrightness($hex, $adjustPercentage)
     {
-        $result = strlen($hex) === 8 ? substr($hex, 0, 2) : '';
+        $result = strlen((string) $hex) === 8 ? substr($hex, 0, 2) : '';
         foreach ([0, 2, 4] as $offset) {
             $value = self::component($hex, $offset, false);
             $value += $adjustPercentage > 0 ? (255 - $value) * $adjustPercentage : $value * $adjustPercentage;

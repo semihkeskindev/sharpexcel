@@ -112,7 +112,7 @@ class PHPExcel_Worksheet_AutoFilter_Column
 
     public function setColumnIndex($pColumn)
     {
-        $pColumn = strtoupper($pColumn);
+        $pColumn = strtoupper((string) $pColumn);
         if ($this->parent) {
             $this->parent->testColumnInRange($pColumn);
         }
@@ -155,7 +155,7 @@ class PHPExcel_Worksheet_AutoFilter_Column
 
     public function setJoin($pJoin = self::AUTOFILTER_COLUMN_JOIN_OR)
     {
-        $pJoin = strtolower($pJoin);
+        $pJoin = strtolower((string) $pJoin);
         if (!in_array($pJoin, [self::AUTOFILTER_COLUMN_JOIN_AND, self::AUTOFILTER_COLUMN_JOIN_OR], true)) {
             throw new PHPExcel_Exception('Invalid rule connection for column AutoFilter.');
         }

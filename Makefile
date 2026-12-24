@@ -9,6 +9,7 @@
 #   make arginfo      regenerate ext/*_arginfo.h after a change to ext/sharpexcel.stub.php
 #   make sanitize     run the engine's tests with the address and undefined behavior sanitizers
 #   make fuzz         feed damaged files and formulas to the engine for a minute (needs clang++)
+#   make fuzz-package  feed random documents to the readers written in PHP and random values to all methods
 #   make clean        delete build/
 #
 # Another version of PHP:  make test PHP_CONFIG=/usr/bin/php-config8.4
@@ -20,6 +21,7 @@ COMPOSER ?= composer
 CLANG_FORMAT ?= clang-format
 FUZZ_CXX ?= clang++
 FUZZ_SECONDS ?= 60
+FUZZ_SEED ?= 1
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 # "make coverage" fails below this percentage of the lines, separately for the engine, the extension and the PHP classes.
 COVERAGE_MINIMUM ?= 98
@@ -37,7 +39,7 @@ EXT_SOURCES := $(sort $(wildcard ext/*.cpp ext/lib/src/*/*.cpp))
 FORMATTED := $(filter-out %_arginfo.h,$(wildcard ext/*.cpp ext/*.hpp ext/*.h $(foreach pattern,cpp hpp, \
 	ext/lib/*/*.$(pattern) ext/lib/*/*/*.$(pattern))))
 
-.PHONY: ext lib test test-ext test-lib test-package test-original coverage sanitize fuzz format check arginfo clean FORCE
+.PHONY: ext lib test test-ext test-lib test-package test-original coverage sanitize fuzz fuzz-package format check arginfo clean FORCE
 
 ext: $(EXT_BUILD)/Makefile
 	@cp -Rp ext/. $(EXT_BUILD)
@@ -122,6 +124,9 @@ fuzz:
 	cmake --build build/fuzz -j$(JOBS)
 	@mkdir -p build/corpus
 	build/fuzz/sharpexcel_fuzz -max_total_time=$(FUZZ_SECONDS) -timeout=30 -rss_limit_mb=2048 build/corpus
+
+fuzz-package: ext
+	$(PHP) -d memory_limit=1G -d extension=$(EXTENSION) tests/fuzz.php $(FUZZ_SECONDS) $(FUZZ_SEED)
 
 format: $(VENDOR)
 	@$(CLANG_FORMAT) -i $(FORMATTED)

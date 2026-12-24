@@ -77,10 +77,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir project && cd project
           echo '{}' > composer.json
-          echo vendor > .dockerignore
+          # Without a token, GitHub's limit for requests is shared with other projects on the same machines.
+          printf '{"github-oauth": {"github.com": "%s"}}' "$GITHUB_TOKEN" > auth.json
+          printf 'auth.json\nvendor\n' > .dockerignore
           sed -n '/^```dockerfile$/,/^```$/p' ../README.md | sed '1d;$d' > Dockerfile
           # The commands of the README; they take the package from the main branch on GitHub.
           sed -n '/^docker run .* composer:2 /p' ../README.md > steps.sh

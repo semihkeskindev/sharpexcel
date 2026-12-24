@@ -24,7 +24,9 @@ class PHPExcel_Shared_File
 
     public static function realpath($pFilename)
     {
-        return Files::isAllowed((string) $pFilename) ? (realpath($pFilename) ?: $pFilename) : '';
+        $pFilename = (string) $pFilename;
+
+        return Files::isAllowed($pFilename) ? (realpath($pFilename) ?: $pFilename) : '';
     }
 
     public static function sys_get_temp_dir()

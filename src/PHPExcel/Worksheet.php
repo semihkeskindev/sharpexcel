@@ -3,6 +3,7 @@
 use SharpExcel\Compat\Book;
 use SharpExcel\Compat\Coordinates;
 use SharpExcel\Compat\RangeMap;
+use SharpExcel\Compat\Revision;
 
 /**
  * Worksheet.
@@ -69,6 +70,12 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @var RangeMap|null cell or range → PHPExcel_Style_Conditional[] */
     private $conditionals;
 
+    /** @var array<string, int>|null cell → BREAK_ROW or BREAK_COLUMN */
+    private $breaks;
+
+    /** @var array<string, array>|null range → how it is protected (name, ranges, password) */
+    private $protectedRanges;
+
     /** @var ArrayObject|null */
     private $drawings;
 
@@ -80,6 +87,12 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
      *     written to a cell
      */
     private $richTexts = [];
+
+    /** @var int|null Revision::$number when they were compared for the last time */
+    private $richTextRevision;
+
+    /** @var int number of rich texts from which on the ones nobody uses any more are sorted out */
+    private $richTextLimit = 1000;
 
     public function __construct(?PHPExcel $pParent = null, $pTitle = 'Worksheet')
     {
@@ -214,6 +227,21 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             }
             $this->sheet->setConditionals($list);
         }
+        if ($this->breaks !== null) {
+            $breaks = ['rows' => [], 'columns' => []];
+            foreach ($this->breaks as $cell => $kind) {
+                [$column, $row] = PHPExcel_Cell::coordinateFromString($cell);
+                if ($kind == self::BREAK_ROW) {
+                    $breaks['rows'][$row] = (int) $row;
+                } elseif ($kind == self::BREAK_COLUMN && $column !== 'A') {
+                    $breaks['columns'][$column] = PHPExcel_Cell::columnIndexFromString($column) - 1;
+                }
+            }
+            $this->sheet->set('breaks', array_map('array_values', $breaks));
+        }
+        if ($this->protectedRanges !== null) {
+            $this->sheet->set('protectedRanges', array_values($this->protectedRanges));
+        }
         if ($this->drawings) {
             $list = [];
             foreach ($this->drawings as $drawing) {
@@ -247,6 +275,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             $this->autoFilter->import($this->sheet->getAutoFilter());
         }
         $this->richTexts = [];
+        $this->breaks = $this->protectedRanges = null;
         if ($this->comments !== null) {
             $positions = array_keys($this->sheet->getComments());
             $old = array_values($this->comments);
@@ -430,7 +459,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
 
     public function getHashCode()
     {
-        return md5(spl_object_hash($this) . __CLASS__);
+        return md5(spl_object_id($this) . __CLASS__);
     }
 
     // --- Cells
@@ -533,8 +562,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             }
         }
         $address = strtoupper($coordinate);
-        if (preg_match('/^[A-Z]{1,3}[0-9]+$/D', $address)) {
-            return [$sheet, $address];
+        if (preg_match('/^([A-Z]{1,3})0*([1-9][0-9]{0,6})$/D', $address, $m)) {
+            return [$sheet, $m[1] . $m[2]];
         }
         if (strpbrk($address, ':,') !== false) {
             throw new PHPExcel_Exception('Cell coordinate can not be a range of cells.');
@@ -543,16 +572,23 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
             throw new PHPExcel_Exception('Cell coordinate must not be absolute.');
         }
         $name = $this->parent ? $this->parent->getNamedRange($coordinate, $this) : null;
-        if (!$name) {
+        $address = $name ? PHPExcel_Cell::splitRange(str_replace('$', '', $name->getRange()))[0][0] : '';
+        if (!preg_match(self::PLAIN, $address)) {
             throw new PHPExcel_Exception('Invalid cell coordinate ' . $coordinate);
         }
 
-        return [$name->getWorksheet(), PHPExcel_Cell::splitRange(str_replace('$', '', $name->getRange()))[0][0]];
+        return [$name->getWorksheet(), $address];
     }
 
     /** @internal if rich text written to a cell is changed later, it is written again before anyone reads the cell */
     public function watch(string $coordinate, PHPExcel_RichText $richText): void
     {
+        if (count($this->richTexts) >= $this->richTextLimit) {
+            $this->richTexts = array_filter($this->richTexts, static function (array $entry): bool {
+                return $entry[0]->get() !== null;
+            });
+            $this->richTextLimit = max(1000, 2 * count($this->richTexts));
+        }
         $this->richTexts[$coordinate] = [WeakReference::create($richText), $richText->getHashCode()];
         $this->book->watch($this);
     }
@@ -560,13 +596,16 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @internal writes the rich text objects that were changed; false if there is none left that could change */
     public function writeRichTexts(): bool
     {
-        foreach ($this->richTexts as $coordinate => [$reference, $written]) {
-            $richText = $reference->get();
-            if (!$richText) {
-                unset($this->richTexts[$coordinate]);
-            } elseif ($richText->getHashCode() !== $written && $this->sheet->getType($coordinate) === 'inlineStr') {
-                $this->sheet->setValue($coordinate, $richText->export(), 'inlineStr');
-                $this->richTexts[$coordinate][1] = $richText->getHashCode();
+        if ($this->richTextRevision !== Revision::$number) {
+            $this->richTextRevision = Revision::$number;
+            foreach ($this->richTexts as $coordinate => [$reference, $written]) {
+                $richText = $reference->get();
+                if (!$richText) {
+                    unset($this->richTexts[$coordinate]);
+                } elseif ($richText->getHashCode() !== $written && $this->sheet->getType($coordinate) === 'inlineStr') {
+                    $this->sheet->setValue($coordinate, $richText->export(), 'inlineStr');
+                    $this->richTexts[$coordinate][1] = $richText->getHashCode();
+                }
             }
         }
 
@@ -601,6 +640,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         $this->sheet = $this->book->native->getSheet(0);
         $this->settings = $this->richTexts = [];
         $this->autoFilter = $this->comments = $this->validations = $this->conditionals = $this->drawings = $this->charts = $this->tabColor = null;
+        $this->breaks = $this->protectedRanges = null;
         $this->added = false;
         $this->parent = null;
     }
@@ -637,9 +677,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         if ($row === null) {
             return PHPExcel_Cell::stringFromColumnIndex($this->corner()[0] - 1);
         }
-        $cells = $this->sheet->getCells((int) $row);
 
-        return $cells ? rtrim(end($cells), '0123456789') : 'A';
+        return PHPExcel_Cell::stringFromColumnIndex($this->sheet->getHighestColumn((int) $row) - 1);
     }
 
     public function getHighestDataColumn($row = null)
@@ -652,9 +691,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         if ($column === null) {
             return $this->corner()[1];
         }
-        $cells = $this->sheet->getCells(0, PHPExcel_Cell::columnIndexFromString($column));
 
-        return $cells ? (int) ltrim(end($cells), 'A..Z') : 1;
+        return $this->sheet->getHighestRow(PHPExcel_Cell::columnIndexFromString($column));
     }
 
     public function getHighestDataRow($column = null)
@@ -681,7 +719,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         [$right, $bottom] = $this->corner();
         $blocks = [];
-        foreach (explode(' ', strtoupper($range)) as $block) {
+        foreach (explode(' ', strtoupper((string) $range)) as $block) {
             $corners = explode(':', $block);
             foreach ($corners as $i => $corner) {
                 if (preg_match('/^([A-Z]{1,3})([0-9]+)$/D', $corner, $m)) {
@@ -706,7 +744,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         $type = PHPExcel_Cell::engineType();
         if ($type !== null) {
             // Objects (dates, rich text) come back from the engine and are written one by one.
-            foreach ($this->sheet->fromArray($source, strtoupper($startCell), $nullValue, (bool) $strictNullComparison, $type) as [$coordinate, $value]) {
+            foreach ($this->sheet->fromArray($source, strtoupper((string) $startCell), $nullValue, (bool) $strictNullComparison, $type) as [$coordinate, $value]) {
                 $this->getCell($coordinate)->setValue($value);
             }
 
@@ -715,7 +753,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         if (!is_array(end($source))) {
             $source = [$source];
         }
-        [$column, $row] = PHPExcel_Cell::coordinateFromString(strtoupper($startCell));
+        [$column, $row] = PHPExcel_Cell::coordinateFromString(strtoupper((string) $startCell));
         $first = PHPExcel_Cell::columnIndexFromString($column) - 1;
         foreach ($source as $values) {
             $index = $first;
@@ -735,7 +773,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     {
         $this->book->prepared();
 
-        return $this->sheet->toArray(strtoupper(str_replace('$', '', $pRange)), $nullValue, (bool) $calculateFormulas, (bool) $formatData, (bool) $returnCellRef);
+        return $this->sheet->toArray(strtoupper(str_replace('$', '', (string) $pRange)), $nullValue, (bool) $calculateFormulas, (bool) $formatData, (bool) $returnCellRef);
     }
 
     public function namedRangeToArray($pNamedRange = '', $nullValue = null, $calculateFormulas = true, $formatData = true, $returnCellRef = false)
@@ -1085,7 +1123,8 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         if (strpos($range, ':') === false) {
             throw new PHPExcel_Exception('Merge can only be removed from a range of cells.');
         }
-        if (!in_array($range, $this->sheet->getMerges(), true)) {
+        $corner = strstr($range, ':', true);
+        if (!preg_match(self::PLAIN, $corner) || $this->sheet->getMerge($corner) !== $range) {
             throw new PHPExcel_Exception('Cell range ' . $range . ' not known as merged.');
         }
         $this->sheet->unmerge($range);
@@ -1119,19 +1158,21 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         return $this;
     }
 
+    private function protectedRanges(): array
+    {
+        return $this->protectedRanges ?? $this->protectedRanges = array_column($this->sheet->get('protectedRanges'), null, 'ranges');
+    }
+
     /** A range that can be edited with a password while sheet protection is on. */
     public function protectCells($pRange = 'A1', $pPassword = '', $pAlreadyHashed = false)
     {
         $range = Coordinates::normalizeRanges((string) $pRange);
-        $ranges = array_values(array_filter($this->sheet->get('protectedRanges'), static function (array $item) use ($range) {
-            return $item['ranges'] !== $range;
-        }));
-        $ranges[] = [
+        $this->protectedRanges();
+        $this->protectedRanges[$range] = [
             'name' => 'p' . md5($range),
             'ranges' => $range,
             'password' => PHPExcel_Shared_PasswordHasher::stored($pPassword, $pAlreadyHashed),
         ];
-        $this->sheet->set('protectedRanges', $ranges);
 
         return $this;
     }
@@ -1144,14 +1185,10 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     public function unprotectCells($pRange = 'A1')
     {
         $range = Coordinates::normalizeRanges((string) $pRange);
-        $all = $this->sheet->get('protectedRanges');
-        $ranges = array_values(array_filter($all, static function (array $item) use ($range) {
-            return $item['ranges'] !== $range;
-        }));
-        if (count($ranges) === count($all)) {
+        if (!isset($this->protectedRanges()[$range])) {
             throw new PHPExcel_Exception('Cell range ' . $range . ' not known as protected.');
         }
-        $this->sheet->set('protectedRanges', $ranges);
+        unset($this->protectedRanges[$range]);
 
         return $this;
     }
@@ -1164,27 +1201,24 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @return array<string, string> range → password hash */
     public function getProtectedCells()
     {
-        return array_column($this->sheet->get('protectedRanges'), 'password', 'ranges');
+        return array_column($this->protectedRanges(), 'password', 'ranges');
     }
 
     /** BREAK_ROW puts a page break below the cell, BREAK_COLUMN to its left. */
     public function setBreak($pCell = 'A1', $pBreak = self::BREAK_NONE)
     {
-        if ($pCell === '') {
+        $cell = Coordinates::cell((string) $pCell);
+        if ($cell === '') {
             throw new PHPExcel_Exception('No cell coordinate specified.');
         }
-        [$column, $row] = PHPExcel_Cell::coordinateFromString(strtoupper($pCell));
-        $position = ['rows' => (int) $row, 'columns' => PHPExcel_Cell::columnIndexFromString($column) - 1];
-        $breaks = $this->sheet->get('breaks');
-        foreach ($breaks as $kind => $list) {
-            $breaks[$kind] = array_values(array_diff($list, [$position[$kind]]));
+        PHPExcel_Cell::coordinateFromString($cell);
+        $this->sheet->hasCell($cell);  // The engine checks whether the sheet reaches that far.
+        $this->getBreaks();
+        if ($pBreak == self::BREAK_NONE) {
+            unset($this->breaks[$cell]);
+        } else {
+            $this->breaks[$cell] = $pBreak;
         }
-        if ($pBreak == self::BREAK_ROW) {
-            $breaks['rows'][] = $position['rows'];
-        } elseif ($pBreak == self::BREAK_COLUMN && $position['columns'] > 0) {
-            $breaks['columns'][] = $position['columns'];
-        }
-        $this->sheet->set('breaks', $breaks);
 
         return $this;
     }
@@ -1197,16 +1231,18 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** @return array<string, int> cell → BREAK_ROW or BREAK_COLUMN */
     public function getBreaks()
     {
-        $breaks = $this->sheet->get('breaks');
-        $result = [];
-        foreach ($breaks['rows'] as $row) {
-            $result['A' . $row] = self::BREAK_ROW;
-        }
-        foreach ($breaks['columns'] as $column) {
-            $result[PHPExcel_Cell::stringFromColumnIndex($column) . '1'] = self::BREAK_COLUMN;
+        if ($this->breaks === null) {
+            $this->breaks = [];
+            $breaks = $this->sheet->get('breaks');
+            foreach ($breaks['rows'] as $row) {
+                $this->breaks['A' . $row] = self::BREAK_ROW;
+            }
+            foreach ($breaks['columns'] as $column) {
+                $this->breaks[PHPExcel_Cell::stringFromColumnIndex($column) . '1'] = self::BREAK_COLUMN;
+            }
         }
 
-        return $result;
+        return $this->breaks;
     }
 
     // --- View
@@ -1522,7 +1558,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
 
     public function hyperlinkExists($pCoordinate = 'A1')
     {
-        return isset($this->sheet->getHyperlinks()[Coordinates::cell((string) $pCoordinate)]);
+        return $this->sheet->getHyperlink(Coordinates::cell((string) $pCoordinate)) !== null;
     }
 
     /** @return array<string, PHPExcel_Cell_Hyperlink> cell → hyperlink */
@@ -1674,6 +1710,7 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
     /** "Sheet 2!A1" → "A1"; ["Sheet 2", "A1"] if $returnRange is given. */
     public static function extractSheetTitle($pRange, $returnRange = false)
     {
+        $pRange = (string) $pRange;
         $separator = strrpos($pRange, '!');
         if ($separator === false) {
             return $returnRange ? ['', $pRange] : '';
@@ -1701,5 +1738,6 @@ class PHPExcel_Worksheet implements PHPExcel_IComparable
         $this->added = false;
         $this->settings = $this->richTexts = [];
         $this->tabColor = $this->autoFilter = $this->comments = $this->validations = $this->conditionals = $this->drawings = $this->charts = null;
+        $this->breaks = $this->protectedRanges = null;
     }
 }

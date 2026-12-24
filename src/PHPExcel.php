@@ -371,23 +371,16 @@ class PHPExcel
 
     public function getNamedRange($namedRange, ?PHPExcel_Worksheet $pSheet = null)
     {
-        $found = null;
-        if ($namedRange != '') {
-            foreach ($this->getNamedRanges() as $range) {
-                if (strcasecmp($range->getName(), $namedRange) !== 0) {
-                    continue;
-                }
-                if ($range->getLocalOnly()) {
-                    if ($pSheet !== null && $range->getScope() === $pSheet) {
-                        return $range;
-                    }
-                } else {
-                    $found = $range;
-                }
+        // A name of the sheet that is not a range does not hide a global one that is.
+        foreach ($pSheet && $pSheet->getParent() === $this && $pSheet->isAdded() ? [$pSheet->native(), null] : [null] as $scope) {
+            $name = $this->book->native->getName((string) $namedRange, $scope);
+            $range = $name ? PHPExcel_NamedRange::wrap($this, $name) : null;
+            if ($range) {
+                return $range;
             }
         }
 
-        return $found;
+        return null;
     }
 
     public function removeNamedRange($namedRange, ?PHPExcel_Worksheet $pSheet = null)
@@ -611,7 +604,7 @@ class PHPExcel
 
     public function getRibbonXMLData($What = 'all')
     {
-        return $What === 'all' ? $this->macros['ribbon'] : ($this->macros['ribbon'][strtolower($What)] ?? null);
+        return $What === 'all' ? $this->macros['ribbon'] : ($this->macros['ribbon'][strtolower((string) $What)] ?? null);
     }
 
     public function setRibbonBinObjects($BinObjectsNames = null, $BinObjectsData = null)
@@ -621,7 +614,7 @@ class PHPExcel
 
     public function getRibbonBinObjects($What = 'all')
     {
-        return $What === 'all' ? $this->macros['objects'] : ($this->macros['objects'][strtolower($What)] ?? null);
+        return $What === 'all' ? $this->macros['objects'] : ($this->macros['objects'][strtolower((string) $What)] ?? null);
     }
 
     public function hasRibbon()

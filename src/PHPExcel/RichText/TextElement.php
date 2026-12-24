@@ -1,5 +1,7 @@
 <?php
 
+use SharpExcel\Compat\Revision;
+
 class PHPExcel_RichText_TextElement implements PHPExcel_RichText_ITextElement
 {
     /** @var string */
@@ -18,6 +20,7 @@ class PHPExcel_RichText_TextElement implements PHPExcel_RichText_ITextElement
     public function setText($pText = '')
     {
         $this->text = (string) $pText;
+        ++Revision::$number;
 
         return $this;
     }

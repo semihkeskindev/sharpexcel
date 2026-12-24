@@ -23,7 +23,7 @@ class PHPExcel_Cell_Hyperlink
     /** @internal */
     public static function of(PHPExcel_Worksheet $worksheet, string $coordinate): self
     {
-        $link = $worksheet->native()->getHyperlinks()[$coordinate] ?? ['url' => '', 'tooltip' => ''];
+        $link = $worksheet->native()->getHyperlink($coordinate) ?? ['url' => '', 'tooltip' => ''];
         $hyperlink = new self($link['url'], $link['tooltip']);
         $hyperlink->worksheet = $worksheet;
         $hyperlink->coordinate = $coordinate;

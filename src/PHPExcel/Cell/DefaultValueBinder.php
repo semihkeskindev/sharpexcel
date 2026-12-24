@@ -38,7 +38,7 @@ class PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
         if ($pValue === null) {
             return PHPExcel_Cell_DataType::TYPE_NULL;
         }
-        if ($pValue === '') {
+        if ($pValue === '' || is_array($pValue)) {
             return PHPExcel_Cell_DataType::TYPE_STRING;
         }
         if ($pValue instanceof PHPExcel_RichText) {
@@ -54,7 +54,8 @@ class PHPExcel_Cell_DefaultValueBinder implements PHPExcel_Cell_IValueBinder
         if ($pValue[0] === '=' && strlen($pValue) > 1) {
             return PHPExcel_Cell_DataType::TYPE_FORMULA;
         }
-        if (preg_match('/^[+\-]?(?:\d+\.?\d*|\d*\.?\d+)(?:[Ee][\-+]?\d{1,4})?$/D', $pValue)) {
+        // "++" does not give back digits: with "+", long rows of digits that are not a number would take quadratic time.
+        if (preg_match('/^[+\-]?(?:\d++(?:\.\d*+)?|\.\d++)(?:[Ee][\-+]?\d{1,4})?$/D', $pValue)) {
             // "007" and numbers longer than 19 digits would be damaged by converting them to numbers.
             $digits = ltrim($pValue, '+-');
             if (strlen($digits) > 1 && $digits[0] === '0' && $digits[1] !== '.') {
