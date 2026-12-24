@@ -5,13 +5,13 @@ use SharpExcel\Compat\Functions;
 /** Error values and helpers shared by the formula functions. */
 class PHPExcel_Calculation_Functions extends Functions
 {
-    const COMPATIBILITY_EXCEL = 'Excel';
-    const COMPATIBILITY_GNUMERIC = 'Gnumeric';
-    const COMPATIBILITY_OPENOFFICE = 'OpenOfficeCalc';
+    public const COMPATIBILITY_EXCEL = 'Excel';
+    public const COMPATIBILITY_GNUMERIC = 'Gnumeric';
+    public const COMPATIBILITY_OPENOFFICE = 'OpenOfficeCalc';
 
-    const RETURNDATE_PHP_NUMERIC = 'P';
-    const RETURNDATE_PHP_OBJECT = 'O';
-    const RETURNDATE_EXCEL = 'E';
+    public const RETURNDATE_PHP_NUMERIC = 'P';
+    public const RETURNDATE_PHP_OBJECT = 'O';
+    public const RETURNDATE_EXCEL = 'E';
 
     protected const NAMES = ['IS_BLANK' => 'ISBLANK', 'IS_ERR' => 'ISERR', 'IS_ERROR' => 'ISERROR', 'IS_NA' => 'ISNA', 'IS_EVEN' => 'ISEVEN', 'IS_ODD' => 'ISODD',
         'IS_NUMBER' => 'ISNUMBER', 'IS_LOGICAL' => 'ISLOGICAL', 'IS_TEXT' => 'ISTEXT', 'IS_NONTEXT' => 'ISNONTEXT', 'N' => 'N', 'TYPE' => 'TYPE', 'ERROR_TYPE' => 'ERROR.TYPE'];
@@ -75,7 +75,7 @@ class PHPExcel_Calculation_Functions extends Functions
         return '#REF!';
     }
 
-    public static function NULL()
+    public static function null()
     {
         return '#NULL!';
     }

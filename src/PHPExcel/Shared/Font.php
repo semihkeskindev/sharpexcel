@@ -5,13 +5,13 @@ use SharpExcel\Compat\Book;
 /** Font metrics; the engine estimates the width of text. */
 class PHPExcel_Shared_Font
 {
-    const AUTOSIZE_METHOD_APPROX = 'approx';
-    const AUTOSIZE_METHOD_EXACT = 'exact';
+    public const AUTOSIZE_METHOD_APPROX = 'approx';
+    public const AUTOSIZE_METHOD_EXACT = 'exact';
 
-    const CHARSET_ANSI_LATIN = 0x00;
-    const CHARSET_SYSTEM_DEFAULT = 0x01;
-    const CHARSET_SYMBOL = 0x02;
-    const CHARSET_ANSI_TURKISH = 0xA2;
+    public const CHARSET_ANSI_LATIN = 0x00;
+    public const CHARSET_SYSTEM_DEFAULT = 0x01;
+    public const CHARSET_SYMBOL = 0x02;
+    public const CHARSET_ANSI_TURKISH = 0xA2;
 
     /** @var string */
     private static $autoSizeMethod = self::AUTOSIZE_METHOD_APPROX;

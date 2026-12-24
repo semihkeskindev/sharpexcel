@@ -1,0 +1,25 @@
+# Applied with "make format"; the CI uses the clang-format version named in CONTRIBUTING.md.
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++17
+ColumnLimit: 120
+IndentWidth: 4
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+DerivePointerAlignment: false
+PointerAlignment: Left
+IndentPPDirectives: None
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+KeepEmptyLinesAtTheStartOfBlocks: false
+SpacesBeforeTrailingComments: 2
+ConstructorInitializerIndentWidth: 4
+ContinuationIndentWidth: 4
+BinPackArguments: true
+BinPackParameters: true
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign

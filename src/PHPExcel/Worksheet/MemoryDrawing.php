@@ -3,15 +3,15 @@
 /** A picture drawn in memory with GD. */
 class PHPExcel_Worksheet_MemoryDrawing extends PHPExcel_Worksheet_BaseDrawing implements PHPExcel_IComparable
 {
-    const RENDERING_DEFAULT = 'imagepng';
-    const RENDERING_PNG = 'imagepng';
-    const RENDERING_GIF = 'imagegif';
-    const RENDERING_JPEG = 'imagejpeg';
+    public const RENDERING_DEFAULT = 'imagepng';
+    public const RENDERING_PNG = 'imagepng';
+    public const RENDERING_GIF = 'imagegif';
+    public const RENDERING_JPEG = 'imagejpeg';
 
-    const MIMETYPE_DEFAULT = 'image/png';
-    const MIMETYPE_PNG = 'image/png';
-    const MIMETYPE_GIF = 'image/gif';
-    const MIMETYPE_JPEG = 'image/jpeg';
+    public const MIMETYPE_DEFAULT = 'image/png';
+    public const MIMETYPE_PNG = 'image/png';
+    public const MIMETYPE_GIF = 'image/gif';
+    public const MIMETYPE_JPEG = 'image/jpeg';
 
     /** @var resource|GdImage|null */
     private $imageResource;

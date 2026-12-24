@@ -5,9 +5,9 @@ use SharpExcel\Compat\Book;
 /** Formula engine of a workbook. */
 class PHPExcel_Calculation
 {
-    const RETURN_ARRAY_AS_ERROR = 'error';
-    const RETURN_ARRAY_AS_VALUE = 'value';
-    const RETURN_ARRAY_AS_ARRAY = 'array';
+    public const RETURN_ARRAY_AS_ERROR = 'error';
+    public const RETURN_ARRAY_AS_VALUE = 'value';
+    public const RETURN_ARRAY_AS_ARRAY = 'array';
 
     /** @var PHPExcel_Calculation|null */
     private static $shared;

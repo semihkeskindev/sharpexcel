@@ -3,7 +3,7 @@
 /** Text helpers and number separators. */
 class PHPExcel_Shared_String
 {
-    const STRING_REGEXP_FRACTION = '(-?)(\d+)\s+(\d+\/\d+)';
+    public const STRING_REGEXP_FRACTION = '(-?)(\d+)\s+(\d+\/\d+)';
 
     /** @var string|null */
     private static $decimalSeparator;

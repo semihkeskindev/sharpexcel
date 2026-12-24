@@ -3,8 +3,8 @@
 /** Name, categories or values of a series: "Worksheet!$B$2:$B$5" */
 class PHPExcel_Chart_DataSeriesValues
 {
-    const DATASERIES_TYPE_STRING = 'String';
-    const DATASERIES_TYPE_NUMBER = 'Number';
+    public const DATASERIES_TYPE_STRING = 'String';
+    public const DATASERIES_TYPE_NUMBER = 'Number';
 
     /** @var string */
     private $dataType;

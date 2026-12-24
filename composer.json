@@ -13,6 +13,10 @@
         "ext-libxml": "*",
         "ext-mbstring": "*"
     },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5 || ^12.0"
+    },
     "suggest": {
         "ext-sharpexcel": "Required; built and installed with vendor/bin/sharpexcel-install (the source is in the ext directory of this package)",
         "ext-gd": "To add pictures from memory (PHPExcel_Worksheet_MemoryDrawing)",
@@ -26,5 +30,13 @@
         "psr-4": {"SharpExcel\\Compat\\": "src/Compat/"},
         "classmap": ["src/Compat/MissingExtension.php"]
     },
-    "bin": ["bin/sharpexcel-install"]
+    "autoload-dev": {
+        "psr-4": {"SharpExcel\\Tests\\": "tests/"}
+    },
+    "bin": ["bin/sharpexcel-install"],
+    "scripts": {
+        "test": "phpunit",
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix"
+    }
 }

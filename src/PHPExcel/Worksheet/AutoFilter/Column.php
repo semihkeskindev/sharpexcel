@@ -2,13 +2,13 @@
 
 class PHPExcel_Worksheet_AutoFilter_Column
 {
-    const AUTOFILTER_FILTERTYPE_FILTER = 'filters';
-    const AUTOFILTER_FILTERTYPE_CUSTOMFILTER = 'customFilters';
-    const AUTOFILTER_FILTERTYPE_DYNAMICFILTER = 'dynamicFilter';
-    const AUTOFILTER_FILTERTYPE_TOPTENFILTER = 'top10';
+    public const AUTOFILTER_FILTERTYPE_FILTER = 'filters';
+    public const AUTOFILTER_FILTERTYPE_CUSTOMFILTER = 'customFilters';
+    public const AUTOFILTER_FILTERTYPE_DYNAMICFILTER = 'dynamicFilter';
+    public const AUTOFILTER_FILTERTYPE_TOPTENFILTER = 'top10';
 
-    const AUTOFILTER_COLUMN_JOIN_AND = 'and';
-    const AUTOFILTER_COLUMN_JOIN_OR = 'or';
+    public const AUTOFILTER_COLUMN_JOIN_AND = 'and';
+    public const AUTOFILTER_COLUMN_JOIN_OR = 'or';
 
     private const TYPES = [
         self::AUTOFILTER_FILTERTYPE_FILTER, self::AUTOFILTER_FILTERTYPE_CUSTOMFILTER,

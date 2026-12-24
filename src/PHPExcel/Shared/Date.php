@@ -5,8 +5,8 @@ use SharpExcel\Compat\Book;
 /** Excel serial number ↔ date. The serial number is the number of days since 1900-01-01; the time is its fraction. */
 class PHPExcel_Shared_Date
 {
-    const CALENDAR_WINDOWS_1900 = 1900;
-    const CALENDAR_MAC_1904 = 1904;
+    public const CALENDAR_WINDOWS_1900 = 1900;
+    public const CALENDAR_MAC_1904 = 1904;
 
     /** Serial number of 1 January 1970 */
     private const EPOCH = [self::CALENDAR_WINDOWS_1900 => 25569, self::CALENDAR_MAC_1904 => 24107];

@@ -1,0 +1,77 @@
+<?php
+
+namespace SharpExcel\Tests;
+
+use ErrorException;
+use Throwable;
+
+abstract class TestCase extends \PHPUnit\Framework\TestCase
+{
+    /** @var string|null */
+    private $directory;
+
+    /** Warnings, notices and deprecations fail the test in every version of PHPUnit. */
+    protected function setUp(): void
+    {
+        set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
+            if (error_reporting() & $level) {
+                throw new ErrorException($message, 0, $level, $file, $line);
+            }
+
+            return true;
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        restore_error_handler();
+        if ($this->directory !== null) {
+            array_map('unlink', glob($this->directory . '/{,.}[!.]*', GLOB_BRACE) ?: []);
+            rmdir($this->directory);
+            $this->directory = null;
+        }
+    }
+
+    /** A directory of the test's own that is deleted when the test ends. */
+    protected function directory(): string
+    {
+        if ($this->directory === null) {
+            $this->directory = sys_get_temp_dir() . '/sharpexcel-test-' . bin2hex(random_bytes(6));
+            mkdir($this->directory, 0700);
+        }
+
+        return $this->directory;
+    }
+
+    /** Path of a temporary file. */
+    protected function temporary(string $name): string
+    {
+        return $this->directory() . '/' . $name;
+    }
+
+    /** The same value and type, except that 3 is accepted for 3.0 and floats may differ by a rounding error. */
+    protected static function assertValue($expected, $actual, string $message = ''): void
+    {
+        if (is_float($expected) && is_numeric($actual)) {
+            self::assertEqualsWithDelta($expected, (float) $actual, 1e-9 * max(1, abs($expected)), $message);
+        } else {
+            self::assertSame($expected, $actual, $message);
+        }
+    }
+
+    /** The call throws an exception of the given class whose message contains $part. */
+    protected static function assertThrows(string $class, callable $call, string $part = ''): void
+    {
+        try {
+            $call();
+        } catch (Throwable $e) {
+            self::assertInstanceOf($class, $e, $e->getMessage());
+            if ($part !== '') {
+                self::assertStringContainsStringIgnoringCase($part, $e->getMessage());
+            }
+
+            return;
+        }
+        self::fail("Expected $class, but nothing was thrown.");
+    }
+}

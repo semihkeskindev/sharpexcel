@@ -7,9 +7,9 @@ class PHPExcel_Worksheet_SheetView
 {
     use Values;
 
-    const SHEETVIEW_NORMAL = 'normal';
-    const SHEETVIEW_PAGE_LAYOUT = 'pageLayout';
-    const SHEETVIEW_PAGE_BREAK_PREVIEW = 'pageBreakPreview';
+    public const SHEETVIEW_NORMAL = 'normal';
+    public const SHEETVIEW_PAGE_LAYOUT = 'pageLayout';
+    public const SHEETVIEW_PAGE_BREAK_PREVIEW = 'pageBreakPreview';
 
     /** @var array */
     private $values = ['zoomScale' => 100, 'viewMode' => self::SHEETVIEW_NORMAL];

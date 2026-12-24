@@ -81,6 +81,7 @@ abstract class Functions
         }
 
         $text = (string) $value;
+
         // In PHPExcel the text "#N/A" is the error itself: IS_NA('#N/A') → true
         return isset(\PHPExcel_Cell_DataType::getErrorCodes()[$text]) ? $text : '"' . str_replace('"', '""', $text) . '"';
     }

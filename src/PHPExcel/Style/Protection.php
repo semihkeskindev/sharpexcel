@@ -2,9 +2,9 @@
 
 class PHPExcel_Style_Protection extends PHPExcel_Style_Supervisor implements PHPExcel_IComparable
 {
-    const PROTECTION_INHERIT = 'inherit';
-    const PROTECTION_PROTECTED = 'protected';
-    const PROTECTION_UNPROTECTED = 'unprotected';
+    public const PROTECTION_INHERIT = 'inherit';
+    public const PROTECTION_PROTECTED = 'protected';
+    public const PROTECTION_UNPROTECTED = 'unprotected';
 
     protected const BRANCH = ['protection'];
 

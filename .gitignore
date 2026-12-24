@@ -28,5 +28,6 @@
 /ext/tests/*.sh
 /ext/tests/*.php
 
+/build/
 /vendor/
 /composer.lock

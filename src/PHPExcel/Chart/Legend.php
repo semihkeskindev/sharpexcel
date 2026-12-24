@@ -2,18 +2,18 @@
 
 class PHPExcel_Chart_Legend
 {
-    const xlLegendPositionBottom = -4107;
-    const xlLegendPositionCorner = 2;
-    const xlLegendPositionCustom = -4161;
-    const xlLegendPositionLeft = -4131;
-    const xlLegendPositionRight = -4152;
-    const xlLegendPositionTop = -4160;
+    public const xlLegendPositionBottom = -4107;
+    public const xlLegendPositionCorner = 2;
+    public const xlLegendPositionCustom = -4161;
+    public const xlLegendPositionLeft = -4131;
+    public const xlLegendPositionRight = -4152;
+    public const xlLegendPositionTop = -4160;
 
-    const POSITION_RIGHT = 'r';
-    const POSITION_LEFT = 'l';
-    const POSITION_BOTTOM = 'b';
-    const POSITION_TOP = 't';
-    const POSITION_TOPRIGHT = 'tr';
+    public const POSITION_RIGHT = 'r';
+    public const POSITION_LEFT = 'l';
+    public const POSITION_BOTTOM = 'b';
+    public const POSITION_TOP = 't';
+    public const POSITION_TOPRIGHT = 'tr';
 
     private const POSITIONS = [
         self::xlLegendPositionBottom => self::POSITION_BOTTOM, self::xlLegendPositionCorner => self::POSITION_TOPRIGHT,

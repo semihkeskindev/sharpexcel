@@ -10,7 +10,7 @@ class PHPExcel_Cell
 {
     use \SharpExcel\Compat\NotSerializable;
 
-    const DEFAULT_RANGE = 'A1:A1';
+    public const DEFAULT_RANGE = 'A1:A1';
 
     /** @var PHPExcel_Cell_IValueBinder|null */
     private static $valueBinder;
