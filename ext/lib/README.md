@@ -189,6 +189,6 @@ To measure on your own machine: `build/examples/benchmark 100000`
 - The same files were written again and compared with the originals using openpyxl and xlrd: no value was lost in 3.3 million cells.
 - The xlsx parts produced were validated against the ISO/IEC 29500 schema; the output was opened with LibreOffice, openpyxl, xlrd and PhpSpreadsheet.
 - Each of the 456 functions was tried with more than a hundred kinds of values (40 million calculations, 1.7 million of them under the sanitizers), and 800,000 random dependency tables were compared with a plain calculator.
-- Damaged files, formulas and format codes were fuzzed with libFuzzer for more than 2 hours; it finds nothing in the final version.
+- Damaged files, formulas and format codes were fuzzed with libFuzzer for more than 3 hours; it finds nothing in the final version.
 
 **Not tested:** Microsoft Excel itself. When you first use it, open the output in your own version of Excel and check it.

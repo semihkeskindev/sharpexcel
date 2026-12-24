@@ -29,7 +29,7 @@ The assumption is that Excel files, cell text, formulas and file paths may come 
 
 Unless stated otherwise, the tests ran on builds with sanitizers that detect memory errors and undefined behavior (AddressSanitizer, UBSan, LeakSanitizer). None of them reports anything for the final version.
 
-- **Damaged files:** more than 2 hours of libFuzzer in total; xlsx and ods parts, xls records, csv, zip, number formats and formulas were damaged, read, calculated and written again.
+- **Damaged files:** more than 3 hours of libFuzzer in total; xlsx and ods parts, xls records, csv, zip, number formats and formulas were damaged, read, calculated and written again.
 - **Formula functions:** each of the 456 functions was tried with more than a hundred kinds of values and nested 199 levels deep: 40 million calculations, 1.7 million of them under the sanitizers. The same functions were also run on ranges of tens of thousands of rows.
 - **Dependencies:** 800,000 random tables with loops, broken cells and `INDIRECT` were compared with a plain calculator that stores nothing.
 - **Interface of the extension:** all methods were called 840,000 times with random and invalid values, also from callbacks and with arrays that contain themselves (PHP 8.4 and thread-safe 8.6).
@@ -62,11 +62,14 @@ The tests brought the following to light during development. All of it was fixed
 - **Formulas that crashed the process:** `=1+1+...` with 20,000 terms, 100 `INDIRECT` cells calling each other, or nested names in a thread with a small stack overflowed the stack.
 - **Files that used up memory:** a chain of `=A1&A1` in which every cell doubles the previous one, shared formulas and strings copied for every cell, the same zip part expanded many times, a repeated column definition with `max="16384"`.
 - **Input that kept the CPU busy:** functions that went into an endless loop with a single-cell formula (`ACCRINTM`, `PRICEMAT`, `CUMIPMT`, `VDB`, `LCM`, `BINOM.INV`...), long columns with a broken first cell (22 seconds for 8,000 rows), quadratic wildcard searches and lists of merges, names and comments, hash collisions.
+- **A workbook changed from inside its own calculation:** in the C++ library, a custom function that deleted cells left the engine working with freed memory. The calculation is now given up. (In PHP, such changes were always refused with an exception.)
 - **Injection into HTML and XML:** HTML injection through picture extensions, font names and the language attribute; the DOCTYPE of a theme copied into the new file.
 
 The same tests also found bugs unrelated to security, which were fixed as well:
 
 - Lookups with an empty last argument, such as `=VLOOKUP(x,A:B,2,)` and `=MATCH(x,A:A,)`, did an approximate search instead of an exact one and **could return the wrong row**.
+- `VLOOKUP`, `HLOOKUP`, `MATCH` and `XLOOKUP` in ranges of more than 16 cells gave `#VALUE!` instead of `#N/A` when the value was missing, so that `IFNA` did not catch it.
+- Files written as ods lost repeated spaces, and some number formats came back differently (`# ?/8`, `000-00-0000`, `0.##`).
 - In files with the 1904 calendar (old Mac files), date functions such as `WORKDAY`, `WEEKNUM` and `EDATE` gave the wrong day.
 - A `toArray()` call for 17 billion cells killed the PHP process; now it throws an exception that can be caught.
 - A PHP-FPM worker that opened a large file did not give back hundreds of MB of memory after the request.

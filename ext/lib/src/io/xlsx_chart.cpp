@@ -510,6 +510,7 @@ bool readChart(std::string_view xml, Chart& chart) {
             Plot& plot = plots.back();
             ChartSeries s;
             std::optional<Color> markerColor;
+            bool hidden = false;  // the line between the points
             const int depth = r.depth();
             while (r.nextChild(depth)) {
                 if (r.name() == "tx") s.name = readTextOrReference(r);
@@ -533,12 +534,13 @@ bool readChart(std::string_view xml, Chart& chart) {
                         r.skip();
                     }
                 } else if (r.name() == "spPr") {
-                    plot.noLine |= readShape(r, s.color);
+                    hidden = readShape(r, s.color);
+                    plot.noLine |= hidden;
                 } else {
                     r.skip();
                 }
             }
-            if (!s.color) s.color = markerColor;  // a scatter chart without lines
+            if (!s.color && hidden) s.color = markerColor;  // only the points are visible
             plot.series.push_back(chart.series.size());
             chart.series.push_back(std::move(s));
         }

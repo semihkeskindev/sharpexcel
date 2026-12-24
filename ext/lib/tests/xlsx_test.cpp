@@ -317,6 +317,17 @@ TEST(xlsx_charts) {
             .load();
     CHECK(labels->getSheet(0).getCharts().at(0).showValues && labels->getSheet(0).getCharts().at(0).showPercent);
     EQUAL(labels->getSheet(0).getCharts().at(0).series.at(0).name, "A name");  // as LibreOffice writes it
+    // The color of the points is that of the series only if there is nothing else to see.
+    const std::string scatter = "xl/charts/chart" + std::to_string(static_cast<int>(ChartType::Scatter) + 1) + ".xml";
+    CHECK(Package(package)
+              .replace(scatter, "<a:noFill/>", "")
+              .replace(scatter, "<a:noFill/>", "")
+              .load()
+              ->getSheet(0)
+              .getCharts()
+              .at(static_cast<std::size_t>(ChartType::Scatter))
+              .series.at(1)
+              .color == std::nullopt);
     const auto unknown = Package(package)
                              .replace(part, "<c:barChart>", "<c:bubbleChart>")
                              .replace(part, "</c:barChart>", "</c:bubbleChart>")
