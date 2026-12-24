@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <string>
 
 #if defined(__linux__) || defined(__GLIBC__)
 #include <malloc.h>
@@ -86,8 +87,7 @@ void release(void* p) noexcept {
 
 }  // namespace
 
-// These definitions only affect the extension's own code: sharpexcel.map hides them from the outside of the
-// .so.
+// These definitions only affect the extension's own code: config.m4 has the linker export nothing but get_module.
 void* operator new(std::size_t size) { return allocate(size); }
 void* operator new[](std::size_t size) { return allocate(size); }
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
@@ -104,6 +104,12 @@ void operator delete(void* p, std::size_t) noexcept { release(p); }
 void operator delete[](void* p, std::size_t) noexcept { release(p); }
 void operator delete(void* p, const std::nothrow_t&) noexcept { release(p); }
 void operator delete[](void* p, const std::nothrow_t&) noexcept { release(p); }
+
+#ifdef _LIBCPP_VERSION
+// libc++ (macOS, FreeBSD) has the members of std::string compiled into its own library, where they do not use the
+// operators above. This compiles them into the extension.
+template class std::basic_string<char>;
+#endif
 
 namespace sharpexcel_php {
 

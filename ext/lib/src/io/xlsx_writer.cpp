@@ -416,9 +416,9 @@ public:
     }
 
 private:
-    void part(const std::string& name, std::string_view data, std::string type) {
+    void part(const std::string& name, std::string_view data, std::string_view type) {
         zip_.add(name, data);
-        types_.emplace_back("/" + name, std::move(type));
+        types_.emplace_back("/" + name, type);
     }
 
     std::string contentTypes() const {
@@ -1188,26 +1188,35 @@ private:
     void definedNames(xml::Writer& w) const {
         struct Entry {
             std::string name, formula, comment;
-            int scope;
-            bool hidden;
+            int scope = -1;
+            bool hidden = false;
         };
         std::vector<Entry> entries;
+        const auto add = [&entries](
+                             std::string_view name, std::string formula, int scope, bool hidden = false) -> Entry& {
+            Entry& e = entries.emplace_back();
+            e.name = name;
+            e.formula = std::move(formula);
+            e.scope = scope;
+            e.hidden = hidden;
+            return e;
+        };
         for (const DefinedName& n : workbook_.getDefinedNames())
-            entries.push_back({n.name, isLinked(n.formula) ? formula::addFunctionPrefixes(n.formula) : "#REF!",
-                n.comment, n.scope ? static_cast<int>(workbook_.getIndex(*n.scope)) : -1, n.hidden});
+            add(n.name, isLinked(n.formula) ? formula::addFunctionPrefixes(n.formula) : "#REF!",
+                n.scope ? static_cast<int>(workbook_.getIndex(*n.scope)) : -1, n.hidden)
+                .comment = n.comment;
         for (std::size_t i = 0; i < workbook_.getSheetCount(); ++i) {
             const Worksheet& sheet = workbook_.getSheet(i);
             const std::string prefix = quoteSheetName(sheet.getTitle()) + "!";
             const int scope = static_cast<int>(i);
             if (sheet.getAutoFilter())
-                entries.push_back(
-                    {"_xlnm._FilterDatabase", prefix + sheet.getAutoFilter()->range.toAbsolute(), "", scope, true});
+                add("_xlnm._FilterDatabase", prefix + sheet.getAutoFilter()->range.toAbsolute(), scope, true);
             const PageSetup& p = sheet.getPageSetup();
             if (!p.printArea.empty()) {
                 std::string areas;
                 for (const CellRange& range : p.printArea)
                     areas += (areas.empty() ? "" : ",") + prefix + range.toAbsolute();
-                entries.push_back({"_xlnm.Print_Area", areas, "", scope, false});
+                add("_xlnm.Print_Area", std::move(areas), scope);
             }
             if (p.repeatRows || p.repeatColumns) {
                 std::string titles;
@@ -1217,7 +1226,7 @@ private:
                 if (p.repeatRows)
                     titles += (titles.empty() ? "" : ",") + prefix +
                         CellRange(1, p.repeatRows->first, kMaxColumn, p.repeatRows->second).toAbsolute();
-                entries.push_back({"_xlnm.Print_Titles", titles, "", scope, false});
+                add("_xlnm.Print_Titles", std::move(titles), scope);
             }
         }
         if (entries.empty()) return;

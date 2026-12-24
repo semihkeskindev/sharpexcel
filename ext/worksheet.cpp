@@ -791,16 +791,20 @@ ZEND_METHOD(SharpExcel_Worksheet, insertRows) {
     SHARPEXCEL_SHEET;
     zend_long before, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &before, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change,
-        [&] { resolve(object).insertNewRowBefore(rowIn(before), numberIn(count, kMaxRow, "Row count")); });
+    run(return_value, owner, Use::Change, [&] {
+        const auto at = rowIn(before);
+        resolve(object).insertNewRowBefore(at, numberIn(count, kMaxRow, "Row count"));
+    });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, removeRows) {
     SHARPEXCEL_SHEET;
     zend_long first, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &first, &count) == FAILURE) return;
-    run(return_value, owner, Use::Change,
-        [&] { resolve(object).removeRow(rowIn(first), numberIn(count, kMaxRow, "Row count")); });
+    run(return_value, owner, Use::Change, [&] {
+        const auto at = rowIn(first);
+        resolve(object).removeRow(at, numberIn(count, kMaxRow, "Row count"));
+    });
 }
 
 ZEND_METHOD(SharpExcel_Worksheet, insertColumns) {
@@ -808,8 +812,8 @@ ZEND_METHOD(SharpExcel_Worksheet, insertColumns) {
     zend_long before, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &before, &count) == FAILURE) return;
     run(return_value, owner, Use::Change, [&] {
-        resolve(object).insertNewColumnBefore(
-            columnLetter(columnIn(before)), numberIn(count, kMaxColumn, "Column count"));
+        const std::string at = columnLetter(columnIn(before));
+        resolve(object).insertNewColumnBefore(at, numberIn(count, kMaxColumn, "Column count"));
     });
 }
 
@@ -818,6 +822,7 @@ ZEND_METHOD(SharpExcel_Worksheet, removeColumns) {
     zend_long first, count = 1;
     if (zend_parse_parameters(ZEND_NUM_ARGS(), "l|l", &first, &count) == FAILURE) return;
     run(return_value, owner, Use::Change, [&] {
-        resolve(object).removeColumn(columnLetter(columnIn(first)), numberIn(count, kMaxColumn, "Column count"));
+        const std::string at = columnLetter(columnIn(first));
+        resolve(object).removeColumn(at, numberIn(count, kMaxColumn, "Column count"));
     });
 }

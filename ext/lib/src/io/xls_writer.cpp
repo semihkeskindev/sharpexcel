@@ -222,10 +222,12 @@ public:
             offset += sheets[i].size();
         }
         for (const std::string& s : sheets) globals += s;
-        return ole::write({{"Workbook", std::move(globals)}, {"\x05SummaryInformation", summary()},
-            {"\x05"
-             "DocumentSummaryInformation",
-                documentSummary()}});
+        // Not an initializer list: GCC before 12 leaks the finished elements if a later one throws.
+        std::vector<std::pair<std::string, std::string>> streams;
+        streams.emplace_back("Workbook", std::move(globals));
+        streams.emplace_back("\x05SummaryInformation", summary());
+        streams.emplace_back(std::string(1, '\x05') + "DocumentSummaryInformation", documentSummary());
+        return ole::write(std::move(streams));
     }
 
 private:
@@ -1044,7 +1046,7 @@ private:
 
     struct Picture {
         std::string blip;
-        unsigned type;  ///< 5 JPEG, 6 PNG, 7 DIB
+        unsigned type = 0;  ///< 5 JPEG, 6 PNG, 7 DIB
         unsigned references = 1;
         std::string id;
     };
@@ -1068,7 +1070,10 @@ private:
             return 0;
         }
         pictureIndex_.emplace(id, pictures_.size());
-        pictures_.push_back({escher(0, instance, record, id + "\xFF" + std::string(data)), type, 1, id});
+        Picture& added = pictures_.emplace_back();
+        added.blip = escher(0, instance, record, id + "\xFF" + std::string(data));
+        added.type = type;
+        added.id = id;
         return static_cast<unsigned>(pictures_.size());
     }
 

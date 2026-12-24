@@ -6,15 +6,21 @@ PHP_ARG_ENABLE([sharpexcel],
   [no])
 
 dnl SHARPEXCEL_TRY_FLAG(flag, variable [, link]): adds the flag to the variable if the compiler supports it.
+AC_DEFUN([SHARPEXCEL_PROGRAM],
+  [AC_LANG_SOURCE([[extern "C" int get_module() { return 0; } int main() { return get_module(); }]])])
 AC_DEFUN([SHARPEXCEL_TRY_FLAG], [
   AC_MSG_CHECKING([whether $CXX accepts $1])
   AC_LANG_PUSH([C++])
   sharpexcel_saved_flags="$CXXFLAGS"
   sharpexcel_saved_ldflags="$LDFLAGS"
   ifelse([$3], [link], [LDFLAGS="$LDFLAGS $1"], [CXXFLAGS="$CXXFLAGS -Werror $1"])
-  AC_LINK_IFELSE([AC_LANG_SOURCE([[extern "C" int get_module() { return 0; } int main() { return get_module(); }]])],
-    [$2="$$2 $1"; AC_MSG_RESULT([yes])],
-    [AC_MSG_RESULT([no])])
+  dnl Both, because Clang can accept a flag when linking and refuse it when compiling.
+  sharpexcel_accepted=no
+  AC_COMPILE_IFELSE([SHARPEXCEL_PROGRAM], [AC_LINK_IFELSE([SHARPEXCEL_PROGRAM], [sharpexcel_accepted=yes])])
+  AC_MSG_RESULT([$sharpexcel_accepted])
+  if test "$sharpexcel_accepted" = "yes"; then
+    $2="$$2 $1"
+  fi
   CXXFLAGS="$sharpexcel_saved_flags"
   LDFLAGS="$sharpexcel_saved_ldflags"
   AC_LANG_POP([C++])
@@ -50,13 +56,18 @@ if test "$PHP_SHARPEXCEL" != "no"; then
   AC_LANG_POP([C++])
 
   dnl Compile templates inside the extension, so that their allocations count towards memory_limit.
-  SHARPEXCEL_FLAGS="-std=c++17 -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -D_GLIBCXX_EXTERN_TEMPLATE=0 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_DISABLE_EXTERN_TEMPLATE -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST"
+  SHARPEXCEL_FLAGS="-std=c++17 -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -D_GLIBCXX_EXTERN_TEMPLATE=0 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST"
   dnl Leave out unneeded code and symbols that could stay undefined in a shared library.
   for flag in -fvisibility=hidden -fvisibility-inlines-hidden -fno-gnu-unique -ffunction-sections -fdata-sections -fno-strict-overflow; do
     SHARPEXCEL_TRY_FLAG([$flag], [SHARPEXCEL_FLAGS])
   done
-  dnl Hardening
-  for flag in -fstack-protector-strong -fstack-clash-protection -fcf-protection -mbranch-protection=standard; do
+  dnl Hardening. The unwinder of macOS does not understand signed return addresses: exceptions would end the process.
+  sharpexcel_hardening="-fstack-protector-strong -fstack-clash-protection -fcf-protection"
+  case $host_os in
+    darwin*) ;;
+    *) sharpexcel_hardening="$sharpexcel_hardening -mbranch-protection=standard" ;;
+  esac
+  for flag in $sharpexcel_hardening; do
     SHARPEXCEL_TRY_FLAG([$flag], [SHARPEXCEL_FLAGS])
   done
   case " $CFLAGS $CXXFLAGS $CPPFLAGS " in
@@ -75,12 +86,26 @@ if test "$PHP_SHARPEXCEL" != "no"; then
     done
   done
 
-  PHP_ADD_LIBRARY(stdc++, 1, SHARPEXCEL_SHARED_LIBADD)
+  dnl Exceptions do not work if the standard library of another compiler is linked as well.
+  AC_LANG_PUSH([C++])
+  AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
+    #include <string>
+    #ifndef _LIBCPP_VERSION
+    #error not libc++
+    #endif
+  ]])],
+    [PHP_ADD_LIBRARY(c++, 1, SHARPEXCEL_SHARED_LIBADD)],
+    [PHP_ADD_LIBRARY(stdc++, 1, SHARPEXCEL_SHARED_LIBADD)])
+  AC_LANG_POP([C++])
   SHARPEXCEL_SHARED_LIBADD="$SHARPEXCEL_SHARED_LIBADD $SHARPEXCEL_LINK"
   if test "$ext_shared" = "yes"; then
     dnl Only get_module is exported; internal definitions such as operator new do not affect other extensions.
     SHARPEXCEL_EXPORTS=
-    SHARPEXCEL_TRY_FLAG([-Wl,--version-script=$sharpexcel_srcdir/sharpexcel.map], [SHARPEXCEL_EXPORTS], [link])
+    case $host_os in
+      darwin*) sharpexcel_exports="-Wl,-exported_symbol,_get_module" ;;
+      *) sharpexcel_exports="-Wl,--version-script=$sharpexcel_srcdir/sharpexcel.map" ;;
+    esac
+    SHARPEXCEL_TRY_FLAG([$sharpexcel_exports], [SHARPEXCEL_EXPORTS], [link])
     SHARPEXCEL_SHARED_LIBADD="$SHARPEXCEL_SHARED_LIBADD $SHARPEXCEL_EXPORTS"
   fi
   PHP_SUBST(SHARPEXCEL_SHARED_LIBADD)

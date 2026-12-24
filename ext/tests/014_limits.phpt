@@ -60,7 +60,7 @@ no error
 SharpExcel\Exception: Inserting would push cells off the sheet
 SharpExcel\Exception: Row out of range: 0
 SharpExcel\Exception: Column count out of range: -5
-SharpExcel\Exception: Row count out of range: 9223372036854775807
+SharpExcel\Exception: Row out of range: 9223372036854775807
 SharpExcel\Exception: Row out of range: 0
 SharpExcel\Exception: Style index out of range: 999999
 SharpExcel\Exception: Index out of range: -1
