@@ -10,4 +10,7 @@ namespace sharpexcel::ods {
 std::string toOpenFormula(std::string_view formula);
 std::string fromOpenFormula(std::string_view formula);
 
+/// The condition that LibreOffice writes for a number format with one section for numbers and one for text.
+inline constexpr std::string_view kEveryNumber = "value()<=1.7976931348623157E+308";
+
 }  // namespace sharpexcel::ods

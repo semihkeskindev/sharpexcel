@@ -108,7 +108,9 @@ std::string importReference(std::string_view body) {
     r.last = r.first;
     if (colon != std::string_view::npos) {
         if (!formula::parseCellRef(cell2, r.last)) return "#REF!";
-        r.isRange = true;
+        if ((r.first.row == 0) != (r.last.row == 0) || (r.first.column == 0) != (r.last.column == 0)) return "#REF!";
+        // A cell on several sheets is written as a range.
+        r.isRange = r.lastSheet.empty() || r.first.row != r.last.row || r.first.column != r.last.column;
         if (r.first.row == 1 && r.last.row == kMaxRow) r.first.row = r.last.row = 0;
         else if (r.first.column == 1 && r.last.column == kMaxColumn) r.first.column = r.last.column = 0;
     }
@@ -198,6 +200,7 @@ std::string fromOpenFormula(std::string_view s) {
                 ++end;
             const std::string word(s.substr(i, end - i));
             out += end < s.size() && s[end] == '(' ? importName(word) : word;
+            if ((word == "TRUE" || word == "FALSE") && s.substr(end, 2) == "()") end += 2;  // a constant in Excel
             i = end;
         } else {
             if (c == '{') ++braces;

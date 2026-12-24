@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kHu;
-constexpr Locale kHu = {"hu", 0x040E, ",", "\u00A0", "\\;", "Ft",
+constexpr Locale kHu = {"hu", 0x040E, "HU", ",", "\u00A0", "\\;", "Ft",
     {"január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október",
         "november", "december"},
     {"jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."},

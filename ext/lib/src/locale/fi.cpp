@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kFi;
-constexpr Locale kFi = {"fi", 0x040B, ",", "\u00A0", "\\;", "",
+constexpr Locale kFi = {"fi", 0x040B, "FI", ",", "\u00A0", "\\;", "",
     {"tammikuu", "helmikuu", "maaliskuu", "huhtikuu", "toukokuu", "kesäkuu", "heinäkuu", "elokuu", "syyskuu", "lokakuu",
         "marraskuu", "joulukuu"},
     {"tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu"},

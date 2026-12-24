@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kPl;
-constexpr Locale kPl = {"pl", 0x0415, ",", "\u00A0", "\\;", "zł",
+constexpr Locale kPl = {"pl", 0x0415, "PL", ",", "\u00A0", "\\;", "zł",
     {"styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik",
         "listopad", "grudzień"},
     {"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"},

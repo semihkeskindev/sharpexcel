@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kDa;
-constexpr Locale kDa = {"da", 0x0406, ",", ".", "\\;", "kr.",
+constexpr Locale kDa = {"da", 0x0406, "DK", ",", ".", "\\;", "kr.",
     {"januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november",
         "december"},
     {"jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"},

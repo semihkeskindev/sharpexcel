@@ -332,6 +332,35 @@ std::shared_ptr<const Format> parseFormat(std::string_view code) {
     return format;
 }
 
+FractionParts fractionParts(const Section& section) {
+    constexpr std::size_t kMaxDigits = 9;
+    const std::vector<Token>& tokens = section.tokens;
+    FractionParts parts;
+    while (parts.slash < tokens.size() && tokens[parts.slash].type != T::Slash) ++parts.slash;
+    // Numerator: the unbroken run of digits right before the fraction bar.
+    parts.numerator = parts.slash;
+    while (parts.numerator > 0 && isDigitToken(tokens[parts.numerator - 1].type)) --parts.numerator;
+    for (std::size_t i = 0; i < parts.numerator; ++i) parts.hasInteger |= isDigitToken(tokens[i].type);
+    // Denominator: either digit placeholders or a fixed number, as in "# ?/8".
+    parts.end = parts.slash + 1;
+    while (parts.end < tokens.size() && isDigitToken(tokens[parts.end].type)) ++parts.slots, ++parts.end;
+    if (parts.slots > 0 || parts.end >= tokens.size() || tokens[parts.end].type != T::Literal) return parts;
+    const std::string& literal = tokens[parts.end].text;
+    std::size_t n = 0;
+    while (n < std::min(literal.size(), kMaxDigits) && text::isDigit(literal[n])) ++n;
+    if (n == 0) return parts;
+    parts.fixed = literal.substr(0, n);
+    parts.rest = literal.substr(n);
+    ++parts.end;
+    // "?/100": the zeros were parsed as placeholders.
+    while (parts.end < tokens.size() && tokens[parts.end].type == T::Zero && parts.rest.empty() &&
+        parts.fixed.size() < kMaxDigits) {
+        parts.fixed += '0';
+        ++parts.end;
+    }
+    return parts;
+}
+
 }  // namespace format
 
 namespace NumberFormat {
@@ -525,53 +554,26 @@ std::string scientificText(const Section& section, double value, const FormatOpt
 
 std::string fractionText(const Section& section, double value) {
     const std::vector<Token>& tokens = section.tokens;
-    const std::size_t slash = findToken(tokens, T::Slash, 0, tokens.size());
-    // Numerator: the unbroken run of digits right before the fraction bar.
-    std::size_t numeratorAt = slash;
-    while (numeratorAt > 0 && isDigitToken(tokens[numeratorAt - 1].type)) --numeratorAt;
-    const bool hasInteger = countDigits(tokens, 0, numeratorAt) > 0;
-    // Denominator: either digit placeholders or a fixed number, as in "# ?/8".
-    std::size_t denominatorEnd = slash + 1;
-    int slots = 0;
-    long fixed = 0;
-    std::string fixedText;
-    while (denominatorEnd < tokens.size() && isDigitToken(tokens[denominatorEnd].type)) ++slots, ++denominatorEnd;
-    std::string afterFixed;
-    if (denominatorEnd < tokens.size() && tokens[denominatorEnd].type == T::Literal) {
-        const std::string& literal = tokens[denominatorEnd].text;
-        std::size_t n = 0;
-        while (n < literal.size() && text::isDigit(literal[n])) ++n;
-        if (n > 0 && slots == 0) {
-            fixedText = literal.substr(0, n);
-            afterFixed = literal.substr(n);
-            ++denominatorEnd;
-            // "?/100": the zeros were parsed as placeholders.
-            while (denominatorEnd < tokens.size() && tokens[denominatorEnd].type == T::Zero && afterFixed.empty()) {
-                fixedText += '0';
-                ++denominatorEnd;
-            }
-            fixed = std::strtol(fixedText.c_str(), nullptr, 10);
-        }
-    }
+    const FractionParts parts = fractionParts(section);
+    const bool hasInteger = parts.hasInteger;
+    const int slots = parts.slots;
+    const auto fixed = static_cast<double>(text::parseInteger(parts.fixed).value_or(0));
 
     double whole = hasInteger ? std::floor(value) : 0;
     const double rest = value - whole;
-    long bestN = 0, bestD = 1;
+    // Whole numbers; without an integer part the numerator can be larger than any integer type.
+    double bestN = 0, bestD = 1;
     if (fixed > 0) {
         bestD = fixed;
-        bestN = std::lround(rest * static_cast<double>(fixed));
+        bestN = std::round(rest * fixed);
     } else {
         // The last convergent of the continued fraction whose denominator fits the placeholders (as Excel
         // does).
-        long limit = 1;
-        for (int i = 0; i < std::min(slots, 7); ++i) limit *= 10;
-        long p0 = 0, q0 = 1, p1 = 1, q1 = 0;
-        double x = rest;
+        const double limit = std::pow(10, std::clamp(slots, 1, 7));
+        double p0 = 0, q0 = 1, p1 = 1, q1 = 0, x = rest;
         for (int step = 0; step < 32; ++step) {
             const double a = std::floor(x);
-            if (a > 1e8) break;
-            const long p2 = static_cast<long>(a) * p1 + p0;
-            const long q2 = static_cast<long>(a) * q1 + q0;
+            const double p2 = a * p1 + p0, q2 = a * q1 + q0;
             if (q2 >= limit) break;
             p0 = p1, q0 = q1, p1 = p2, q1 = q2;
             if (x - a < 5e-8) break;
@@ -579,9 +581,9 @@ std::string fractionText(const Section& section, double value) {
         }
         bestN = p1;
         bestD = q1;
-        if (bestD == 1 && bestN == 0 && limit > 2 && rest * static_cast<double>(limit - 1) >= 0.5) {
+        if (bestD == 1 && bestN == 0 && rest * (limit - 1) >= 0.5) {
             bestN = 1;  // the nearest unit fraction for values such as 0.1 with "# ?/?"
-            bestD = std::min(limit - 1, std::lround(1 / rest));
+            bestD = std::min(limit - 1, std::round(1 / rest));
         }
     }
     if (hasInteger && bestN == bestD) {
@@ -591,25 +593,25 @@ std::string fractionText(const Section& section, double value) {
 
     std::string out;
     FormatOptions plain;
-    placeInteger(tokens, 0, numeratorAt, whole == 0 ? "" : text::numberToString(whole), section.grouping, plain, out);
+    placeInteger(tokens, 0, parts.numerator, whole == 0 ? "" : text::numberToString(whole), section.grouping, plain, out);
     const bool blank = hasInteger && bestN == 0;
     if (blank && whole == 0 && (out.empty() || out.find_first_not_of(' ') == std::string::npos)) out = "0" + out;
-    const std::string numerator = blank ? "" : std::to_string(bestN);
-    const std::string denominator = blank ? "" : (fixed > 0 ? fixedText : std::to_string(bestD));
-    const auto width = static_cast<int>(slash - numeratorAt);
+    const std::string numerator = blank ? "" : text::numberToString(bestN);
+    const std::string denominator = blank ? "" : fixed > 0 ? parts.fixed : text::numberToString(bestD);
+    const auto width = static_cast<int>(parts.slash - parts.numerator);
     for (int i = static_cast<int>(numerator.size()); i < width; ++i) {
-        const T type = tokens[numeratorAt + static_cast<std::size_t>(i) - numerator.size()].type;
+        const T type = tokens[parts.numerator + static_cast<std::size_t>(i) - numerator.size()].type;
         out += blank || type == T::Question ? " " : type == T::Zero ? "0" : "";
     }
     out += numerator;
     out += blank ? " " : "/";
-    const auto missing = std::max(0, (fixed > 0 ? static_cast<int>(fixedText.size()) : slots) - static_cast<int>(denominator.size()));
-    const bool zeros = !blank && slots > 0 && tokens[denominatorEnd - static_cast<std::size_t>(slots)].type == T::Zero;
+    const auto missing = std::max(0, (fixed > 0 ? static_cast<int>(parts.fixed.size()) : slots) - static_cast<int>(denominator.size()));
+    const bool zeros = !blank && slots > 0 && tokens[parts.slash + 1].type == T::Zero;
     if (zeros) out.append(static_cast<std::size_t>(missing), '0');
     out += denominator;
     if (!zeros) out.append(static_cast<std::size_t>(missing), ' ');
-    out += afterFixed;
-    for (std::size_t i = denominatorEnd; i < tokens.size(); ++i) out += tokens[i].text;
+    out += parts.rest;
+    for (std::size_t i = parts.end; i < tokens.size(); ++i) out += tokens[i].text;
     return out;
 }
 
@@ -724,7 +726,8 @@ Result formatNumber(double value, std::string_view code, const FormatOptions& op
     const std::vector<Section>& all = format->sections;
     // The last section, if it is for text only (@), is ignored for numbers.
     std::size_t count = std::min<std::size_t>(all.size(), 3);
-    if (count > 1 && all[count - 1].kind == Kind::Text) --count;
+    if (all[count - 1].kind == Kind::Text) --count;
+    if (count == 0) return {generalText(value, options), std::nullopt};
 
     std::size_t index = 0;
     const bool conditional = !all[0].condition.empty() || (count > 1 && !all[1].condition.empty());

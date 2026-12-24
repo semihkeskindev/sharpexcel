@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kNl;
-constexpr Locale kNl = {"nl", 0x0413, ",", ".", "\\;", "",
+constexpr Locale kNl = {"nl", 0x0413, "NL", ",", ".", "\\;", "",
     {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november",
         "december"},
     {"jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"},

@@ -8,6 +8,7 @@
 #include "io/common.hpp"
 #include "io/layout.hpp"
 #include "io/ods_formula.hpp"
+#include "locale/locale.hpp"
 #include "sharpexcel/datetime.hpp"
 #include "sharpexcel/error.hpp"
 #include "sharpexcel/io.hpp"
@@ -96,43 +97,48 @@ private:
         const std::string name = "N" + std::to_string(dataStyles_.size() + 100);
         const auto format = format::parseFormat(code);
         std::vector<const format::Section*> numeric;
+        const format::Section* textual = nullptr;
         for (const format::Section& s : format->sections) {
-            if (s.kind != format::Kind::Text || format->sections.size() == 1) numeric.push_back(&s);
+            if (s.kind == format::Kind::Text || numeric.size() == 3) textual = &s;
+            else numeric.push_back(&s);
         }
-        if (numeric.size() > 3) numeric.resize(3);
-        if (numeric.empty()) numeric.push_back(&format->sections.front());
-        // The last section is the main style; the earlier ones are attached to it with a condition (style:map).
+        // The section for text is the main style, or else the last one for numbers; the others are attached to it
+        // with a condition (style:map).
+        const std::size_t mapped = textual ? numeric.size() : numeric.size() - 1;
         std::vector<std::pair<std::string, std::string>> maps;
-        for (std::size_t i = 0; i + 1 < numeric.size(); ++i) {
+        for (std::size_t i = 0; i < mapped; ++i) {
             const std::string part = name + "P" + std::to_string(i);
-            section(part, *numeric[i], {});
+            section(part, *numeric[i], {}, false);
             std::string condition;
             if (!numeric[i]->condition.empty())
                 condition = "value()" + text::replaceAll(numeric[i]->condition, "<>", "!=") +
                     text::numberToString(numeric[i]->limit);
+            else if (numeric.size() == 1) condition = ods::kEveryNumber;
             else if (i == 0) condition = numeric.size() == 2 ? "value()>=0" : "value()>0";
-            else condition = "value()<0";
+            else condition = i == 1 ? "value()<0" : "value()=0";
             maps.emplace_back(condition, part);
         }
-        section(name, *numeric.back(), maps);
+        section(name, textual ? *textual : *numeric.back(), maps, textual != nullptr);
         dataStyles_.emplace(code, name);
         return name;
     }
 
     void section(const std::string& name, const format::Section& s,
-        const std::vector<std::pair<std::string, std::string>>& maps) {
+        const std::vector<std::pair<std::string, std::string>>& maps, bool forText) {
         using format::Kind;
         using format::T;
         xml::Writer& w = styles_;
         const std::string_view element = s.kind == Kind::Date ? (hasDate(s) ? "number:date-style" : "number:time-style")
-            : s.kind == Kind::Text                            ? "number:text-style"
+            : forText                                         ? "number:text-style"
             : s.percent > 0                                   ? "number:percentage-style"
                                                               : "number:number-style";
         w.open(element).attr("style:name", name);
-        if (!s.language.empty()) {
-            const std::size_t dash = s.language.find('-');
-            w.attr("number:language", s.language.substr(0, dash));
-            if (dash != std::string::npos) w.attr("number:country", text::asciiUpper(s.language.substr(dash + 1)));
+        // The language is that of the names of months and days; in "[$€-407]" it does not change the numbers.
+        const detail::Locale* locale = s.kind == Kind::Date ? detail::findLocale(s.language) : nullptr;
+        if (locale) {
+            // LibreOffice ignores a language without a country.
+            w.attr("number:language", locale->code.substr(0, locale->code.find('-')))
+                .attr("number:country", locale->country);
         }
         bool elapsed = false;
         for (const format::Token& t : s.tokens) elapsed |= t.type >= T::ElapsedHour;
@@ -141,6 +147,9 @@ private:
         const auto literal = [&](const std::string& text) {
             if (!text.empty()) w.element("number:text", text);
         };
+        if (std::all_of(s.tokens.begin(), s.tokens.end(),
+                [](const format::Token& t) { return t.type == T::Literal && t.text.empty(); }))
+            w.open("number:text").close();  // nothing is displayed
 
         if (s.kind == Kind::Date) {
             for (std::size_t i = 0; i < s.tokens.size(); ++i) {
@@ -203,46 +212,71 @@ private:
     void digits(const format::Section& s, const Literal& literal) {
         using format::T;
         xml::Writer& w = styles_;
-        std::size_t first = s.tokens.size(), last = 0;
-        int whole = 0, places = 0, exponent = 0, numerator = 0, denominator = 0;
-        bool point = false, afterExponent = false, slash = false;
-        for (std::size_t i = 0; i < s.tokens.size(); ++i) {
-            const T type = s.tokens[i].type;
-            const bool digit = format::isDigitToken(type);
-            if (digit || type == T::Point || type == T::Exponent || type == T::Slash) {
-                first = std::min(first, i);
-                last = i;
+        const std::vector<format::Token>& tokens = s.tokens;
+        const auto isDigit = [&](std::size_t i) { return format::isDigitToken(tokens[i].type); };
+        std::size_t first = 0;
+        while (!isDigit(first) && tokens[first].type != T::Point) ++first;
+        for (std::size_t i = 0; i < first; ++i) literal(tokens[i].text);
+        std::size_t end = first;  // the token after the number
+        if (s.kind == format::Kind::Fraction) {
+            const format::FractionParts parts = format::fractionParts(s);
+            w.open("number:fraction");
+            if (parts.hasInteger) {
+                int whole = 0;
+                for (std::size_t i = first; i < parts.numerator; ++i) whole += tokens[i].type == T::Zero;
+                w.attr("number:min-integer-digits", whole);
             }
-            if (type == T::Point) point = true;
-            if (type == T::Exponent) afterExponent = true;
-            if (type == T::Slash) slash = true;
-            if (!digit) continue;
-            if (afterExponent) ++exponent;
-            else if (slash) ++denominator;
-            else if (point) ++places;
-            else if (type == T::Zero) ++whole;
-            if (s.kind == format::Kind::Fraction && !slash && type == T::Question) ++numerator;
-        }
-        for (std::size_t i = 0; i < first; ++i) literal(s.tokens[i].text);
-        if (s.kind == format::Kind::Scientific) {
-            w.open("number:scientific-number")
-                .attr("number:decimal-places", places)
-                .attr("number:min-integer-digits", whole)
-                .attr("number:min-exponent-digits", exponent)
-                .close();
-        } else if (s.kind == format::Kind::Fraction) {
-            w.open("number:fraction")
-                .attr("number:min-integer-digits", whole)
-                .attr("number:min-numerator-digits", std::max(numerator, 1))
-                .attr("number:min-denominator-digits", std::max(denominator, 1))
-                .close();
+            w.attr("number:min-numerator-digits", parts.slash - parts.numerator);
+            if (parts.fixed.empty()) w.attr("number:min-denominator-digits", std::max(parts.slots, 1));
+            else w.attr("number:denominator-value", parts.fixed);
+            w.close();
+            literal(parts.rest);
+            end = parts.end;
         } else {
-            w.open("number:number").attr("number:decimal-places", places).attr("number:min-integer-digits", whole);
-            if (s.grouping) w.attr("number:grouping", "true");
-            if (s.thousandScale > 0) w.attr("number:display-factor", std::pow(1000.0, s.thousandScale));
+            // Digits before the point and after it; zeros are always displayed.
+            int integer = 0, whole = 0, places = 0, required = 0, exponent = 0;
+            bool blank = false;  // "0.??": spaces instead of the digits that are not displayed
+            std::size_t point = tokens.size(), exponentAt = tokens.size();
+            for (std::size_t i = first; i < tokens.size(); ++i) {
+                if (tokens[i].type == T::Point) point = i;
+                if (tokens[i].type == T::Exponent) exponentAt = i;
+                if (isDigit(i) || i == point || i == exponentAt) end = i + 1;
+                if (!isDigit(i)) continue;
+                const bool zero = tokens[i].type == T::Zero;
+                if (i > exponentAt) {
+                    ++exponent;
+                } else if (i > point) {
+                    ++places;
+                    if (zero) required = places;
+                    blank |= tokens[i].type == T::Question;
+                } else {
+                    ++integer;
+                    whole += zero;
+                }
+            }
+            const bool scientific = s.kind == format::Kind::Scientific;
+            w.open(scientific ? "number:scientific-number" : "number:number")
+                .attr("number:decimal-places", places)
+                .attr("number:min-integer-digits", whole);
+            if (required < places)
+                w.attr("number:min-decimal-places", required).attr("number:decimal-replacement", blank ? " " : "");
+            if (scientific) {
+                w.attr("number:min-exponent-digits", exponent);
+                if (integer > std::max(whole, 1)) w.attr("number:exponent-interval", integer);
+                if (tokens[exponentAt].text.back() == '-') w.attr("number:forced-exponent-sign", "false");
+            } else {
+                if (s.grouping) w.attr("number:grouping", "true");
+                if (s.thousandScale > 0) w.attr("number:display-factor", std::pow(1000.0, s.thousandScale));
+                // Text between the digits, as in "000-00-0000"
+                for (std::size_t i = first; i < std::min(point, end); ++i) {
+                    if (isDigit(i)) --integer;
+                    else if (!tokens[i].text.empty())
+                        w.open("number:embedded-text").attr("number:position", integer).text(tokens[i].text).close();
+                }
+            }
             w.close();
         }
-        for (std::size_t i = last + 1; i < s.tokens.size(); ++i) literal(s.tokens[i].text);
+        for (std::size_t i = end; i < tokens.size(); ++i) literal(tokens[i].text);
     }
 
     // --- Cell, row and column styles ------
@@ -338,7 +372,7 @@ private:
         if (f.strikethrough) w.attr("style:text-line-through-style", "solid");
         if (!f.color.isAuto()) w.attr("fo:color", color(f.color));
         if (f.superscript) w.attr("style:text-position", "super 58%");
-        if (f.subscript) w.attr("style:text-position", "sub 58%");
+        else if (f.subscript) w.attr("style:text-position", "sub 58%");
         w.close();
     }
 
@@ -632,7 +666,7 @@ private:
         const auto content = [&](std::string_view s) {
             std::size_t i = 0;
             while (i < s.size()) {
-                if (s[i] == ' ' && (i == 0 || s[i - 1] == ' ' || i + 1 == s.size())) {
+                if (s[i] == ' ' && (i == 0 || i + 1 == s.size() || s[i + 1] == ' ')) {
                     std::size_t end = i;
                     while (end < s.size() && s[end] == ' ') ++end;
                     w.open("text:s").attr("text:c", end - i).close();

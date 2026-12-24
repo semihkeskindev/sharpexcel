@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kPtBr;
-constexpr Locale kPtBr = {"pt-br", 0x0416, ",", ".", "\\;", "R$",
+constexpr Locale kPtBr = {"pt-br", 0x0416, "BR", ",", ".", "\\;", "R$",
     {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
         "dezembro"},
     {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"},

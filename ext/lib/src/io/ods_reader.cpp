@@ -5,6 +5,7 @@
 #include <optional>
 #include <set>
 
+#include "core/palette.hpp"
 #include "core/text_width.hpp"
 #include "io/common.hpp"
 #include "io/layout.hpp"
@@ -56,7 +57,19 @@ struct RawStyle {
 struct NumberStyle {
     std::string code;
     std::vector<std::pair<std::string, std::string>> maps;  ///< condition, style name
+    bool nothing = false;                                   ///< displays nothing at all: "" and not General
 };
+
+/// "[Red]" for a color with a name, "[Color10]" for the others that a number format can have
+std::string colorTag(const Color& color) {
+    static constexpr std::string_view kNames[] = {
+        "Black", "White", "Red", "Green", "Blue", "Yellow", "Magenta", "Cyan"};
+    for (std::size_t i = 0; i < 56; ++i) {
+        if (detail::kIndexedColors[i + 8] != color.value) continue;
+        return "[" + (i < std::size(kNames) ? std::string(kNames[i]) : "Color" + std::to_string(i + 1)) + "]";
+    }
+    return "";
+}
 
 std::string quoteLiteral(const std::string& s) {
     if (s.empty()) return "";
@@ -179,7 +192,7 @@ private:
             detail::findLocale(r.attr("number:language", "") + "-" + r.attr("number:country", ""));
         NumberStyle out;
         std::string color;
-        bool elapsedUsed = false;
+        bool elapsedUsed = false, nothing = false;
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             const std::string tag(r.name());
@@ -189,9 +202,18 @@ private:
                 elapsedUsed = true;
                 return "[" + s + "]";
             };
+            // Older versions of LibreOffice wrote newer attributes with a prefix of their own.
+            const auto optional = [&](const std::string& attribute, int fallback) {
+                return r.intAttr("number:" + attribute, r.intAttr("loext:" + attribute, fallback));
+            };
             const auto digits = [&](std::string base) {
                 const int places = std::clamp(r.intAttr("number:decimal-places", 0), 0, 30);
-                return places > 0 ? base + "." + std::string(static_cast<std::size_t>(places), '0') : base;
+                const int fallback = r.hasAttr("number:decimal-replacement") ? 0 : places;
+                const int required = std::clamp(optional("min-decimal-places", fallback), 0, places);
+                if (places > 0) base += '.';
+                base.append(static_cast<std::size_t>(required), '0');
+                const char placeholder = r.attr("number:decimal-replacement", "") == " " ? '?' : '#';
+                return base.append(static_cast<std::size_t>(places - required), placeholder);
             };
             const auto zeros = [&](std::string_view attribute, int fallback) {
                 return std::string(static_cast<std::size_t>(std::clamp(r.intAttr(attribute, fallback), 0, 30)), '0');
@@ -200,38 +222,61 @@ private:
                 const std::string literal = r.readText();
                 const bool separator =
                     (kind == "date-style" || kind == "time-style") && (literal == "." || literal == ",");
-                out.code += separator ? literal : quoteLiteral(literal);
+                if (separator) out.code += literal;
+                else if (literal == "%" && kind != "percentage-style") out.code += "\"%\"";
+                else out.code += quoteLiteral(literal);
+                nothing |= literal.empty();
                 continue;
             }
             if (tag == "text-properties") {
-                const auto c = colorOf(r.attr("fo:color", ""));
-                if (c && c->value == 0xFFFF0000) color = "[Red]";
-                else if (c && c->value == 0xFF0000FF) color = "[Blue]";
-                else if (c && c->value == 0xFF00FF00) color = "[Green]";
+                if (const auto c = colorOf(r.attr("fo:color", ""))) color = colorTag(*c);
             } else if (tag == "number") {
                 if (!r.hasAttr("number:decimal-places") && !r.hasAttr("number:grouping") &&
                     r.intAttr("number:min-integer-digits", 1) <= 1) {
                     out.code += "General";
                 } else {
-                    std::string whole = zeros("number:min-integer-digits", 1);
-                    if (r.boolAttr("number:grouping", false)) {
-                        while (whole.size() < 4) whole.insert(0, 1, '#');
-                        whole.insert(whole.size() - 3, 1, ',');
-                    } else if (whole.empty()) {
-                        whole = "#";
-                    }
-                    out.code += digits(whole);
+                    const std::string decimals = digits("");
+                    std::string scale;
                     for (double f = std::min(r.numberAttr("number:display-factor", 1), 1e30); f >= 1000; f /= 1000)
-                        out.code += ',';
+                        scale += ',';
+                    const std::string whole = zeros("number:min-integer-digits", 1);
+                    const bool grouping = r.boolAttr("number:grouping", false);
+                    std::map<std::size_t, std::string> texts;  // by the number of digits to the right of them
+                    const int inner = r.depth();
+                    while (r.nextChild(inner)) {
+                        const auto position =
+                            static_cast<std::size_t>(std::clamp(r.intAttr("number:position", 0), 0, 30));
+                        if (r.name() == "embedded-text") texts[position] += quoteLiteral(r.readText());
+                        else r.skip();
+                    }
+                    const std::size_t shown = std::max<std::size_t>(
+                        {whole.size(), grouping ? 4u : 1u, texts.empty() ? 0 : texts.rbegin()->first + 1});
+                    for (std::size_t right = shown; right > 0; --right) {
+                        out.code += right <= whole.size() ? '0' : '#';
+                        if (grouping && right == 4) out.code += ',';
+                        if (const auto text = texts.find(right - 1); text != texts.end()) out.code += text->second;
+                    }
+                    out.code += decimals + scale;
+                    continue;
                 }
             } else if (tag == "scientific-number") {
-                out.code +=
-                    digits(zeros("number:min-integer-digits", 1)) + "E+" + zeros("number:min-exponent-digits", 2);
+                std::string whole = zeros("number:min-integer-digits", 1);
+                const auto interval = static_cast<std::size_t>(std::clamp(optional("exponent-interval", 1), 1, 30));
+                if (whole.size() < interval) whole.insert(0, interval - whole.size(), '#');
+                const std::string sign =
+                    r.attr("number:forced-exponent-sign", r.attr("loext:forced-exponent-sign", "true"));
+                out.code += digits(whole) + (sign == "false" ? "E-" : "E+") + zeros("number:min-exponent-digits", 2);
             } else if (tag == "fraction") {
                 const auto marks = [&](std::string_view a) {
                     return std::string(static_cast<std::size_t>(std::clamp(r.intAttr(a, 1), 1, 6)), '?');
                 };
-                out.code += "# " + marks("number:min-numerator-digits") + "/" + marks("number:min-denominator-digits");
+                if (r.hasAttr("number:min-integer-digits")) {
+                    const std::string whole = zeros("number:min-integer-digits", 0);
+                    out.code += (whole.empty() ? "#" : whole) + " ";
+                }
+                const int denominator = r.intAttr("number:denominator-value", 0);
+                out.code += marks("number:min-numerator-digits") + "/" +
+                    (denominator > 0 ? std::to_string(denominator) : marks("number:min-denominator-digits"));
             } else if (tag == "year") {
                 out.code += isLong ? "yyyy" : "yy";
             } else if (tag == "month") {
@@ -260,6 +305,7 @@ private:
         if (kind == "percentage-style" && out.code.find('%') == std::string::npos) out.code += "%";
         if (locale && !text::startsWith(locale->code, "en") && kind == "date-style")
             out.code.insert(0, "[$-" + text::hex(locale->lcid, locale->lcid < 0x1000 ? 3 : 4) + "]");
+        out.nothing = out.code.empty() && nothing;
         out.code.insert(0, color);
         numbers_[name] = std::move(out);
     }
@@ -268,18 +314,29 @@ private:
     std::string formatCode(const std::string& name) const {
         const auto it = numbers_.find(name);
         if (it == numbers_.end()) return "General";
+        const std::vector<std::pair<std::string, std::string>>& maps = it->second.maps;
+        // In "positive;negative;zero;text" the conditions are understood.
+        static constexpr std::string_view kUsual[][3] = {
+            {"value()>=0"}, {"value()>0", "value()<0"}, {"value()>=0", "value()<0"}, {ods::kEveryNumber},
+            {"value()>0", "value()<0", "value()=0"}};
+        const bool usual = std::any_of(std::begin(kUsual), std::end(kUsual), [&](const auto& conditions) {
+            for (std::size_t i = 0; i < std::size(conditions); ++i) {
+                if (conditions[i] != (i < maps.size() ? std::string_view(maps[i].first) : "")) return false;
+            }
+            return maps.size() <= std::size(conditions);
+        });
         std::string code;
         std::size_t used = 0;
-        for (const auto& [condition, target] : it->second.maps) {
+        for (const auto& [condition, target] : maps) {
             if (++used > 3) break;  // an Excel format has at most three conditional sections
             const auto part = numbers_.find(target);
             if (part == numbers_.end()) continue;
-            const bool usual = condition == "value()>=0" || condition == "value()>0" || condition == "value()<0";
             if (!usual && text::startsWith(condition, "value()"))
                 code += "[" + text::replaceAll(condition.substr(7), "!=", "<>") + "]";
             code += part->second.code + ";";
         }
         code += it->second.code;
+        if (code.empty() && it->second.nothing) return "\"\"";
         return code == "General%" ? "0%" : io::usableFormat(std::move(code));
     }
 

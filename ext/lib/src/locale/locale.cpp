@@ -10,8 +10,8 @@ extern const Locale kBg, kCs, kDa, kDe, kEs, kFi, kFr, kHu, kIt, kNb, kNl, kPl, 
 
 namespace {
 
-constexpr Locale english(std::string_view code, std::uint16_t lcid) {
-    return {code, lcid, ".", ",", ",;", "",
+constexpr Locale english(std::string_view code, std::uint16_t lcid, std::string_view country) {
+    return {code, lcid, country, ".", ",", ",;", "",
         {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
             "December"},
         {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
@@ -20,9 +20,9 @@ constexpr Locale english(std::string_view code, std::uint16_t lcid) {
         {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"}, ""};
 }
 
-constexpr Locale kEn = english("en", 0x0409);
+constexpr Locale kEn = english("en", 0x0409, "US");
 /// Only the order of the day and the month differs.
-constexpr Locale kEnGb = english("en-gb", 0x0809);
+constexpr Locale kEnGb = english("en-gb", 0x0809, "GB");
 
 /// "de_DE" → "de-de"
 std::string normalized(std::string_view language) {

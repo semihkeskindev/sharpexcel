@@ -4,7 +4,7 @@
 namespace sharpexcel::detail {
 
 extern const Locale kPt;
-constexpr Locale kPt = {"pt", 0x0816, ",", "\u00A0", "\\;", "",
+constexpr Locale kPt = {"pt", 0x0816, "PT", ",", "\u00A0", "\\;", "",
     {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
         "dezembro"},
     {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"},

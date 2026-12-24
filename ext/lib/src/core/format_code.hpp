@@ -78,4 +78,16 @@ std::shared_ptr<const Format> parseFormat(std::string_view code);
 
 inline bool isDigitToken(T t) noexcept { return t == T::Zero || t == T::Hash || t == T::Question; }
 
+/// Where the parts of a fraction such as "# ??/??" or "# ?/8" are among the tokens of its section.
+struct FractionParts {
+    bool hasInteger = false;
+    std::size_t numerator = 0;  ///< first digit of the numerator
+    std::size_t slash = 0;
+    int slots = 0;               ///< digits of the denominator; 0 if it is fixed
+    std::string fixed;           ///< "8"
+    std::string rest;            ///< text after the fixed denominator that belongs to the same token
+    std::size_t end = 0;         ///< the token after the denominator
+};
+FractionParts fractionParts(const Section& section);
+
 }  // namespace sharpexcel::format

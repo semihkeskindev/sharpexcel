@@ -13,6 +13,7 @@ namespace sharpexcel::detail {
 struct Locale {
     std::string_view code;  ///< "de", "pt-br"
     std::uint16_t lcid;     ///< language code of Windows: 0x0407
+    std::string_view country;  ///< the main country of the language: "DE"
     std::string_view decimalSeparator;
     std::string_view thousandsSeparator;
     std::string_view arraySeparators;  ///< between the columns and the rows of an array: ".;" for {1.2;3.4}
