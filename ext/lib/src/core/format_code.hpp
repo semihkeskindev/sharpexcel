@@ -82,10 +82,10 @@ struct FractionParts {
     bool hasInteger = false;
     std::size_t numerator = 0;  ///< first digit of the numerator
     std::size_t slash = 0;
-    int slots = 0;               ///< digits of the denominator; 0 if it is fixed
-    std::string fixed;           ///< "8"
-    std::string rest;            ///< text after the fixed denominator that belongs to the same token
-    std::size_t end = 0;         ///< the token after the denominator
+    int slots = 0;        ///< digits of the denominator; 0 if it is fixed
+    std::string fixed;    ///< "8"
+    std::string rest;     ///< text after the fixed denominator that belongs to the same token
+    std::size_t end = 0;  ///< the token after the denominator
 };
 FractionParts fractionParts(const Section& section);
 

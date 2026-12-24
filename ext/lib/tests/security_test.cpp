@@ -582,8 +582,12 @@ TEST(memory_limit_of_readers) {
     // With any limit, a file is read completely or refused; there is never a workbook with something missing.
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t row = 1; row <= 60; ++row) s.setCellValue(1, row, "text " + std::to_string(row)).setCellValue(2, row, row).setCellValue(3, row, "=B" + std::to_string(row) + "*2");
-    for (int i = 0; i < 5; ++i) s.addDrawing(Drawing::fromMemory("GIF89a" + std::string(2000, static_cast<char>('a' + i))));
+    for (std::uint32_t row = 1; row <= 60; ++row)
+        s.setCellValue(1, row, "text " + std::to_string(row))
+            .setCellValue(2, row, row)
+            .setCellValue(3, row, "=B" + std::to_string(row) + "*2");
+    for (int i = 0; i < 5; ++i)
+        s.addDrawing(Drawing::fromMemory("GIF89a" + std::string(2000, static_cast<char>('a' + i))));
     s.getComment("A1") = Comment("a comment");
     s.setHyperlink("A2", {"https://example.com"});
     s.addDataValidation("B1", DataValidation::whole(1, 9));
@@ -593,8 +597,11 @@ TEST(memory_limit_of_readers) {
         const std::string data = IOFactory::createWriter(wb, type)->saveToMemory();
         const auto summary = [](const Workbook& book) {
             const Worksheet& sheet = book.getSheet(0);
-            return std::to_string(sheet.getCellCount()) + " " + std::to_string(sheet.getDrawings().size()) + " " + std::to_string(sheet.getComments().size()) + " " + std::to_string(sheet.getHyperlinks().size()) + " " +
-                std::to_string(sheet.getDataValidations().size()) + " " + std::to_string(sheet.getConditionalFormats().size()) + " " + std::to_string(sheet.getMergedCells().size());
+            return std::to_string(sheet.getCellCount()) + " " + std::to_string(sheet.getDrawings().size()) + " " +
+                std::to_string(sheet.getComments().size()) + " " + std::to_string(sheet.getHyperlinks().size()) + " " +
+                std::to_string(sheet.getDataValidations().size()) + " " +
+                std::to_string(sheet.getConditionalFormats().size()) + " " +
+                std::to_string(sheet.getMergedCells().size());
         };
         const std::string complete = summary(*IOFactory::createReader(type)->loadFromMemory(data));
         int refused = 0, read = 0;
@@ -602,14 +609,19 @@ TEST(memory_limit_of_readers) {
             const auto reader = IOFactory::createReader(type);
             reader->setMaxExpandedSize(limit);
             try {
-                check::equal(__FILE__, __LINE__, (std::string(type) + " with a limit of " + std::to_string(limit)).c_str(), summary(*reader->loadFromMemory(data)), complete);
+                check::equal(__FILE__, __LINE__,
+                    (std::string(type) + " with a limit of " + std::to_string(limit)).c_str(),
+                    summary(*reader->loadFromMemory(data)), complete);
                 ++read;
             } catch (const LimitException&) {
                 ++refused;
-                if (read > 0) check::fail(__FILE__, __LINE__, std::string(type) + " was refused although a smaller limit was enough");
+                if (read > 0)
+                    check::fail(
+                        __FILE__, __LINE__, std::string(type) + " was refused although a smaller limit was enough");
             }
         }
         check::equal(__FILE__, __LINE__, type, read > 0, true);
-        check::equal(__FILE__, __LINE__, type, refused > 0, std::string(type) != "Csv");  // text does not grow when it is read
+        check::equal(
+            __FILE__, __LINE__, type, refused > 0, std::string(type) != "Csv");  // text does not grow when it is read
     }
 }

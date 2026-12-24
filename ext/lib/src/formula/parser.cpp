@@ -33,7 +33,8 @@ public:
 
 private:
     [[noreturn]] void fail(const std::string& message) const {
-        throw CalculationException("Formula Error: " + message + " in '" + std::string(text::firstBytes(source_, 200)) + "'");
+        throw CalculationException(
+            "Formula Error: " + message + " in '" + std::string(text::firstBytes(source_, 200)) + "'");
     }
     std::string tokenText(const Token& t) const { return std::string(source_.substr(t.begin, t.end - t.begin)); }
 

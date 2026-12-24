@@ -62,7 +62,8 @@ TEST(value_accessors) {
     array.arrayRange = CellRange::parse("A1:A2");
     CHECK(CellValue(array) != CellValue(Formula("A1")));
     CHECK(CellValue(SharedText()) == CellValue(""));
-    for (ErrorCode code : {ErrorCode::Null, ErrorCode::Div0, ErrorCode::Value, ErrorCode::Ref, ErrorCode::Name, ErrorCode::Num, ErrorCode::NA})
+    for (ErrorCode code : {ErrorCode::Null, ErrorCode::Div0, ErrorCode::Value, ErrorCode::Ref, ErrorCode::Name,
+             ErrorCode::Num, ErrorCode::NA})
         CHECK(parseErrorText(errorText(code)) == code);
     CHECK(!parseErrorText("#OTHER"));
 }
@@ -75,13 +76,15 @@ TEST(addresses_and_ranges) {
     THROWS(columnIndex("A1"), Exception);
     EQUAL(CellAddress::parse("$b$7").toString(), "B7");
     EQUAL((CellAddress{2, 7}).toAbsolute(), "$B$7");
-    for (const char* wrong : {"", "7", "B", "B0", "B1048577", "XFE1", "B7x", "B-7"}) CHECK(!CellAddress::tryParse(wrong));
+    for (const char* wrong : {"", "7", "B", "B0", "B1048577", "XFE1", "B7x", "B-7"})
+        CHECK(!CellAddress::tryParse(wrong));
     EQUAL(CellRange::parse("c5:a1").toString(), "A1:C5");
     EQUAL(CellRange::parse("B:D").toString(), "B:D");
     EQUAL(CellRange::parse("4:2").toString(), "2:4");
     EQUAL(CellRange::parse("$A$1:$C$5").toAbsolute(), "$A$1:$C$5");
     EQUAL(CellRange::parse("B2").toAbsolute(), "$B$2");
-    for (const char* wrong : {"", "A1:", ":A1", "A1:B", "A:1", "A1:B2:C3", "A1 B2"}) THROWS(CellRange::parse(wrong), Exception);
+    for (const char* wrong : {"", "A1:", ":A1", "A1:B", "A:1", "A1:B2:C3", "A1 B2"})
+        THROWS(CellRange::parse(wrong), Exception);
     const CellRange area = CellRange::parse("B2:D4");
     CHECK(area.contains(CellRange::parse("C3:D4")));
     CHECK(!area.contains(CellRange::parse("C3:E4")));
@@ -137,7 +140,8 @@ std::string bytes(std::initializer_list<int> list) {
 
 TEST(pictures) {
     // JPEG: a comment, a restart marker, padding and then the frame with 300 × 200 pixels
-    const std::string jpeg = bytes({0xFF, 0xD8, 0xFF, 0xFE, 0, 4, 'h', 'i', 0xFF, 0xD0, 0xFF, 0xFF, 0xC4, 0, 2, 0xFF, 0xC2, 0, 11, 8, 0, 200, 1, 44, 1, 1, 0x11, 0});
+    const std::string jpeg = bytes({0xFF, 0xD8, 0xFF, 0xFE, 0, 4, 'h', 'i', 0xFF, 0xD0, 0xFF, 0xFF, 0xC4, 0, 2, 0xFF,
+        0xC2, 0, 11, 8, 0, 200, 1, 44, 1, 1, 0x11, 0});
     Drawing d = Drawing::fromMemory(jpeg);
     EQUAL(d.extension, "jpeg");
     EQUAL(d.width, 300);
@@ -145,15 +149,17 @@ TEST(pictures) {
     const std::string gif = "GIF89a" + bytes({10, 0, 20, 0, 0, 0, 0});
     EQUAL(Drawing::fromMemory(gif).extension, "gif");
     EQUAL(Drawing::fromMemory(gif).height, 20);
-    const std::string bmp = "BM" + std::string(16, '\0') + bytes({7, 0, 0, 0, 0xFB, 0xFF, 0xFF, 0xFF}) + std::string(8, '\0');
+    const std::string bmp =
+        "BM" + std::string(16, '\0') + bytes({7, 0, 0, 0, 0xFB, 0xFF, 0xFF, 0xFF}) + std::string(8, '\0');
     d = Drawing::fromMemory(bmp);
     EQUAL(d.extension, "bmp");
     EQUAL(d.width, 7);
     EQUAL(d.height, 5);
     d = Drawing::fromMemory("BM" + std::string(16, '\0') + bytes({7, 0, 0, 0, 0, 0, 0, 0x80}) + std::string(8, '\0'));
     EQUAL(d.height, 2147483647);
-    for (const std::string& wrong : {std::string(), std::string("text"), jpeg.substr(0, 12), "GIF89a" + std::string(7, '\0'), std::string("BM"),
-             bytes({0xFF, 0xD8, 0xFF, 0xFE, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})})
+    for (const std::string& wrong :
+        {std::string(), std::string("text"), jpeg.substr(0, 12), "GIF89a" + std::string(7, '\0'), std::string("BM"),
+            bytes({0xFF, 0xD8, 0xFF, 0xFE, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})})
         THROWS(Drawing::fromMemory(wrong), Exception);
     // One side given: the other one follows.
     d = Drawing::fromMemory(jpeg);
@@ -284,7 +290,8 @@ TEST(filters_with_conditions) {
     using Op = DataValidation::Operator;
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{"Name", "Amount"}, {"apple", 1}, {"Banana", 2}, {"cherry", 3}, {nullptr, "3"}, {"apple pie", "text"}});
+    s.fromArray(
+        {{"Name", "Amount"}, {"apple", 1}, {"Banana", 2}, {"cherry", 3}, {nullptr, "3"}, {"apple pie", "text"}});
     const auto visible = [&](const char* column, std::vector<AutoFilter::Condition> conditions, bool all = false) {
         AutoFilter::Column& c = s.setAutoFilter("A1:B6").column(column);
         c.conditions = std::move(conditions);
@@ -323,16 +330,20 @@ TEST(filters_by_date) {
     // One row for each of the following filters that lets it through
     const double today = std::floor(Date::now());
     const int quarter = (now.month - 1) / 3;
-    const std::pair<const char*, double> cases[] = {{"today", today}, {"yesterday", today - 1}, {"tomorrow", today + 1}, {"thisWeek", today}, {"lastWeek", today - 7}, {"nextWeek", today + 7},
-        {"thisMonth", today}, {"lastMonth", day(now.year, now.month, 1) - 1}, {"nextMonth", day(now.year, now.month + 1, 1)}, {"thisQuarter", today}, {"lastQuarter", day(now.year, quarter * 3 + 1, 1) - 1},
-        {"nextQuarter", day(now.year, quarter * 3 + 4, 1)}, {"thisYear", day(now.year, 6, 1)}, {"lastYear", day(now.year - 1, 6, 1)}, {"nextYear", day(now.year + 1, 6, 1)}, {"yearToDate", today},
+    const std::pair<const char*, double> cases[] = {{"today", today}, {"yesterday", today - 1}, {"tomorrow", today + 1},
+        {"thisWeek", today}, {"lastWeek", today - 7}, {"nextWeek", today + 7}, {"thisMonth", today},
+        {"lastMonth", day(now.year, now.month, 1) - 1}, {"nextMonth", day(now.year, now.month + 1, 1)},
+        {"thisQuarter", today}, {"lastQuarter", day(now.year, quarter * 3 + 1, 1) - 1},
+        {"nextQuarter", day(now.year, quarter * 3 + 4, 1)}, {"thisYear", day(now.year, 6, 1)},
+        {"lastYear", day(now.year - 1, 6, 1)}, {"nextYear", day(now.year + 1, 6, 1)}, {"yearToDate", today},
         {"M3", day(2001, 3, 9)}, {"M12", day(2001, 12, 9)}, {"Q1", day(2001, 3, 31)}, {"Q4", day(2001, 10, 1)}};
     for (const auto& [name, serial] : cases) {
         s.setCellValue("A2", serial).setCellValue("A3", day(1950, 5, 5)).setCellValue("A4", "text");
         s.setAutoFilter("A1:A4").column("A").dynamic = name;
         s.applyAutoFilter();
         CHECK(s.getRowDimension(2).visible);
-        if (!s.getRowDimension(2).visible || s.getRowDimension(3).visible || s.getRowDimension(4).visible) check::fail(__FILE__, __LINE__, name);
+        if (!s.getRowDimension(2).visible || s.getRowDimension(3).visible || s.getRowDimension(4).visible)
+            check::fail(__FILE__, __LINE__, name);
     }
     for (const char* name : {"someday", "M13", "Q5", "M", "Qx"}) {
         s.setAutoFilter("A1:A4").column("A").dynamic = name;

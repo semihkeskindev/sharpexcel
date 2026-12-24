@@ -316,9 +316,8 @@ private:
         if (it == numbers_.end()) return "General";
         const std::vector<std::pair<std::string, std::string>>& maps = it->second.maps;
         // In "positive;negative;zero;text" the conditions are understood.
-        static constexpr std::string_view kUsual[][3] = {
-            {"value()>=0"}, {"value()>0", "value()<0"}, {"value()>=0", "value()<0"}, {ods::kEveryNumber},
-            {"value()>0", "value()<0", "value()=0"}};
+        static constexpr std::string_view kUsual[][3] = {{"value()>=0"}, {"value()>0", "value()<0"},
+            {"value()>=0", "value()<0"}, {ods::kEveryNumber}, {"value()>0", "value()<0", "value()=0"}};
         const bool usual = std::any_of(std::begin(kUsual), std::end(kUsual), [&](const auto& conditions) {
             for (std::size_t i = 0; i < std::size(conditions); ++i) {
                 if (conditions[i] != (i < maps.size() ? std::string_view(maps[i].first) : "")) return false;

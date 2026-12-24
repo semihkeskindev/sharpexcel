@@ -82,12 +82,24 @@ final class ErrorsTest extends TestCase
         }, 'Arrays cannot be stored in a cell.');
         self::assertSame([[[1, 1], [3, 1048576]], [[1, 2], [16384, 5]]], [PHPExcel_Cell::rangeBoundaries('A:C'), PHPExcel_Cell::rangeBoundaries('2:5')]);
         foreach ([
-            'Column index can not be negative: -1' => static function () { PHPExcel_Cell::stringFromColumnIndex(-1); },
-            'Range is too large to list its cells' => static function () { PHPExcel_Cell::extractAllCellReferencesInRange('A1:XFD1048576'); },
-            'Sheet does not exist.' => static function () use ($sheet) { $sheet->getParent()->setIndexByName('Missing', 0); },
-            'No style was given.' => static function () use ($sheet) { $sheet->duplicateStyle(null, 'A1'); },
-            'No chart was given.' => static function () use ($sheet) { $sheet->addChart(); },
-            'A worksheet is required.' => static function () { PHPExcel_ReferenceHelper::getInstance()->insertNewBefore('A1', 1, 1); },
+            'Column index can not be negative: -1' => static function () {
+                PHPExcel_Cell::stringFromColumnIndex(-1);
+            },
+            'Range is too large to list its cells' => static function () {
+                PHPExcel_Cell::extractAllCellReferencesInRange('A1:XFD1048576');
+            },
+            'Sheet does not exist.' => static function () use ($sheet) {
+                $sheet->getParent()->setIndexByName('Missing', 0);
+            },
+            'No style was given.' => static function () use ($sheet) {
+                $sheet->duplicateStyle(null, 'A1');
+            },
+            'No chart was given.' => static function () use ($sheet) {
+                $sheet->addChart();
+            },
+            'A worksheet is required.' => static function () {
+                PHPExcel_ReferenceHelper::getInstance()->insertNewBefore('A1', 1, 1);
+            },
         ] as $message => $call) {
             self::assertThrows(PHPExcel_Exception::class, $call, $message);
         }

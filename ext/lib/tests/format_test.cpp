@@ -35,18 +35,25 @@ TEST(unusual_number_formats) {
         double value;
         const char* code;
         const char* expected;
-    } cases[] = {{5, "[0", "[5"}, {5, ",0", ",5"}, {1.25, "0.0.0", "1.2.5"}, {5, ".", "."}, {5, "x/0", "x/5"}, {5, "E+0", "E+5"}, {5, "0\\", "5"}, {5, "0_", "5"},
-        {12.5, "0.0%%", "125000.0%%"}, {5, ";;;", ""}, {-5, "0;", ""}, {0, "0;0;", ""},
+    } cases[] = {{5, "[0", "[5"}, {5, ",0", ",5"}, {1.25, "0.0.0", "1.2.5"}, {5, ".", "."}, {5, "x/0", "x/5"},
+        {5, "E+0", "E+5"}, {5, "0\\", "5"}, {5, "0_", "5"}, {12.5, "0.0%%", "125000.0%%"}, {5, ";;;", ""},
+        {-5, "0;", ""}, {0, "0;0;", ""},
         // Fractions
-        {0.25, "# ?\?/100", " 25/100"}, {0.5, "# ?/10", " 5/10"}, {0.25, "?/4\" l\"", "1/4 l"}, {0.1, "# ?/?", " 1/9"}, {0.96, "# ?/?", "1    "}, {0, "# ?/?", "0    "}, {3, "# ?/?", "3    "},
-        {0.5, "# 00/00", " 01/02"}, {0.5, "# #/#", " 1/2"}, {1234.5, "#,##0 ?/?", "1,234 1/2"}, {0.333, "?\?/?\?", " 1/3 "},
+        {0.25, "# ?\?/100", " 25/100"}, {0.5, "# ?/10", " 5/10"}, {0.25, "?/4\" l\"", "1/4 l"}, {0.1, "# ?/?", " 1/9"},
+        {0.96, "# ?/?", "1    "}, {0, "# ?/?", "0    "}, {3, "# ?/?", "3    "}, {0.5, "# 00/00", " 01/02"},
+        {0.5, "# #/#", " 1/2"}, {1234.5, "#,##0 ?/?", "1,234 1/2"}, {0.333, "?\?/?\?", " 1/3 "},
         // Conditions
-        {5, "[=5]\"five\";0", "five"}, {5, "[>=5]\"five or more\";0", "five or more"}, {4, "[<>5]\"not five\";0", "not five"}, {5, "[<>5]\"not five\";0", "5"}, {5, "[<=5]\"small\";0", "small"},
-        {5, "[>100]\"a\";[>50]\"b\"", "b"}, {5, "[>100]\"a\"", "5"}, {-5, "[>=100]0;0", "-5"}, {-5, "[>0]0;0", "5"}, {-1234.5, "General;General", "1234.5"}, {-5, "General\"x\"", "-5x"},
+        {5, "[=5]\"five\";0", "five"}, {5, "[>=5]\"five or more\";0", "five or more"},
+        {4, "[<>5]\"not five\";0", "not five"}, {5, "[<>5]\"not five\";0", "5"}, {5, "[<=5]\"small\";0", "small"},
+        {5, "[>100]\"a\";[>50]\"b\"", "b"}, {5, "[>100]\"a\"", "5"}, {-5, "[>=100]0;0", "-5"}, {-5, "[>0]0;0", "5"},
+        {-1234.5, "General;General", "1234.5"}, {-5, "General\"x\"", "-5x"},
         // Dates
-        {0.75, "h:mm a/p", "6:00 p"}, {0.25, "h:mm A/P", "6:00 A"}, {0.5, "AM/PM", "PM"}, {46015, "yyyy0", "20250"}, {46015, "yyyy#?", "2025"}, {46015, "yyyy,mm", "2025,12"}, {46015, "yyyy/mm.dd", "2025/12.24"},
-        {46015, "mmmmm", "D"}, {46015, "bbbb", "2568"}, {1.5, "[ss]", "129600"}, {1.5, "[mm]:ss", "2160:00"}, {60, "d.m.yyyy", "29.2.1900"}, {-1, "yyyy", "########"}, {2958466, "yyyy", "########"}};
-    for (const auto& c : cases) check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
+        {0.75, "h:mm a/p", "6:00 p"}, {0.25, "h:mm A/P", "6:00 A"}, {0.5, "AM/PM", "PM"}, {46015, "yyyy0", "20250"},
+        {46015, "yyyy#?", "2025"}, {46015, "yyyy,mm", "2025,12"}, {46015, "yyyy/mm.dd", "2025/12.24"},
+        {46015, "mmmmm", "D"}, {46015, "bbbb", "2568"}, {1.5, "[ss]", "129600"}, {1.5, "[mm]:ss", "2160:00"},
+        {60, "d.m.yyyy", "29.2.1900"}, {-1, "yyyy", "########"}, {2958466, "yyyy", "########"}};
+    for (const auto& c : cases)
+        check::equal(__FILE__, __LINE__, c.code, NumberFormat::toText(c.value, c.code), c.expected);
     CHECK(NumberFormat::format(5, "[Color5]0").color == Color::blue());
     CHECK(NumberFormat::format(5, "[Color 3]0").color == Color::red());
     CHECK(!NumberFormat::format(5, "[Color57]0").color);
@@ -170,11 +177,16 @@ TEST(input_parsing) {
         const char* text;
         double value;
         const char* format;
-    } others[] = {{english, "(1,250.50)", -1250.5, "#,##0.00"}, {english, "(5)", -5, ""}, {english, "1 3/4", 1.75, "# ?/?"}, {english, "-2 5/16", -2.3125, "# ?\?/?\?"},
-        {english, "1.5e3", 1500, "0.00E+00"}, {english, "$1,250", 1250, "\"$\"#,##0"}, {english, "-$5.25", -5.25, "\"$\"#,##0.00"}, {english, "$-5", -5, "\"$\"#,##0"},
-        {english, "50%", 0.5, "0%"}, {english, "1/23/25", 45680, "m/d/yyyy"}, {english, "2025-01-23", 45680, "yyyy-mm-dd"}, {english, "23.1.25", 45680, "dd.mm.yyyy"},
-        {english, "23-1-2025", 45680, "dd-mm-yyyy"}, {english, "Jan 23, 2025", 45680, "d mmm yyyy"}, {english, "2 PM", 14.0 / 24, "hh:mm"}, {english, "1:02:03", 3723.0 / 86400, "hh:mm:ss"},
-        {english, "2025-01-23 14:30", 45680 + 14.5 / 24, "yyyy-mm-dd hh:mm"}, {kGerman, "1,5e3", 1500, "0.00E+00"}, {kGerman, "1.5", 1.5, ""}, {kGerman, "23/1/2025", 45680, "dd/mm/yyyy"}};
+    } others[] = {{english, "(1,250.50)", -1250.5, "#,##0.00"}, {english, "(5)", -5, ""},
+        {english, "1 3/4", 1.75, "# ?/?"}, {english, "-2 5/16", -2.3125, "# ?\?/?\?"},
+        {english, "1.5e3", 1500, "0.00E+00"}, {english, "$1,250", 1250, "\"$\"#,##0"},
+        {english, "-$5.25", -5.25, "\"$\"#,##0.00"}, {english, "$-5", -5, "\"$\"#,##0"}, {english, "50%", 0.5, "0%"},
+        {english, "1/23/25", 45680, "m/d/yyyy"}, {english, "2025-01-23", 45680, "yyyy-mm-dd"},
+        {english, "23.1.25", 45680, "dd.mm.yyyy"}, {english, "23-1-2025", 45680, "dd-mm-yyyy"},
+        {english, "Jan 23, 2025", 45680, "d mmm yyyy"}, {english, "2 PM", 14.0 / 24, "hh:mm"},
+        {english, "1:02:03", 3723.0 / 86400, "hh:mm:ss"},
+        {english, "2025-01-23 14:30", 45680 + 14.5 / 24, "yyyy-mm-dd hh:mm"}, {kGerman, "1,5e3", 1500, "0.00E+00"},
+        {kGerman, "1.5", 1.5, ""}, {kGerman, "23/1/2025", 45680, "dd/mm/yyyy"}};
     for (const auto& c : others) {
         const auto r = detail::parseInput(c.text, c.options);
         if (!r) {
@@ -184,7 +196,8 @@ TEST(input_parsing) {
         check::near(__FILE__, __LINE__, c.text, r->value, c.value, 1e-9);
         check::equal(__FILE__, __LINE__, c.text, r->format, c.format);
     }
-    for (const char* s : {"()", "1 3/0", "1 3/x", "$", "$5%", "1 /4", "$abc"}) CHECK(!detail::parseInput(s, english).has_value());
+    for (const char* s : {"()", "1 3/0", "1 3/x", "$", "$5%", "1 /4", "$abc"})
+        CHECK(!detail::parseInput(s, english).has_value());
     CHECK(!detail::parseInput("2025-01-23", english, false).has_value());
     CHECK(detail::parseInput("₺1.250,00", kGerman).has_value());
     EQUAL(detail::parseInput("125,50 zł", FormatOptions::forLanguage("pl"))->format, "#,##0.00\\ \"zł\"");

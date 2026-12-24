@@ -181,7 +181,9 @@ final class ReaderTest extends TestCase
 
     public function testExcel2003Xml(): void
     {
-        $file = $this->file('book.xml', <<<'XML'
+        $file = $this->file(
+            'book.xml',
+            <<<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:html="http://www.w3.org/TR/REC-html40">

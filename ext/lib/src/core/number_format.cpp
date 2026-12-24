@@ -593,7 +593,8 @@ std::string fractionText(const Section& section, double value) {
 
     std::string out;
     FormatOptions plain;
-    placeInteger(tokens, 0, parts.numerator, whole == 0 ? "" : text::numberToString(whole), section.grouping, plain, out);
+    placeInteger(
+        tokens, 0, parts.numerator, whole == 0 ? "" : text::numberToString(whole), section.grouping, plain, out);
     const bool blank = hasInteger && bestN == 0;
     if (blank && whole == 0 && (out.empty() || out.find_first_not_of(' ') == std::string::npos)) out = "0" + out;
     const std::string numerator = blank ? "" : text::numberToString(bestN);
@@ -605,7 +606,8 @@ std::string fractionText(const Section& section, double value) {
     }
     out += numerator;
     out += blank ? " " : "/";
-    const auto missing = std::max(0, (fixed > 0 ? static_cast<int>(parts.fixed.size()) : slots) - static_cast<int>(denominator.size()));
+    const auto missing =
+        std::max(0, (fixed > 0 ? static_cast<int>(parts.fixed.size()) : slots) - static_cast<int>(denominator.size()));
     const bool zeros = !blank && slots > 0 && tokens[parts.slash + 1].type == T::Zero;
     if (zeros) out.append(static_cast<std::size_t>(missing), '0');
     out += denominator;

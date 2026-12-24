@@ -116,7 +116,11 @@ TEST(other_editors) {
 
     style.getProtection().setLocked(false).setHidden();
     CHECK(!style.getProtection().get().locked && style.getProtection().get().hidden);
-    style.getFill().setFillType(FillType::GradientLinear).setStartColor(Color::red()).setEndColor(Color::blue()).setRotation(45);
+    style.getFill()
+        .setFillType(FillType::GradientLinear)
+        .setStartColor(Color::red())
+        .setEndColor(Color::blue())
+        .setRotation(45);
     CHECK(style.getFill().get() == Fill::gradient(Color::red(), Color::blue(), 45));
     style.getFill().setSolid(Color::yellow());
     EQUAL(style.getFill().get().type, FillType::Solid);

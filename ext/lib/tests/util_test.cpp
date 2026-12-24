@@ -51,8 +51,7 @@ struct Picture {
 /// The palette is a different color for every number: number, 255 - number, number * 7.
 std::string paletteOf(unsigned colors) {
     std::string out;
-    for (unsigned i = 0; i < colors; ++i)
-        out += little(i | (255 - i) << 8 | (i * 7 & 0xFF) << 16, 3);
+    for (unsigned i = 0; i < colors; ++i) out += little(i | (255 - i) << 8 | (i * 7 & 0xFF) << 16, 3);
     return out;
 }
 
@@ -67,7 +66,8 @@ std::string toGif(const Picture& picture, unsigned bits, bool clearEarly) {
     std::vector<std::uint8_t> pixels;
     const auto addRows = [&](unsigned start, unsigned step) {
         for (unsigned y = start; y < picture.height; y += step)
-            pixels.insert(pixels.end(), picture.pixels.begin() + y * picture.width, picture.pixels.begin() + (y + 1) * picture.width);
+            pixels.insert(pixels.end(), picture.pixels.begin() + y * picture.width,
+                picture.pixels.begin() + (y + 1) * picture.width);
     };
     if (picture.interlaced) addRows(0, 8), addRows(4, 8), addRows(2, 4), addRows(1, 2);
     else addRows(0, 1);
@@ -99,13 +99,17 @@ std::string toGif(const Picture& picture, unsigned bits, bool clearEarly) {
     put(clear + 1, width);
     if (count > 0) codes += static_cast<char>(buffer);
 
-    const unsigned canvasWidth = std::max(picture.canvasWidth, picture.width), canvasHeight = std::max(picture.canvasHeight, picture.height);
+    const unsigned canvasWidth = std::max(picture.canvasWidth, picture.width),
+                   canvasHeight = std::max(picture.canvasHeight, picture.height);
     const char size = static_cast<char>(bits - 1);
-    std::string gif = "GIF89a" + little(canvasWidth, 2) + little(canvasHeight, 2) + (picture.localPalette ? '\0' : static_cast<char>('\x80' | size)) + std::string(2, '\0');
+    std::string gif = "GIF89a" + little(canvasWidth, 2) + little(canvasHeight, 2) +
+        (picture.localPalette ? '\0' : static_cast<char>('\x80' | size)) + std::string(2, '\0');
     if (!picture.localPalette) gif += paletteOf(clear);
     gif += std::string("\x21\xFE\x05hello\0", 9);  // a comment
-    gif += std::string("\x21\xF9\x04", 3) + (picture.transparent >= 0 ? '\1' : '\0') + std::string(2, '\0') + static_cast<char>(std::max(picture.transparent, 0)) + '\0';
-    gif += "\x2C" + little(picture.left, 2) + little(picture.top, 2) + little(picture.width, 2) + little(picture.height, 2);
+    gif += std::string("\x21\xF9\x04", 3) + (picture.transparent >= 0 ? '\1' : '\0') + std::string(2, '\0') +
+        static_cast<char>(std::max(picture.transparent, 0)) + '\0';
+    gif += "\x2C" + little(picture.left, 2) + little(picture.top, 2) + little(picture.width, 2) +
+        little(picture.height, 2);
     gif += static_cast<char>((picture.localPalette ? 0x80 | size : 0) | (picture.interlaced ? 0x40 : 0));
     if (picture.localPalette) gif += paletteOf(clear);
     gif += static_cast<char>(bits);
@@ -136,7 +140,8 @@ struct Png {
             else if (type == "PLTE") palette = content;
             else if (type == "tRNS") transparency = content;
             else if (type == "IDAT") {
-                const std::string rows = zip::inflate(std::string_view(content).substr(2, size - 6), std::size_t{width + 1} * height);
+                const std::string rows =
+                    zip::inflate(std::string_view(content).substr(2, size - 6), std::size_t{width + 1} * height);
                 for (unsigned y = 0; y < height; ++y) {
                     EQUAL(rows[std::size_t{y} * (width + 1)], '\0');
                     pixels += rows.substr(std::size_t{y} * (width + 1) + 1, width);
@@ -236,22 +241,28 @@ TEST(zip_package) {
 
 TEST(zip_of_other_programs) {
     // The header of an entry in the file and in the directory; "extra" is the ZIP64 field.
-    const auto archive = [](std::string_view packed, std::uint64_t size, unsigned method, unsigned flags, std::uint32_t crc, bool zip64) {
+    const auto archive = [](std::string_view packed, std::uint64_t size, unsigned method, unsigned flags,
+                             std::uint32_t crc, bool zip64) {
         const std::string info = little(flags, 2) + little(method, 2) + little(0, 4) + little(crc, 4);
         const std::string sizes = little(packed.size(), 4) + little(size, 4);
-        std::string out = little(0x04034B50, 4) + little(20, 2) + info + sizes + little(1, 2) + little(0, 2) + "a" + std::string(packed);
+        std::string out = little(0x04034B50, 4) + little(20, 2) + info + sizes + little(1, 2) + little(0, 2) + "a" +
+            std::string(packed);
         const std::size_t directory = out.size();
-        const std::string extra = little(0x5455, 2) + little(1, 2) + "x" + little(1, 2) + little(24, 2) + little(size, 8) + little(packed.size(), 8) + little(0, 8);
-        out += little(0x02014B50, 4) + little(20, 2) + little(20, 2) + info + (zip64 ? std::string(8, '\xFF') : sizes) + little(1, 2) + little(zip64 ? extra.size() : 0, 2) + little(2, 2) + little(0, 8) +
+        const std::string extra = little(0x5455, 2) + little(1, 2) + "x" + little(1, 2) + little(24, 2) +
+            little(size, 8) + little(packed.size(), 8) + little(0, 8);
+        out += little(0x02014B50, 4) + little(20, 2) + little(20, 2) + info + (zip64 ? std::string(8, '\xFF') : sizes) +
+            little(1, 2) + little(zip64 ? extra.size() : 0, 2) + little(2, 2) + little(0, 8) +
             (zip64 ? std::string(4, '\xFF') : little(0, 4)) + "a" + (zip64 ? extra : "") + "??";
         const std::size_t length = out.size() - directory;
         if (zip64) {
             const std::size_t end = out.size();
-            out += little(0x06064B50, 4) + little(44, 8) + little(45, 2) + little(45, 2) + little(0, 8) + little(1, 8) + little(1, 8) + little(length, 8) + little(directory, 8);
+            out += little(0x06064B50, 4) + little(44, 8) + little(45, 2) + little(45, 2) + little(0, 8) + little(1, 8) +
+                little(1, 8) + little(length, 8) + little(directory, 8);
             out += little(0x07064B50, 4) + little(0, 4) + little(end, 8) + little(1, 4);
             return out + little(0x06054B50, 4) + little(0, 4) + std::string(12, '\xFF') + little(3, 2) + "end";
         }
-        return out + little(0x06054B50, 4) + little(0, 4) + little(1, 2) + little(1, 2) + little(length, 4) + little(directory, 4) + little(0, 2);
+        return out + little(0x06054B50, 4) + little(0, 4) + little(1, 2) + little(1, 2) + little(length, 4) +
+            little(directory, 4) + little(0, 2);
     };
     const std::string content = "some content, some content", packed = deflate(content);
     const std::uint32_t crc = zip::crc32(content);
@@ -269,7 +280,8 @@ TEST(zip_of_other_programs) {
     };
     EQUAL(message(archive(packed, content.size(), 8, 1, crc, false)), "Encrypted ZIP entries are not supported");
     EQUAL(message(archive(packed, content.size(), 14, 0, crc, false)), "Unsupported ZIP compression method in a");
-    EQUAL(message(archive(std::string(100000, 'x'), 80000000, 8, 0, crc, false)), "Refusing to inflate 'a': suspicious compression ratio");
+    EQUAL(message(archive(std::string(100000, 'x'), 80000000, 8, 0, crc, false)),
+        "Refusing to inflate 'a': suspicious compression ratio");
     std::string cut = archive(packed, content.size(), 8, 0, crc, false);
     const std::size_t directory = cut.find("PK\1\2");
     EQUAL(message(std::string(cut).replace(directory + 20, 4, little(100000, 4))), "Truncated ZIP entry: a");
@@ -296,33 +308,40 @@ TEST(ole_container_with_many_sectors) {
     const std::string file = ole::write({{"b", "second"}, {"Workbook", large}, {"a", "first"}, {"C", "third"}});
     const ole::Reader reader(file);
     CHECK(reader.read("workbook") == large);
-    EQUAL(reader.read("a").substr(0, 5) + reader.read("B").substr(0, 6) + reader.read("c").substr(0, 5), "firstsecondthird");
+    EQUAL(reader.read("a").substr(0, 5) + reader.read("B").substr(0, 6) + reader.read("c").substr(0, 5),
+        "firstsecondthird");
 }
 
 TEST(ole_small_streams) {
     // Programs put streams of less than 4096 bytes into a stream of their own, in blocks of 64 bytes.
     const std::string content = std::string(64, 'a') + std::string(64, 'b') + std::string(10, 'c');
-    const auto entry = [](const std::string& name, int type, std::uint32_t child, std::uint32_t start, std::size_t size) {
+    const auto entry = [](const std::string& name, int type, std::uint32_t child, std::uint32_t start,
+                           std::size_t size) {
         std::string wide = text::encode(name, 1200);
         const std::string length = little(wide.size() + 2, 2);
         wide.resize(64, '\0');
-        return wide + length + static_cast<char>(type) + '\1' + little(0xFFFFFFFFFFFFFFFF, 8) + little(child, 4) + std::string(36, '\0') + little(start, 4) + little(size, 8);
+        return wide + length + static_cast<char>(type) + '\1' + little(0xFFFFFFFFFFFFFFFF, 8) + little(child, 4) +
+            std::string(36, '\0') + little(start, 4) + little(size, 8);
     };
     const auto container = [&](std::uint32_t second, std::uint32_t last, std::size_t size) {
-        std::string header = fromHex("d0cf11e0a1b11ae1") + std::string(16, '\0') + little(0x3E, 2) + little(3, 2) + little(0xFFFE, 2) + little(9, 2) + little(6, 2) + std::string(10, '\0');
-        header += little(1, 4) + little(1, 4) + little(0, 4) + little(4096, 4) + little(2, 4) + little(1, 4) + little(0xFFFFFFFE, 4) + little(0, 4) + little(0, 4) + std::string(108 * 4, '\xFF');
+        std::string header = fromHex("d0cf11e0a1b11ae1") + std::string(16, '\0') + little(0x3E, 2) + little(3, 2) +
+            little(0xFFFE, 2) + little(9, 2) + little(6, 2) + std::string(10, '\0');
+        header += little(1, 4) + little(1, 4) + little(0, 4) + little(4096, 4) + little(2, 4) + little(1, 4) +
+            little(0xFFFFFFFE, 4) + little(0, 4) + little(0, 4) + std::string(108 * 4, '\xFF');
         const auto sector = [](std::string data, char fill) { return data.resize(512, fill), data; };
         // Sectors: 0 allocation table, 1 directory, 2 table of the small blocks, 3 small blocks
         const std::string end = little(0xFFFFFFFE, 4);
-        const std::string blocks = content.substr(64, 64) + content.substr(0, 64) + std::string(64, 'x') + content.substr(128);
-        return header + sector(little(0xFFFFFFFD, 4) + end + end + end, '\xFF') + sector(entry("Root Entry", 5, 1, 3, 256) + entry("Book", 2, 0xFFFFFFFF, 1, size), '\0') +
+        const std::string blocks =
+            content.substr(64, 64) + content.substr(0, 64) + std::string(64, 'x') + content.substr(128);
+        return header + sector(little(0xFFFFFFFD, 4) + end + end + end, '\xFF') +
+            sector(entry("Root Entry", 5, 1, 3, 256) + entry("Book", 2, 0xFFFFFFFF, 1, size), '\0') +
             sector(little(last, 4) + little(second, 4) + end + end, '\xFF') + sector(blocks, '\0');
     };
     EQUAL(ole::Reader(container(0, 3, content.size())).read("Book"), content);
-    THROWS(ole::Reader(container(1, 3, 2000)).read("Book").empty(), ReaderException);               // in a circle
+    THROWS(ole::Reader(container(1, 3, 2000)).read("Book").empty(), ReaderException);              // in a circle
     THROWS(ole::Reader(container(500, 3, content.size())).read("Book").empty(), ReaderException);  // outside the table
-    EQUAL(ole::Reader(container(0, 0xFFFFFFFE, content.size())).read("Book").size(), 128);        // ends early
-    EQUAL(ole::Reader(container(0, 9, 2000)).read("Book").size(), 128);                            // a block that is missing
+    EQUAL(ole::Reader(container(0, 0xFFFFFFFE, content.size())).read("Book").size(), 128);         // ends early
+    EQUAL(ole::Reader(container(0, 9, 2000)).read("Book").size(), 128);  // a block that is missing
 }
 
 TEST(ole_container) {
@@ -392,7 +411,8 @@ TEST(xml_writing) {
 
 TEST(xml_encodings) {
     const std::string document = "<a b=\"&#x41;&#XfF;&#xZ;&#1114112;\">ğ&unknown;&;& &toolongtobeaname;</a>";
-    for (const std::string& data : {document, "\xEF\xBB\xBF" + document, "\xFF\xFE" + text::encode(document, 1200), "\xFE\xFF" + text::encode(document, 1201)}) {
+    for (const std::string& data : {document, "\xEF\xBB\xBF" + document, "\xFF\xFE" + text::encode(document, 1200),
+             "\xFE\xFF" + text::encode(document, 1201)}) {
         xml::Reader r(data);
         CHECK(r.next() == xml::Reader::Event::Start);
         EQUAL(r.attr("b", ""), std::string("Aÿ\0\xEF\xBF\xBD", 7));
@@ -405,17 +425,22 @@ TEST(xml_encodings) {
 }
 
 TEST(upper_and_lower_case) {
-    const std::pair<const char*, const char*> pairs[] = {{"straße café", "STRAßE CAFÉ"}, {"ĉŋœšžſ", "ĈŊŒŠŽS"}, {"ığ", "IĞ"},
-        {"țară ș", "ȚARĂ Ș"}, {"nước uống ơn", "NƯỚC UỐNG ƠN"}, {"əli", "ƏLI"}, {"άέήίόύώςσϊ", "ΆΈΉΊΌΎΏΣΣΪ"}, {"привет ёѡґӑ", "ПРИВЕТ ЁѠҐӐ"},
-        {"բարև", "ԲԱՐև"}, {"ḁẕạ", "ḀẔẠ"}, {"漢字 ×÷", "漢字 ×÷"}, {"ａｂｃ", "ＡＢＣ"}, {"𐐨", "𐐀"}};
+    const std::pair<const char*, const char*> pairs[] = {{"straße café", "STRAßE CAFÉ"}, {"ĉŋœšžſ", "ĈŊŒŠŽS"},
+        {"ığ", "IĞ"}, {"țară ș", "ȚARĂ Ș"}, {"nước uống ơn", "NƯỚC UỐNG ƠN"}, {"əli", "ƏLI"},
+        {"άέήίόύώςσϊ", "ΆΈΉΊΌΎΏΣΣΪ"}, {"привет ёѡґӑ", "ПРИВЕТ ЁѠҐӐ"}, {"բարև", "ԲԱՐև"}, {"ḁẕạ", "ḀẔẠ"},
+        {"漢字 ×÷", "漢字 ×÷"}, {"ａｂｃ", "ＡＢＣ"}, {"𐐨", "𐐀"}};
     for (const auto& [low, high] : pairs) EQUAL(text::upper(low), high);
-    for (const char* s : {"café", "ĉŋœšž", "țară ș", "nước uống ơn", "əli", "άέήίόύώϊ", "привет ёѡґӑ", "ḁẕạ", "ａｂｃ", "𐐨"}) EQUAL(text::lower(text::upper(s)), s);
+    for (const char* s :
+        {"café", "ĉŋœšž", "țară ș", "nước uống ơn", "əli", "άέήίόύώϊ", "привет ёѡґӑ", "ḁẕạ", "ａｂｃ", "𐐨"})
+        EQUAL(text::lower(text::upper(s)), s);
     EQUAL(text::lower("İSTANBUL"), "istanbul");
     EQUAL(text::proper("élan VITAL it's 2nd かな x\xCC\x81y ª×b"), "Élan Vital It'S 2Nd かな X\xCC\x81Y ª×B");
     // An accented letter comes right after the one without the accent.
-    const char* const sorted[] = {"", "1", "ab", "Ấb", "ac", "Ə", "o", "ơ", "oz", "s", "ß", "ș", "t", "ț", "z", "α", "ά", "αβ", "ω", "ё", "еж", "ж"};
+    const char* const sorted[] = {"", "1", "ab", "Ấb", "ac", "Ə", "o", "ơ", "oz", "s", "ß", "ș", "t", "ț", "z", "α",
+        "ά", "αβ", "ω", "ё", "еж", "ж"};
     for (std::size_t i = 0; i + 1 < std::size(sorted); ++i) {
-        if (text::compare(sorted[i], sorted[i + 1]) >= 0 || text::compare(sorted[i + 1], sorted[i]) <= 0) check::fail(__FILE__, __LINE__, std::string(sorted[i]) + " does not come before " + sorted[i + 1]);
+        if (text::compare(sorted[i], sorted[i + 1]) >= 0 || text::compare(sorted[i + 1], sorted[i]) <= 0)
+            check::fail(__FILE__, __LINE__, std::string(sorted[i]) + " does not come before " + sorted[i + 1]);
     }
     EQUAL(text::compare("ÉCOLE", "école"), 0);
     EQUAL(text::compare("resumé", "résume"), -1);  // the first difference counts
@@ -429,10 +454,13 @@ TEST(broken_utf_8) {
         return out;
     };
     EQUAL(points("\x80 \xC3 \xE2\x82 \xF0\x9F\x98\x80"), "0FFFD 00020 0FFFD 00020 0FFFD 0FFFD 00020 1F600");
-    EQUAL(points("\xC0\xAF\xED\xA0\x80\xF4\x90\x80\x80\xF8"), "0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD");  // too long, surrogates, too large
+    EQUAL(points("\xC0\xAF\xED\xA0\x80\xF4\x90\x80\x80\xF8"),
+        "0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD 0FFFD");  // too long, surrogates, too large
     EQUAL(points("a\xE2\x82"), "00061 0FFFD 0FFFD");
     EQUAL(text::fromUtf32(U"a\x110000"), "a\xEF\xBF\xBD");
-    EQUAL(text::fromUtf16(std::u16string{0x61, 0xD83D, 0x62, 0xDE00}), "a\xEF\xBF\xBD" "b\xEF\xBF\xBD");
+    EQUAL(text::fromUtf16(std::u16string{0x61, 0xD83D, 0x62, 0xDE00}),
+        "a\xEF\xBF\xBD"
+        "b\xEF\xBF\xBD");
     EQUAL(text::utf16Length("a😀"), 3);
     EQUAL(text::firstBytes("a😀", 4), "a");
     CHECK(text::isValidUtf8("\xEF\xBF\xBD") && !text::isValidUtf8("\xEF\xBF"));
@@ -442,42 +470,54 @@ TEST(gif_pictures) {
     std::mt19937 random(5);
     for (int round = 0; round < 60; ++round) {
         Picture p{1 + static_cast<unsigned>(random()) % 90, 1 + static_cast<unsigned>(random()) % 90, {}};
-        const unsigned bits = 2 + static_cast<unsigned>(random()) % 7, noise = 1 + static_cast<unsigned>(random()) % 100;
+        const unsigned bits = 2 + static_cast<unsigned>(random()) % 7,
+                       noise = 1 + static_cast<unsigned>(random()) % 100;
         if (round == 0) p.width = p.height = 400;  // enough to fill the table of 4096 codes
-        for (unsigned i = 0; i < p.width * p.height; ++i) p.pixels.push_back(static_cast<std::uint8_t>((random() % 100 < noise ? random() : i / 7) & ((1u << bits) - 1)));
+        for (unsigned i = 0; i < p.width * p.height; ++i)
+            p.pixels.push_back(
+                static_cast<std::uint8_t>((random() % 100 < noise ? random() : i / 7) & ((1u << bits) - 1)));
         p.interlaced = round % 2 == 1, p.localPalette = round % 3 == 1;
         if (round % 4 == 1) p.transparent = static_cast<int>(random() & ((1u << bits) - 1));
-        if (round % 5 == 1) p.left = 3, p.top = 2, p.canvasWidth = p.width + (round % 2 ? 9 : 1), p.canvasHeight = p.height + 4;
+        if (round % 5 == 1)
+            p.left = 3, p.top = 2, p.canvasWidth = p.width + (round % 2 ? 9 : 1), p.canvasHeight = p.height + 4;
         const std::string gif = toGif(p, bits, round % 7 == 1);
         const Png png(detail::gifToPng(gif));
         const unsigned width = std::max(p.canvasWidth, p.width), height = std::max(p.canvasHeight, p.height);
         EQUAL(png.width, width);
         EQUAL(png.height, height);
         EQUAL(png.palette.substr(0, 3u << bits), paletteOf(1u << bits));
-        EQUAL(png.transparency, p.transparent < 0 ? "" : std::string(static_cast<std::size_t>(p.transparent), '\xFF') + '\0');
+        EQUAL(png.transparency,
+            p.transparent < 0 ? "" : std::string(static_cast<std::size_t>(p.transparent), '\xFF') + '\0');
         std::string expected(std::size_t{width} * height, static_cast<char>(std::max(p.transparent, 0)));
         for (unsigned y = 0; y < p.height; ++y) {
             for (unsigned x = 0; x < p.width && p.left + x < width; ++x) {
-                if (p.top + y < height) expected[std::size_t{p.top + y} * width + p.left + x] = static_cast<char>(p.pixels[std::size_t{y} * p.width + x]);
+                if (p.top + y < height)
+                    expected[std::size_t{p.top + y} * width + p.left + x] =
+                        static_cast<char>(p.pixels[std::size_t{y} * p.width + x]);
             }
         }
-        if (png.pixels != expected) check::fail(__FILE__, __LINE__, "the picture of round " + std::to_string(round) + " looks different");
+        if (png.pixels != expected)
+            check::fail(__FILE__, __LINE__, "the picture of round " + std::to_string(round) + " looks different");
     }
     // Files that are cut off or damaged
     Picture p{20, 20, std::vector<std::uint8_t>(400, 1)};
     const std::string gif = toGif(p, 2, false);
     CHECK(!detail::gifToPng(gif).empty());
-    CHECK(!detail::gifToPng(gif.substr(0, gif.size() - 6)).empty());  // the rest of the pixels is missing, as in browsers
+    CHECK(
+        !detail::gifToPng(gif.substr(0, gif.size() - 6)).empty());  // the rest of the pixels is missing, as in browsers
     const std::size_t frame = gif.find('\x2C');
-    for (const std::size_t size : {std::size_t{0}, std::size_t{4}, std::size_t{12}, frame, frame + 5, frame + 10}) EQUAL(detail::gifToPng(gif.substr(0, size)), "");
-    const auto changed = [&](std::size_t at, std::string_view bytes) { return detail::gifToPng(std::string(gif).replace(at, bytes.size(), bytes)); };
+    for (const std::size_t size : {std::size_t{0}, std::size_t{4}, std::size_t{12}, frame, frame + 5, frame + 10})
+        EQUAL(detail::gifToPng(gif.substr(0, size)), "");
+    const auto changed = [&](std::size_t at, std::string_view bytes) {
+        return detail::gifToPng(std::string(gif).replace(at, bytes.size(), bytes));
+    };
     EQUAL(changed(0, "PNG8"), "");
-    EQUAL(changed(6, std::string_view("\0\0", 2)), "");         // no width
-    EQUAL(changed(6, "\xFF\xFF\xFF\xFF"), "");                  // 4 billion pixels
-    EQUAL(changed(frame, ";"), "");                              // no picture
-    EQUAL(changed(frame + 5, "\xFF\xFF\xFF\xFF"), "");          // a frame of 4 billion pixels
-    EQUAL(changed(frame + 10, "\x09"), "");                      // codes of ten bits
-    EQUAL(changed(frame + 12, "\xFF"), "");                      // a code that is not defined yet
+    EQUAL(changed(6, std::string_view("\0\0", 2)), "");  // no width
+    EQUAL(changed(6, "\xFF\xFF\xFF\xFF"), "");           // 4 billion pixels
+    EQUAL(changed(frame, ";"), "");                      // no picture
+    EQUAL(changed(frame + 5, "\xFF\xFF\xFF\xFF"), "");   // a frame of 4 billion pixels
+    EQUAL(changed(frame + 10, "\x09"), "");              // codes of ten bits
+    EQUAL(changed(frame + 12, "\xFF"), "");              // a code that is not defined yet
 }
 
 TEST(encodings) {
@@ -521,7 +561,8 @@ TEST(number_text) {
     CHECK(!text::parseNumber(std::string(400, '9')).has_value());
     CHECK(!text::parseNumber(std::string(400, '9') + "e-5").has_value());
     NEAR(text::parseNumber("1" + std::string(400, '0') + "e-400").value_or(0), 1);
-    CHECK(!text::parseInteger("").has_value() && !text::parseInteger("1 ").has_value() && text::parseInteger("+7") == 7);
+    CHECK(
+        !text::parseInteger("").has_value() && !text::parseInteger("1 ").has_value() && text::parseInteger("+7") == 7);
     // Random doubles must come back unchanged from their text form.
     std::mt19937_64 random(7);
     for (int i = 0; i < 20000; ++i) {

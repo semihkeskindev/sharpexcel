@@ -64,8 +64,10 @@ void checkTable(Worksheet& s, int line, std::initializer_list<std::pair<const ch
     std::uint32_t row = 1000;
     for (const auto& [formula, expected] : table) {
         ++row;
-        const CellValue actual = s.setCellValue(20, row, "=" + std::string(formula)).getCell(20, row).getCalculatedValue();
-        if (actual.isNumber() && expected.isNumber()) check::near(__FILE__, line, formula, actual.number(), expected.number(), 1e-9);
+        const CellValue actual =
+            s.setCellValue(20, row, "=" + std::string(formula)).getCell(20, row).getCalculatedValue();
+        if (actual.isNumber() && expected.isNumber())
+            check::near(__FILE__, line, formula, actual.number(), expected.number(), 1e-9);
         else check::equal(__FILE__, line, formula, actual, expected);
     }
 }
@@ -75,26 +77,48 @@ void checkTable(Worksheet& s, int line, std::initializer_list<std::pair<const ch
 TEST(subtotals_and_criteria) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{2, "apple", true, 1}, {3, "Banana", false, 1}, {4, "cherry", 5, 1}, {"=1/0", nullptr, "TRUE", 1}, {"=SUBTOTAL(9,A1:A3)", "5", ErrorCode::NA, 1}});
+    s.fromArray({{2, "apple", true, 1}, {3, "Banana", false, 1}, {4, "cherry", 5, 1}, {"=1/0", nullptr, "TRUE", 1},
+        {"=SUBTOTAL(9,A1:A3)", "5", ErrorCode::NA, 1}});
     s.getRowDimension(2).setVisible(false);
-    checkTable(s, __LINE__, {{"SUBTOTAL(6,A1:A3)", 24}, {"SUBTOTAL(6,F1:F9)", 0}, {"SUBTOTAL(7,A1:A3)", 1}, {"SUBTOTAL(8,A1:A3)", 0.816496580927726}, {"SUBTOTAL(10,A1:A3)", 1}, {"SUBTOTAL(11,A1:A3)", 2.0 / 3},
-        {"SUBTOTAL(8,F1:F9)", ErrorCode::Div0}, {"SUBTOTAL(12,A1:A3)", ErrorCode::Value}, {"SUBTOTAL(9,A1:A3,A5)", 9}, {"SUBTOTAL(109,A1:A3)", 6}, {"SUBTOTAL(9,A1:A4)", ErrorCode::Div0},
-        {"AGGREGATE(9,6,A1:A4)", 9}, {"AGGREGATE(9,7,A1:A4)", 6}, {"AGGREGATE(9,3,A1:A5)", 6}, {"AGGREGATE(12,6,A1:A4)", 3}, {"AGGREGATE(14,6,A1:A4,1)", 4}, {"AGGREGATE(15,6,A1:A4,2)", 3},
-        {"AGGREGATE(16,6,A1:A4,0.5)", 3}, {"AGGREGATE(17,6,A1:A4,1)", 2.5}, {"AGGREGATE(18,6,A1:A4,0.5)", 3}, {"AGGREGATE(19,6,A1:A4,1)", 2}, {"AGGREGATE(20,6,A1:A4)", ErrorCode::Value},
-        {"COUNTIF(B1:B5,\">b\")", 2}, {"COUNTIF(B1:B5,\">=cherry\")", 1}, {"COUNTIF(B1:B5,\"<banana\")", 2}, {"COUNTIF(B1:B5,\"<=banana\")", 3}, {"COUNTIF(B1:B5,\"=5\")", 1}, {"COUNTIF(B1:B5,\">4\")", 0},
-        {"COUNTIF(C1:C5,TRUE)", 1}, {"COUNTIF(C1:C5,\"TRUE\")", 1}, {"COUNTIF(C1:C5,\"<>TRUE\")", 4}, {"COUNTIF(C1:C5,\"#N/A\")", 1}, {"COUNTIF(C1:C5,\"<>#N/A\")", 4}, {"COUNTIF(B1:B5,\"=\")", 1}, {"COUNTIF(B1:B5,\"<>\")", 4},
-        {"COUNTIF(B1:B5,\"\")", 1}, {"COUNTIF(B1:B5,\"?a*\")", 1}, {"COUNTIF(B1:B5,\"<>*an*\")", 4}, {"COUNTIF(A1:A3,\"<=3\")", 2}, {"COUNTIF(A1:A3,\">=3\")", 2}, {"COUNTIF(A1:A3,\"<3\")", 1}, {"SUMIF(B1:B3,\"*e*\",A1:A3)", 6}});
+    checkTable(s, __LINE__,
+        {{"SUBTOTAL(6,A1:A3)", 24}, {"SUBTOTAL(6,F1:F9)", 0}, {"SUBTOTAL(7,A1:A3)", 1},
+            {"SUBTOTAL(8,A1:A3)", 0.816496580927726}, {"SUBTOTAL(10,A1:A3)", 1}, {"SUBTOTAL(11,A1:A3)", 2.0 / 3},
+            {"SUBTOTAL(8,F1:F9)", ErrorCode::Div0}, {"SUBTOTAL(12,A1:A3)", ErrorCode::Value},
+            {"SUBTOTAL(9,A1:A3,A5)", 9}, {"SUBTOTAL(109,A1:A3)", 6}, {"SUBTOTAL(9,A1:A4)", ErrorCode::Div0},
+            {"AGGREGATE(9,6,A1:A4)", 9}, {"AGGREGATE(9,7,A1:A4)", 6}, {"AGGREGATE(9,3,A1:A5)", 6},
+            {"AGGREGATE(12,6,A1:A4)", 3}, {"AGGREGATE(14,6,A1:A4,1)", 4}, {"AGGREGATE(15,6,A1:A4,2)", 3},
+            {"AGGREGATE(16,6,A1:A4,0.5)", 3}, {"AGGREGATE(17,6,A1:A4,1)", 2.5}, {"AGGREGATE(18,6,A1:A4,0.5)", 3},
+            {"AGGREGATE(19,6,A1:A4,1)", 2}, {"AGGREGATE(20,6,A1:A4)", ErrorCode::Value}, {"COUNTIF(B1:B5,\">b\")", 2},
+            {"COUNTIF(B1:B5,\">=cherry\")", 1}, {"COUNTIF(B1:B5,\"<banana\")", 2}, {"COUNTIF(B1:B5,\"<=banana\")", 3},
+            {"COUNTIF(B1:B5,\"=5\")", 1}, {"COUNTIF(B1:B5,\">4\")", 0}, {"COUNTIF(C1:C5,TRUE)", 1},
+            {"COUNTIF(C1:C5,\"TRUE\")", 1}, {"COUNTIF(C1:C5,\"<>TRUE\")", 4}, {"COUNTIF(C1:C5,\"#N/A\")", 1},
+            {"COUNTIF(C1:C5,\"<>#N/A\")", 4}, {"COUNTIF(B1:B5,\"=\")", 1}, {"COUNTIF(B1:B5,\"<>\")", 4},
+            {"COUNTIF(B1:B5,\"\")", 1}, {"COUNTIF(B1:B5,\"?a*\")", 1}, {"COUNTIF(B1:B5,\"<>*an*\")", 4},
+            {"COUNTIF(A1:A3,\"<=3\")", 2}, {"COUNTIF(A1:A3,\">=3\")", 2}, {"COUNTIF(A1:A3,\"<3\")", 1},
+            {"SUMIF(B1:B3,\"*e*\",A1:A3)", 6}});
 }
 
 TEST(lookups_in_long_ranges) {
     // Long ranges are searched with an index; the results have to be the same as without one.
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    for (std::uint32_t i = 1; i <= 40; ++i) s.setCellValue(1, i, i % 2 ? CellValue(i) : CellValue("Text" + std::to_string(i))).setCellValue(2, i, i * 10).setCellValue(2 + i, 50, i * 3);
-    s.setCellValue("A21", true).setCellValue("A25", false).setCellValue("A27", 0).setCellValue("A31", 3).setCellValue("A33", ErrorCode::NA);
-    checkTable(s, __LINE__, {{"MATCH(39,A1:A40,0)", 39}, {"MATCH(3,A1:A40,0)", 3}, {"MATCH(\"text8\",A1:A40,0)", 8}, {"MATCH(TRUE,A1:A40,0)", 21}, {"MATCH(FALSE,A1:A40,0)", 25}, {"MATCH(-0,A1:A40,0)", 27},
-        {"MATCH(41,A1:A40,0)", ErrorCode::NA}, {"MATCH(\"none\",A1:A40,0)", ErrorCode::NA}, {"MATCH(\"text1*\",A1:A40,0)", 10}, {"VLOOKUP(\"TEXT4\",A1:B40,2,FALSE)", 40}, {"HLOOKUP(60,C50:AP50,1,FALSE)", 60},
-        {"MATCH(60,C50:AP50,0)", 20}, {"XLOOKUP(60,C50:AP50,C50:AP50)", 60}, {"ISREF(XLOOKUP(60,C50:AP50,C50:AP50))", true}, {"XLOOKUP(61,C50:AP50,C50:AP50,\"none\")", "none"}, {"XLOOKUP(39,A1:A40,B1:B40)", 390}});
+    for (std::uint32_t i = 1; i <= 40; ++i)
+        s.setCellValue(1, i, i % 2 ? CellValue(i) : CellValue("Text" + std::to_string(i)))
+            .setCellValue(2, i, i * 10)
+            .setCellValue(2 + i, 50, i * 3);
+    s.setCellValue("A21", true)
+        .setCellValue("A25", false)
+        .setCellValue("A27", 0)
+        .setCellValue("A31", 3)
+        .setCellValue("A33", ErrorCode::NA);
+    checkTable(s, __LINE__,
+        {{"MATCH(39,A1:A40,0)", 39}, {"MATCH(3,A1:A40,0)", 3}, {"MATCH(\"text8\",A1:A40,0)", 8},
+            {"MATCH(TRUE,A1:A40,0)", 21}, {"MATCH(FALSE,A1:A40,0)", 25}, {"MATCH(-0,A1:A40,0)", 27},
+            {"MATCH(41,A1:A40,0)", ErrorCode::NA}, {"MATCH(\"none\",A1:A40,0)", ErrorCode::NA},
+            {"MATCH(\"text1*\",A1:A40,0)", 10}, {"VLOOKUP(\"TEXT4\",A1:B40,2,FALSE)", 40},
+            {"HLOOKUP(60,C50:AP50,1,FALSE)", 60}, {"MATCH(60,C50:AP50,0)", 20}, {"XLOOKUP(60,C50:AP50,C50:AP50)", 60},
+            {"ISREF(XLOOKUP(60,C50:AP50,C50:AP50))", true}, {"XLOOKUP(61,C50:AP50,C50:AP50,\"none\")", "none"},
+            {"XLOOKUP(39,A1:A40,B1:B40)", 390}});
 }
 
 TEST(references_as_text) {
@@ -104,16 +128,28 @@ TEST(references_as_text) {
     wb.createSheet("Other").setCellValue("A1", "there");
     s.getColumnDimension("B").setWidth(20.4);
     s.getStyle("B2").getProtection().setLocked(false);
-    s.setCellValue("E5", "=INDIRECT(\"R[-3]C[-3]\",FALSE)").setCellValue("B5", "=INDIRECT(\"R[-3]C\",FALSE)").setCellValue("E2", "=INDIRECT(\"RC2\",FALSE)");
+    s.setCellValue("E5", "=INDIRECT(\"R[-3]C[-3]\",FALSE)")
+        .setCellValue("B5", "=INDIRECT(\"R[-3]C\",FALSE)")
+        .setCellValue("E2", "=INDIRECT(\"RC2\",FALSE)");
     EQUAL(s.getCell("E5").getCalculatedValue(), 22);
     EQUAL(s.getCell("B5").getCalculatedValue(), 22);
     EQUAL(s.getCell("E2").getCalculatedValue(), 22);
-    checkTable(s, __LINE__, {{"INDIRECT(\"R2C2\",FALSE)", 22}, {"SUM(INDIRECT(\"R1C1:R2C2\",FALSE))", 23}, {"INDIRECT(\"Other!R1C1\",FALSE)", "there"}, {"INDIRECT(\"Missing!R1C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R[1\",FALSE)", ErrorCode::Ref},
-        {"INDIRECT(\"R[]C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R0C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R1C1x\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R99999999999999999999C1\",FALSE)", ErrorCode::Ref},
-        {"INDIRECT(\"1+1\")", ErrorCode::Ref}, {"INDIRECT(\"1+\")", ErrorCode::Ref}, {"INDIRECT(\"Other!A1\")", "there"}, {"INDIRECT(\"B2\")", 22},
-        {"ADDRESS(2,3)", "$C$2"}, {"ADDRESS(2,3,1,FALSE)", "R2C3"}, {"ADDRESS(2,3,2,FALSE)", "R2C[3]"}, {"ADDRESS(2,3,3,FALSE)", "R[2]C3"}, {"ADDRESS(2,3,4,FALSE)", "R[2]C[3]"}, {"ADDRESS(2,3,4,TRUE,\"My sheet\")", "'My sheet'!C2"}, {"ADDRESS(0,1)", ErrorCode::Value},
-        {"CELL(\"type\",A1)", "v"}, {"CELL(\"type\",C3)", "l"}, {"CELL(\"type\",D9)", "b"}, {"CELL(\"contents\",B2)", 22}, {"CELL(\"contents\",D9)", 0}, {"CELL(\"row\",B2)", 2}, {"CELL(\"col\",B2)", 2}, {"CELL(\"address\",B2)", "$B$2"},
-        {"CELL(\"address\",Other!A1)", "Other!$A$1"}, {"CELL(\"sheet\",Other!A1)", 2}, {"CELL(\"protect\",A1)", 1}, {"CELL(\"protect\",B2)", 0}, {"CELL(\"width\",A1)", 8}, {"CELL(\"width\",B2)", 20}, {"CELL(\"color\",B2)", ErrorCode::Value}});
+    checkTable(s, __LINE__,
+        {{"INDIRECT(\"R2C2\",FALSE)", 22}, {"SUM(INDIRECT(\"R1C1:R2C2\",FALSE))", 23},
+            {"INDIRECT(\"Other!R1C1\",FALSE)", "there"}, {"INDIRECT(\"Missing!R1C1\",FALSE)", ErrorCode::Ref},
+            {"INDIRECT(\"R[1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R[]C1\",FALSE)", ErrorCode::Ref},
+            {"INDIRECT(\"R1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"R0C1\",FALSE)", ErrorCode::Ref},
+            {"INDIRECT(\"R1C1x\",FALSE)", ErrorCode::Ref},
+            {"INDIRECT(\"R99999999999999999999C1\",FALSE)", ErrorCode::Ref}, {"INDIRECT(\"1+1\")", ErrorCode::Ref},
+            {"INDIRECT(\"1+\")", ErrorCode::Ref}, {"INDIRECT(\"Other!A1\")", "there"}, {"INDIRECT(\"B2\")", 22},
+            {"ADDRESS(2,3)", "$C$2"}, {"ADDRESS(2,3,1,FALSE)", "R2C3"}, {"ADDRESS(2,3,2,FALSE)", "R2C[3]"},
+            {"ADDRESS(2,3,3,FALSE)", "R[2]C3"}, {"ADDRESS(2,3,4,FALSE)", "R[2]C[3]"},
+            {"ADDRESS(2,3,4,TRUE,\"My sheet\")", "'My sheet'!C2"}, {"ADDRESS(0,1)", ErrorCode::Value},
+            {"CELL(\"type\",A1)", "v"}, {"CELL(\"type\",C3)", "l"}, {"CELL(\"type\",D9)", "b"},
+            {"CELL(\"contents\",B2)", 22}, {"CELL(\"contents\",D9)", 0}, {"CELL(\"row\",B2)", 2},
+            {"CELL(\"col\",B2)", 2}, {"CELL(\"address\",B2)", "$B$2"}, {"CELL(\"address\",Other!A1)", "Other!$A$1"},
+            {"CELL(\"sheet\",Other!A1)", 2}, {"CELL(\"protect\",A1)", 1}, {"CELL(\"protect\",B2)", 0},
+            {"CELL(\"width\",A1)", 8}, {"CELL(\"width\",B2)", 20}, {"CELL(\"color\",B2)", ErrorCode::Value}});
 }
 
 TEST(comparisons_with_empty_cells) {
@@ -122,23 +158,43 @@ TEST(comparisons_with_empty_cells) {
     RichText rich;
     rich.addText("ri").addRun("ch");
     s.setCellValue("A1", "a").setCellValue("A2", rich).setCellValue("A3", ErrorCode::Num);
-    checkTable(s, __LINE__, {{"B1=\"\"", true}, {"B1<\"a\"", true}, {"B1=FALSE", true}, {"B1<TRUE", true}, {"B1=0", true}, {"0=B1", true}, {"B1<>B2", false}, {"A1<>\"A\"", false}, {"A1>=\"a\"", true}, {"A1>=\"b\"", false}, {"TRUE>=\"z\"", true},
-        {"A2=\"rich\"", true}, {"LEN(A2)", 4}, {"ISERROR(A3)", true}, {"A3=1", ErrorCode::Num}, {"\"a\"&{\"x\",\"y\"}", "ax"}, {"-\"5\"", -5}, {"-\"x\"", ErrorCode::Value}, {"\"2026-01-01\"+0", 46023}, {"\"x\"+1", ErrorCode::Value}, {"\"50%\"*2", 1}});
+    checkTable(s, __LINE__,
+        {{"B1=\"\"", true}, {"B1<\"a\"", true}, {"B1=FALSE", true}, {"B1<TRUE", true}, {"B1=0", true}, {"0=B1", true},
+            {"B1<>B2", false}, {"A1<>\"A\"", false}, {"A1>=\"a\"", true}, {"A1>=\"b\"", false}, {"TRUE>=\"z\"", true},
+            {"A2=\"rich\"", true}, {"LEN(A2)", 4}, {"ISERROR(A3)", true}, {"A3=1", ErrorCode::Num},
+            {"\"a\"&{\"x\",\"y\"}", "ax"}, {"-\"5\"", -5}, {"-\"x\"", ErrorCode::Value}, {"\"2026-01-01\"+0", 46023},
+            {"\"x\"+1", ErrorCode::Value}, {"\"50%\"*2", 1}});
 }
 
 TEST(rarely_used_functions) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    checkTable(s, __LINE__, {{"ARABIC(\"-MDCLXVI\")", -1666}, {"ARABIC(\"mcmlxxxiv\")", 1984}, {"ARABIC(\"\")", 0}, {"ARABIC(\"ABC\")", ErrorCode::Value}, {"LCM(9007199254740881,3)", ErrorCode::Num}, {"NUMBERVALUE(\"3.5%\")", 0.035},
-        {"NUMBERVALUE(\"9%%\")", 0.0009}, {"NUMBERVALUE(\"2.500,27\",\",\",\".\")", 2500.27}, {"CONVERT(9,\"Rank\",\"K\")", 5}, {"CONVERT(8,\"Reau\",\"C\")", 10}, {"DDB(1000,100,1,1)", 900}, {"CHISQ.INV.RT(0.9,3)", 0.5843743741551833},
-        {"CHISQ.INV.RT(0.4,3)", 2.946166073101952}, {"CHISQ.TEST({58,35;11,25;10,23},{45.35,47.65;17.56,18.44;16.09,16.91})", 0.00030819201700832726}, {"CHISQ.TEST({1,2},{1;2})", ErrorCode::NA},
-        // y = 1 + 2a + 3b with the variables in rows
-        {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5;6}))", 29}, {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5,6}))", ErrorCode::Ref}, {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5,6}))", 29}, {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5;6}))", ErrorCode::Ref}});
+    checkTable(s, __LINE__,
+        {{"ARABIC(\"-MDCLXVI\")", -1666}, {"ARABIC(\"mcmlxxxiv\")", 1984}, {"ARABIC(\"\")", 0},
+            {"ARABIC(\"ABC\")", ErrorCode::Value}, {"LCM(9007199254740881,3)", ErrorCode::Num},
+            {"NUMBERVALUE(\"3.5%\")", 0.035}, {"NUMBERVALUE(\"9%%\")", 0.0009},
+            {"NUMBERVALUE(\"2.500,27\",\",\",\".\")", 2500.27}, {"CONVERT(9,\"Rank\",\"K\")", 5},
+            {"CONVERT(8,\"Reau\",\"C\")", 10}, {"DDB(1000,100,1,1)", 900}, {"CHISQ.INV.RT(0.9,3)", 0.5843743741551833},
+            {"CHISQ.INV.RT(0.4,3)", 2.946166073101952},
+            {"CHISQ.TEST({58,35;11,25;10,23},{45.35,47.65;17.56,18.44;16.09,16.91})", 0.00030819201700832726},
+            {"CHISQ.TEST({1,2},{1;2})", ErrorCode::NA},
+            // y = 1 + 2a + 3b with the variables in rows
+            {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5;6}))", 29},
+            {"SUM(TREND({9,8,19,18},{1,2,3,4;2,1,4,3},{5,6}))", ErrorCode::Ref},
+            {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5,6}))", 29},
+            {"SUM(TREND({9;8;19;18},{1,2;2,1;3,4;4,3},{5;6}))", ErrorCode::Ref}});
     // A bill of more than half a year: the yield of a bond that pays interest after six months costs the same.
-    const double y = s.setCellValue("A1", "=TBILLEQ(DATE(2025,1,1),DATE(2025,12,31),0.05)").getCell("A1").getCalculatedValue().number();
+    const double y = s.setCellValue("A1", "=TBILLEQ(DATE(2025,1,1),DATE(2025,12,31),0.05)")
+                         .getCell("A1")
+                         .getCalculatedValue()
+                         .number();
     const double price = 1 - 0.05 * 364 / 360, years = 364.0 / 365;
     NEAR(price * (1 + y / 2) * (1 + y * (years - 0.5)), 1);
-    NEAR(s.setCellValue("A2", "=TBILLEQ(DATE(2025,1,1),DATE(2025,3,1),0.05)").getCell("A2").getCalculatedValue().number(), 365 * 0.05 / (360 - 0.05 * 59));
+    NEAR(s.setCellValue("A2", "=TBILLEQ(DATE(2025,1,1),DATE(2025,3,1),0.05)")
+             .getCell("A2")
+             .getCalculatedValue()
+             .number(),
+        365 * 0.05 / (360 - 0.05 * 59));
 }
 
 TEST(names_and_operators_of_references) {
@@ -150,9 +206,14 @@ TEST(names_and_operators_of_references) {
     wb.addNamedRange("Rate", other, "B7", true);
     other.setCellValue("B7", 77);
     wb.addDefinedName({"Broken", "1+"});
-    checkTable(s, __LINE__, {{"Rate", 2}, {"Other!Rate", 77}, {"Missing!Rate", ErrorCode::Ref}, {"NoSuchName", ErrorCode::Name}, {"SUM(A1:A2:B1)", 6}, {"SUM((A1,A2):B1)", ErrorCode::Value}, {"SUM(Other!A1:Other!B2)", 0}, {"SUM(A1:A2 A2:B2)", 2},
-        {"SUM(A1 B1)", ErrorCode::Null}, {"SUM((A1,B1,A2))", 6}, {"SUM((A1,1/0))", ErrorCode::Div0}, {"SUM((A1,5))", ErrorCode::Value},
-        {"SUM(OFFSET(A1,1,0))", 2}, {"SUM(OFFSET(A2,0,0,-2,1))", 3}, {"SUM(OFFSET(B1,0,0,1,-2))", 4}, {"SUM(OFFSET(B1,0,0,-2,1))", ErrorCode::Ref}, {"SUM(OFFSET(A1:B1,1,0))", 2}, {"OFFSET(A1,0,0,0)", ErrorCode::Ref}});
+    checkTable(s, __LINE__,
+        {{"Rate", 2}, {"Other!Rate", 77}, {"Missing!Rate", ErrorCode::Ref}, {"NoSuchName", ErrorCode::Name},
+            {"SUM(A1:A2:B1)", 6}, {"SUM((A1,A2):B1)", ErrorCode::Value}, {"SUM(Other!A1:Other!B2)", 0},
+            {"SUM(A1:A2 A2:B2)", 2}, {"SUM(A1 B1)", ErrorCode::Null}, {"SUM((A1,B1,A2))", 6},
+            {"SUM((A1,1/0))", ErrorCode::Div0}, {"SUM((A1,5))", ErrorCode::Value}, {"SUM(OFFSET(A1,1,0))", 2},
+            {"SUM(OFFSET(A2,0,0,-2,1))", 3}, {"SUM(OFFSET(B1,0,0,1,-2))", 4},
+            {"SUM(OFFSET(B1,0,0,-2,1))", ErrorCode::Ref}, {"SUM(OFFSET(A1:B1,1,0))", 2},
+            {"OFFSET(A1,0,0,0)", ErrorCode::Ref}});
     s.setCellValue("C1", "=Broken");
     THROWS(s.getCell("C1").getCalculatedValue(), CalculationException);
     // References that are only known while calculating
@@ -248,11 +309,13 @@ TEST(custom_function) {
     s.setCellValue("A1", 100).setCellValue("A2", "=WITHVAT(A1,0.2)");
     EQUAL(s.getCell("A2").getCalculatedValue(), 120);
     EQUAL(wb.getCalculation().calculate("=SUM(A1:A2)", s), 220);
-    for (const char* formula : {"WITHVAT(1)", "WITHVAT(1,2,3)"}) THROWS(wb.getCalculation().calculate(formula, s), CalculationException);
+    for (const char* formula : {"WITHVAT(1)", "WITHVAT(1,2,3)"})
+        THROWS(wb.getCalculation().calculate(formula, s), CalculationException);
     EQUAL(wb.getCalculation().calculate("WITHVAT(NA(),1)", s), ErrorCode::NA);
     CHECK(Calculation::isFunctionSupported("sum") && !Calculation::isFunctionSupported("WITHVAT"));
     // It may return the content of a cell and calculate others, but not change the workbook.
-    wb.getCalculation().registerFunction("CONTENT", 0, -1, [&](const std::vector<CellArray>&) { return s.getCell("C9").getValue(); });
+    wb.getCalculation().registerFunction(
+        "CONTENT", 0, -1, [&](const std::vector<CellArray>&) { return s.getCell("C9").getValue(); });
     Formula stored("1+1");
     stored.cached = 7.0;
     s.setCellValueExplicit("C9", CellValue(stored), DataType::Formula);
@@ -339,7 +402,8 @@ TEST(formula_rewriting) {
     EQUAL(applyEdit("A:C", "S", {"S", false, 2, 1, true}), "A:D");
     EQUAL(shiftReferences("A1+$B2+C$3+1:2+D:E", 0, 0), "A1+$B2+C$3+1:2+D:E");
     EQUAL(shiftReferences("A1048576+XFD1+A:A+1:1", 1, 1), "#REF!+#REF!+B:B+2:2");
-    EQUAL(renameSheet("Old!Rate+New!A1+SUM(Old:New!A1)+[1]Old!A1+Rate", "old", "It's"), "'It''s'!Rate+New!A1+SUM('It''s:New'!A1)+[1]Old!A1+Rate");
+    EQUAL(renameSheet("Old!Rate+New!A1+SUM(Old:New!A1)+[1]Old!A1+Rate", "old", "It's"),
+        "'It''s'!Rate+New!A1+SUM('It''s:New'!A1)+[1]Old!A1+Rate");
     EQUAL(removeSheet("Old!Rate+SUM(New:Old!A1)+[1]Old!A1+Other!A1", "Old"), "#REF!+SUM(#REF!)+[1]Old!A1+Other!A1");
     // What cannot be parsed stays as it is.
     for (const char* f : {"\"Old!A1", "Old!A1+'"}) EQUAL(renameSheet(f, "Old", "New"), f);
@@ -350,14 +414,20 @@ TEST(formula_rewriting) {
 
 TEST(tokens) {
     using namespace formula;
-    const auto errorOf = [](const char* text) { return tokenize(text).at(0).type == TokenType::Error ? std::string(errorText(tokenize(text).at(0).error)) : "no error"; };
-    for (const char* error : {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"}) EQUAL(errorOf(error), error);
+    const auto errorOf = [](const char* text) {
+        return tokenize(text).at(0).type == TokenType::Error ? std::string(errorText(tokenize(text).at(0).error))
+                                                             : "no error";
+    };
+    for (const char* error : {"#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"})
+        EQUAL(errorOf(error), error);
     EQUAL(errorOf("#n/a"), "#N/A");
     EQUAL(errorOf("#REF!A1:B2"), "#REF!");
     EQUAL(errorOf("Data!#REF!"), "#REF!");
-    for (const char* error : {"#SPILL!", "#CALC!", "#GETTING_DATA", "#BLOCKED!"}) EQUAL(errorOf(error), "#N/A");  // newer than this library
+    for (const char* error : {"#SPILL!", "#CALC!", "#GETTING_DATA", "#BLOCKED!"})
+        EQUAL(errorOf(error), "#N/A");  // newer than this library
     EQUAL(tokenize("#REF!A1:B2").size(), 1);
-    for (const char* reference : {"A1", "$A$1:B$2", "A:$C", "$1:2", "Data!A1", "'It''s'!A1:B2", "Data:Other!A1", "'It''s:Other'!A1", "'[1]Data'!A1"}) {
+    for (const char* reference : {"A1", "$A$1:B$2", "A:$C", "$1:2", "Data!A1", "'It''s'!A1:B2", "Data:Other!A1",
+             "'It''s:Other'!A1", "'[1]Data'!A1"}) {
         const auto tokens = tokenize(reference);
         EQUAL(tokens.size(), 1);
         CHECK(tokens.at(0).type == TokenType::Reference);
@@ -367,17 +437,29 @@ TEST(tokens) {
         CHECK(tokenize(unsupported).at(0).type == TokenType::Unsupported);
         EQUAL(tokenize(unsupported).at(0).text, unsupported);
     }
-    for (const char* name : {"Rate", "Data!Rate", "XFE1", "A1048577", "_a.b", "größe"}) CHECK(tokenize(name).at(0).type == TokenType::Name);
+    for (const char* name : {"Rate", "Data!Rate", "XFE1", "A1048577", "_a.b", "größe"})
+        CHECK(tokenize(name).at(0).type == TokenType::Name);
 }
 
 TEST(syntax_errors) {
     // Messages as in PHPExcel, but they say what is wrong and where.
-    const std::pair<const char*, const char*> cases[] = {{"1+", "Formula Error: unexpected end in '1+'"}, {"\"a", "Formula Error at position 1: unterminated string in '\"a'"},
-        {"'a!A1", "Formula Error at position 1: unterminated sheet name in ''a!A1'"}, {"'a'A1", "Formula Error at position 1: expected '!' after sheet name in ''a'A1'"}, {"1+2a", "Formula Error at position 3: invalid number in '1+2a'"},
-        {"1e999", "Formula Error at position 1: invalid number in '1e999'"}, {"#", "Formula Error at position 1: unexpected '#' in '#'"}, {"Data!", "Formula Error at position 6: expected a reference in 'Data!'"},
-        {"A$B1", "Formula Error at position 1: invalid reference 'A$B1' in 'A$B1'"}, {"[1", "Formula Error at position 1: unterminated '[' in '[1'"}, {"T[[a]", "Formula Error at position 1: unterminated '[' in 'T[[a]'"},
-        {"1~2", "Formula Error at position 2: unexpected character '~' in '1~2'"}, {"SUM(1", "Formula Error: expected ')' in 'SUM(1'"}, {")", "Formula Error: unexpected ')' in ')'"}, {"1 2", "Formula Error: unexpected '2' in '1 2'"}, {"1%:2", "Formula Error: unexpected ':' in '1%:2'"},
-        {"{1,2;3}", "Formula Error: array rows have different lengths in '{1,2;3}'"}, {"{A1}", "Formula Error: array constants may only hold values in '{A1}'"}, {"{1", "Formula Error: expected '}' in '{1'"},
+    const std::pair<const char*, const char*> cases[] = {{"1+", "Formula Error: unexpected end in '1+'"},
+        {"\"a", "Formula Error at position 1: unterminated string in '\"a'"},
+        {"'a!A1", "Formula Error at position 1: unterminated sheet name in ''a!A1'"},
+        {"'a'A1", "Formula Error at position 1: expected '!' after sheet name in ''a'A1'"},
+        {"1+2a", "Formula Error at position 3: invalid number in '1+2a'"},
+        {"1e999", "Formula Error at position 1: invalid number in '1e999'"},
+        {"#", "Formula Error at position 1: unexpected '#' in '#'"},
+        {"Data!", "Formula Error at position 6: expected a reference in 'Data!'"},
+        {"A$B1", "Formula Error at position 1: invalid reference 'A$B1' in 'A$B1'"},
+        {"[1", "Formula Error at position 1: unterminated '[' in '[1'"},
+        {"T[[a]", "Formula Error at position 1: unterminated '[' in 'T[[a]'"},
+        {"1~2", "Formula Error at position 2: unexpected character '~' in '1~2'"},
+        {"SUM(1", "Formula Error: expected ')' in 'SUM(1'"}, {")", "Formula Error: unexpected ')' in ')'"},
+        {"1 2", "Formula Error: unexpected '2' in '1 2'"}, {"1%:2", "Formula Error: unexpected ':' in '1%:2'"},
+        {"{1,2;3}", "Formula Error: array rows have different lengths in '{1,2;3}'"},
+        {"{A1}", "Formula Error: array constants may only hold values in '{A1}'"},
+        {"{1", "Formula Error: expected '}' in '{1'"},
         {"IF()", "Wrong number of arguments for IF(): 0 given, 1-3 expected"}};
     Workbook wb;
     for (const auto& [formula, message] : cases) {
@@ -395,17 +477,19 @@ TEST(what_cannot_be_calculated) {
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("B1", 2).setCellValue("B2", 3);
     const auto value = [&](const char* formula) { return wb.getCalculation().calculate(formula, s); };
-    for (const char* formula : {"[1]Data!A1", "[1]!Rate", "SUM(A1#)", "Table1[Amount]", "Nowhere!A1"}) EQUAL(value(formula), ErrorCode::Ref);
+    for (const char* formula : {"[1]Data!A1", "[1]!Rate", "SUM(A1#)", "Table1[Amount]", "Nowhere!A1"})
+        EQUAL(value(formula), ErrorCode::Ref);
     EQUAL(value("NOFUNCTION(1)"), ErrorCode::Name);
     EQUAL(value("SUM(,)"), 0);
     EQUAL(value("@B1"), 2);
     EQUAL(value("_xlfn.CONCAT(1,2)"), "12");
-    for (const char* formula : {"SUBTOTAL(12,B1)", "SUBTOTAL(99,B1)", "AGGREGATE(20,1,B1)", "NOT(\"x\")", "\"a\"+1"}) EQUAL(value(formula), ErrorCode::Value);
+    for (const char* formula : {"SUBTOTAL(12,B1)", "SUBTOTAL(99,B1)", "AGGREGATE(20,1,B1)", "NOT(\"x\")", "\"a\"+1"})
+        EQUAL(value(formula), ErrorCode::Value);
     EQUAL(value("NOT(\"false\")"), true);
     EQUAL(value("MATCH(\"z*\",B1:B2,0)"), ErrorCode::NA);
     EQUAL(value("CONVERT(0,\"C\",\"K\")"), 273.15);
     EQUAL(value("CONVERT(273.15,\"K\",\"C\")"), 0);
-    EQUAL(value("GAMMADIST(1E10,1E10,1,TRUE)"), ErrorCode::Num);   // would take too many steps
+    EQUAL(value("GAMMADIST(1E10,1E10,1,TRUE)"), ErrorCode::Num);  // would take too many steps
     EQUAL(value("GAMMADIST(1E14+2,1E14,1,TRUE)"), ErrorCode::Num);
     EQUAL(value("GAMMADIST(1E12,1.0000001E12,1,TRUE)"), ErrorCode::Num);
     EQUAL(value("GAMMADIST(1E11,1E10,1,TRUE)"), 1);
@@ -418,7 +502,10 @@ TEST(what_cannot_be_calculated) {
     s.setArrayFormula("D1:E2", "=Large!A:A*Large!1:1");
     EQUAL(s.getCell("E2").getCalculatedValue(), ErrorCode::Num);
     // Arrays that are used again are kept, up to a limit.
-    EQUAL(value("SUMPRODUCT(Large!A:A+0)+SUMPRODUCT(Large!B:B+0)+SUMPRODUCT(Large!C:C+0)+SUMPRODUCT(Large!D:D+0)+SUMPRODUCT(Large!A:A+0)"), 0);
+    EQUAL(
+        value(
+            "SUMPRODUCT(Large!A:A+0)+SUMPRODUCT(Large!B:B+0)+SUMPRODUCT(Large!C:C+0)+SUMPRODUCT(Large!D:D+0)+SUMPRODUCT(Large!A:A+0)"),
+        0);
 }
 
 TEST(hidden_dependencies) {
@@ -551,7 +638,7 @@ TEST(localized_formulas) {
     const auto german = [](const char* formula) { return Calculation::translateToEnglish(formula, "de"); };
     EQUAL(german("=SUM(A1;,5;1,5E-3)"), "=SUM(A1,.5,1.5E-3)");  // English names are accepted too
     EQUAL(german("=Monat+monat(A1)"), "=Monat+MONTH(A1)");      // only calls are translated
-    EQUAL(german("=A1#+#+\"open"), "=A1#+#+\"open");             // what is not understood stays as it is
+    EQUAL(german("=A1#+#+\"open"), "=A1#+#+\"open");            // what is not understood stays as it is
     EQUAL(evaluate(german("=RUNDEN(MITTELWERT(1,5;2,25);1)")), 1.9);
     // In Turkish the difference between ı and i does not matter.
     EQUAL(Calculation::translateToEnglish("=eğer(a1;min(1;2);MİN(3;4))", "tr"), "=IF(a1,MIN(1,2),MIN(3,4))");
