@@ -3,6 +3,7 @@
 // Zip and OLE containers are built by hand: random bytes would never pass the CRC check and reach the actual
 // readers.
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
@@ -27,11 +28,13 @@ namespace {
 
 constexpr std::uint64_t kLimit = 64u << 20;
 
-/// Long but finite operations are cut short so that they do not slow down fuzzing.
+/// Long but finite operations are cut short so that they do not slow down fuzzing. Some do a lot of work between two
+/// calls, hence the clock; an operation that does not call at all for a long time is reported by libFuzzer.
 struct Enough {};
 int budget = 0;
+std::chrono::steady_clock::time_point started;
 void tick() {
-    if (--budget < 0) throw Enough();
+    if (--budget < 0 || std::chrono::steady_clock::now() - started > std::chrono::seconds(5)) throw Enough();
 }
 
 const std::string& rels() {
@@ -324,6 +327,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* bytes, std::size_t siz
     const std::uint8_t kind = bytes[0], how = bytes[1];
     const std::string data(reinterpret_cast<const char*>(bytes + 2), size - 2);
     budget = 3000;
+    started = std::chrono::steady_clock::now();
     setInterruptHandler(tick);
     try {
         const std::size_t parts = xlsxParts().size();

@@ -102,7 +102,8 @@ class PHPExcel_Shared_String
         }
         if (function_exists('mb_convert_encoding')) {
             try {
-                $converted = @mb_convert_encoding($value, $to, $from);
+                // PHP 7 only gives a warning for an unknown encoding and then converts the text as if it were UTF-8.
+                $converted = @mb_encoding_aliases($from) === false ? false : @mb_convert_encoding($value, $to, $from);
                 if ($converted !== false) {
                     return $converted;
                 }
