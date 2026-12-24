@@ -26,7 +26,6 @@ EXT_BUILD = build/ext-$(PHP_VERSION)
 EXTENSION = $(CURDIR)/$(EXT_BUILD)/modules/sharpexcel.so
 
 EXT_SOURCES := $(sort $(wildcard ext/*.cpp ext/lib/src/*/*.cpp))
-LIB_SOURCES := $(sort $(wildcard ext/lib/src/*/*.cpp))
 FORMATTED := $(filter-out %_arginfo.h,$(wildcard ext/*.cpp ext/*.hpp ext/*.h $(foreach pattern,cpp hpp, \
 	ext/lib/*/*.$(pattern) ext/lib/*/*/*.$(pattern))))
 
@@ -71,14 +70,11 @@ sanitize:
 	cmake --build build/sanitize -j$(JOBS)
 	cd build/sanitize && ctest --output-on-failure
 
-build/fuzz: $(LIB_SOURCES) ext/lib/tests/fuzz/fuzz.cpp
+fuzz:
+	CXX=$(FUZZ_CXX) cmake -S ext/lib -B build/fuzz -DSHARPEXCEL_FUZZ=ON
+	cmake --build build/fuzz -j$(JOBS)
 	@mkdir -p build/corpus
-	@echo "Compiling $@"
-	@$(FUZZ_CXX) -std=c++17 -g -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined \
-		-Iext/lib/include -Iext/lib/src ext/lib/tests/fuzz/fuzz.cpp $(LIB_SOURCES) -o $@
-
-fuzz: build/fuzz
-	build/fuzz -max_total_time=$(FUZZ_SECONDS) -timeout=30 -rss_limit_mb=2048 build/corpus
+	build/fuzz/sharpexcel_fuzz -max_total_time=$(FUZZ_SECONDS) -timeout=30 -rss_limit_mb=2048 build/corpus
 
 format: vendor/autoload.php
 	@$(CLANG_FORMAT) -i $(FORMATTED)

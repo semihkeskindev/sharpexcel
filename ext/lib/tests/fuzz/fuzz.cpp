@@ -1,7 +1,5 @@
 // libFuzzer target. The first byte of the input selects what is tested; the rest is the content of that part.
-//   clang++ -std=c++17 -g -O1 -fsanitize=fuzzer,address,undefined -Iinclude -Isrc tests/fuzz/fuzz.cpp $(find
-//   src -name '*.cpp') -o fuzz
-//   ./fuzz -rss_limit_mb=2048 -timeout=30 corpus/
+// "make fuzz" in the root of the repository builds and runs it.
 // Zip and OLE containers are built by hand: random bytes would never pass the CRC check and reach the actual
 // readers.
 #include <algorithm>
@@ -167,7 +165,12 @@ void readAs(FileFormat format, const std::string& data, std::uint8_t how) {
     use(*wb, how);
 }
 
-void tryFormula(const std::string& text) {
+const std::string& locale(std::uint8_t how) {
+    static const std::vector<std::string> all = Calculation::getLocales();
+    return all[how % all.size()];
+}
+
+void tryFormula(const std::string& text, std::uint8_t how) {
     static Workbook& wb = [&]() -> Workbook& {
         static Workbook book;
         Worksheet& s = book.getActiveSheet();
@@ -189,8 +192,8 @@ void tryFormula(const std::string& text) {
     formula::applyEdit(text, "Sheet1", {"Sheet1", true, 3, 2, false});
     formula::renameSheet(text, "Sheet1", "New'name");
     try {
-        Calculation::translateToLocale(text, "de");
-        Calculation::translateToEnglish(text, "ru");
+        Calculation::translateToLocale(text, locale(how));
+        Calculation::translateToEnglish(text, locale(how));
     } catch (const Exception&) {
     }
 }
@@ -262,13 +265,13 @@ void tryCells(const std::string& bytes) {
     }
 }
 
-void tryFormat(const std::string& data) {
+void tryFormat(const std::string& data, std::uint8_t how) {
     const std::size_t cut = data.find('\n');
     const std::string code = data.substr(0, cut), value = cut == std::string::npos ? "1234.5678" : data.substr(cut + 1);
-    static const FormatOptions german = FormatOptions::forLanguage("de");
+    const FormatOptions options = FormatOptions::forLanguage(locale(how));
     const double number = text::parseNumber(text::trim(value)).value_or(-0.5);
-    for (const double v : {number, -number, 0.0, 46000.999988}) NumberFormat::format(v, code, german);
-    NumberFormat::format(value, code, german);
+    for (const double v : {number, -number, 0.0, 46000.999988}) NumberFormat::format(v, code, options);
+    NumberFormat::format(value, code, options);
     static const FormatOptions php = [] {
         FormatOptions o;
         o.phpStyle = true;
@@ -277,16 +280,30 @@ void tryFormat(const std::string& data) {
     NumberFormat::format(number, code, php);
     NumberFormat::toText(number, "General", php);
     NumberFormat::isDate(code);
-    detail::parseInput(value, german);
+    detail::parseInput(value, options);
     detail::parseInput(value, FormatOptions());
     detail::Wildcard(code).matches(value);
     detail::Wildcard(code).search(value, 0);
-    Date::parse(value, true);
+    Date::parse(value, true, false, locale(how));
     Date::fromIso8601(value);
     try {
         parseRangeList(value);
     } catch (const Exception&) {
     }
+}
+
+void tryEncoding(const std::string& data, std::uint8_t how) {
+    static constexpr const char* kNames[] = {"utf-16", "utf-16be", "cp437", "cp737", "cp850", "cp866", "tis-620",
+        "windows-1250", "windows-1251", "windows-1252", "windows-1255", "windows-1258", "koi8-u", "iso-8859-2",
+        "iso-8859-15", "macintosh"};
+    const std::size_t which = how % std::size(kNames);
+    const int codepage = text::codepageFromName(kNames[which]);
+    const std::string decoded = text::decode(data, codepage);
+    if (!text::isValidUtf8(decoded)) std::abort();
+    // Every byte of a single-byte code page has a character of its own.
+    if (text::encode(decoded, codepage) != data && which >= 2) std::abort();
+    text::codepageFromName(data);
+    xml::unescape(data);
 }
 
 }  // namespace
@@ -309,13 +326,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* bytes, std::size_t siz
                 IOFactory::identifyData(data) == FileFormat::Unknown ? FileFormat::Csv : IOFactory::identifyData(data),
                 data, how);
         else if (kind < 120) readAs(FileFormat::Csv, data, how);
-        else if (kind < 140) tryFormula(data);
-        else if (kind < 160) tryFormula(FormulaBuilder(data).formula());
+        else if (kind < 140) tryFormula(data, how);
+        else if (kind < 160) tryFormula(FormulaBuilder(data).formula(), how);
         else if (kind < 180) tryCells(data);
-        else if (kind < 220) tryFormat(data);
+        else if (kind < 220) tryFormat(data, how);
         else if (kind < 230) zip::inflate(data, how * 64u);
         else if (kind < 240) readAs(FileFormat::Xls, xlsWithProperties(data), how & 0x7F);
-        else xml::unescape(data);
+        else tryEncoding(data, how);
     } catch (const Exception&) {
     } catch (const Enough&) {
     }

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <utility>
 
 #include "util/text.hpp"
 
@@ -9,41 +11,38 @@ namespace sharpexcel::detail {
 
 namespace {
 
-/// Character width as a percentage of the font size (for a narrow sans-serif).
-double characterWidth(char32_t c) noexcept {
-    // Accented Latin letters are as wide as their base letters.
-    switch (c) {
-        case U'ı':
-        case U'İ':
-        case U'í':
-        case U'ì':
-        case U'î':
-        case U'ï': return 24;
-        case U'ğ': return 47;
-        case U'ş': return 39;
-        case U'ç': return 42;
-        case U'Ş': return 46;
-        case U'Ğ': return 63;
-        default: break;
-    }
+/// Widths of the characters from U+0020 to U+007E in Calibri, in thousandths of the font size.
+constexpr std::uint16_t kWidths[] = {226, 326, 401, 498, 507, 715, 682, 221, 303, 303, 498, 498, 250, 306, 252, 386,
+    507, 507, 507, 507, 507, 507, 507, 507, 507, 507, 268, 268, 498, 498, 498, 463, 894, 579, 544, 533, 615, 488, 459,
+    631, 623, 252, 319, 520, 420, 855, 646, 662, 517, 673, 543, 459, 487, 642, 567, 890, 519, 487, 468, 307, 386, 307,
+    498, 498, 291, 479, 525, 423, 525, 498, 305, 471, 525, 229, 239, 455, 229, 799, 525, 527, 525, 525, 349, 391, 335,
+    525, 452, 715, 433, 453, 395, 314, 460, 314, 498};
+
+/// Other letters are as wide as these: accented Latin (from U+00C0), Greek (U+0391) and Cyrillic (U+0400).
+constexpr std::string_view kLatin =
+    "AAAAAAmCEEEEIIIIHNOOOOOeOUUUUYPoaaaaaamceeeeiiiibnoooooeouuuuyby"
+    "AaAaAaCcCcCcCcDVHBEeEeEeEeEeGgGgGgGgHhOCIiIiIiIiIiVZJjKkkLlLlLIB"
+    "sxINnNnNnAGbOoOoOoMMRrRrRrSsSsSsSsTtTtTrUuUuUuUuUuUuWwYyYZzZzZzj";
+constexpr std::string_view kGreek = "ABLVEZHOIKAMNEOHPoFTTmXwOITVkCIRVCvbkrCCIkFBvsoBPLCsRNcwwIRoRw";
+constexpr std::string_view kCyrillic =
+    "EEHxBFIIJMWDRUoHACBxNEmgUURDMHOHPCTowXUVMWDmCBWB"
+    "aCarVeQcRRZPQCoKbcsyHxRZwwCOgvwgeeRrvsiijwmCZRyb";
+
+static_assert(kLatin.size() == 0x180 - 0xC0 && kGreek.size() == 0x3CF - 0x391 && kCyrillic.size() == 0x60);
+
+/// Character width in thousandths of the font size
+int characterWidth(char32_t c) noexcept {
+    for (const auto& [first, letters] :
+        {std::pair(U'\u00C0', kLatin), std::pair(U'\u0391', kGreek), std::pair(U'\u0400', kCyrillic)})
+        if (c >= first && c - first < letters.size()) c = static_cast<char32_t>(letters[c - first]);
+    if (c == 0xA0) c = ' ';
+    if (c >= 0x20 && c < 0x7F) return kWidths[c - 0x20];
+    if (c < 0x20 || (c >= 0x300 && c <= 0x36F) || (c >= 0x200B && c <= 0x200F)) return 0;  // marks without a width
     if (c >= 0x1100 &&
         (c <= 0x11FF || (c >= 0x2E80 && c <= 0xD7FF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFF60) ||
             c >= 0x1F300))
-        return 100;  // East Asian characters and emoji
-    if (c >= 0x80) return c >= 0xC0 && c <= 0xDE ? 60 : 52;
-    if (c >= '0' && c <= '9') return 51;
-    static constexpr char narrow[] = " .,:;'|!il()[]{}jI";
-    if (c < 0x80 && std::string_view(narrow).find(static_cast<char>(c)) != std::string_view::npos) return 27;
-    static constexpr char slim[] = "tfr-/\\\"`*J";
-    if (std::string_view(slim).find(static_cast<char>(c)) != std::string_view::npos) return 35;
-    if (c == 'm' || c == 'M') return 83;
-    if (c == 'W' || c == '@') return 89;
-    if (c == 'w' || c == '%') return 72;
-    if (c == 's' || c == 'c' || c == 'z' || c == 'x' || c == 'k' || c == 'v' || c == 'y') return 44;
-    if (c >= 'a' && c <= 'z') return 52;
-    if (std::string_view("EFLPSTYZ").find(static_cast<char>(c)) != std::string_view::npos) return 50;
-    if (std::string_view("DGHNOQU").find(static_cast<char>(c)) != std::string_view::npos) return 65;
-    return 56;
+        return 1000;  // East Asian characters and emoji
+    return 520;
 }
 
 struct Metrics {
@@ -78,7 +77,7 @@ double textWidth(std::string_view value, const Font& font) {
             widest = std::max(widest, line);
             line = 0;
         } else {
-            line += metrics.fixed ? pixels * metrics.scale : pixels * metrics.scale * characterWidth(c) / 100;
+            line += metrics.fixed ? pixels * metrics.scale : pixels * metrics.scale * characterWidth(c) / 1000;
         }
     }
     widest = std::max(widest, line);

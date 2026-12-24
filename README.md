@@ -28,7 +28,7 @@ Optional: `gd` for pictures drawn in memory, and `mpdf/mpdf` for PDF files. Buil
 
 ## Installation
 
-Open the section for your system. Each one starts with what has to be installed, and ends with a project that is ready to use.
+Open the section for your system. Each one starts with what has to be installed, and ends with a project that is ready to use. If your project does not have a `composer.json` yet, run `composer init` in it before the second step.
 
 <details>
 <summary><b>Linux</b></summary>
@@ -113,7 +113,7 @@ php -m | grep sharpexcel
 <details>
 <summary><b>Windows</b></summary>
 
-PHP for Windows (`php.exe`, XAMPP, Laragon, WampServer) cannot load the extension. There are two ways that work on Windows 10 and 11.
+PHP for Windows (`php.exe`, XAMPP, Laragon, WampServer) cannot load the extension. There are two ways that work on Windows 11 and on Windows 10 from version 2004.
 
 **With WSL**, the Linux that comes with Windows:
 

@@ -204,7 +204,7 @@ TEST(every_function_with_every_value) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
     s.setCellValue("A1", 1)
-        .setCellValue("B1", "bir")
+        .setCellValue("B1", "one")
         .setCellValue("C1", true)
         .setCellValue("A2", 2)
         .setCellValue("B2", 5)

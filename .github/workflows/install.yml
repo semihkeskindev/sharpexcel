@@ -55,7 +55,7 @@ jobs:
     env:
       COMPOSER_ALLOW_SUPERUSER: 1
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - if: matrix.composer
@@ -68,12 +68,33 @@ jobs:
           docker run --rm -e COMPOSER_ALLOW_SUPERUSER -v "$PWD:/sharpexcel:ro" $MOUNT_COMPOSER ${{ matrix.image }} \
             sh -c '${{ matrix.packages }} && /sharpexcel/.github/try-install.sh'
 
+  docker:
+    name: Dockerfile of the README
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install
+        run: |
+          mkdir project && cd project
+          echo '{}' > composer.json
+          echo vendor > .dockerignore
+          sed -n '/^```dockerfile$/,/^```$/p' ../README.md | sed '1d;$d' > Dockerfile
+          # The commands of the README; they take the package from the main branch on GitHub.
+          sed -n '/^docker run .* composer:2 /p' ../README.md > steps.sh
+          test "$(wc -l < steps.sh)" = 2
+          sh -eux steps.sh
+          docker build -t my-app .
+          docker run --rm my-app php -m | grep sharpexcel
+
   macos:
     name: macOS with Homebrew
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: brew install php composer autoconf

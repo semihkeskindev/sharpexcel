@@ -20,7 +20,7 @@ const std::string kPng(
 void fill(Workbook& wb) {
     Worksheet& s = wb.getActiveSheet();
     s.setTitle("Köln & Zürich");
-    s.fromArray({{"Product", "Adet", "Price", "Amount"}, {"Thé", 3, 12.5, "=B2*C2"}, {"Sugar", 10, 4.25, "=B3*C3"},
+    s.fromArray({{"Product", "Quantity", "Price", "Amount"}, {"Thé", 3, 12.5, "=B2*C2"}, {"Sugar", 10, 4.25, "=B3*C3"},
         {"Total", nullptr, nullptr, "=SUM(D2:D3)"}});
     s.setCellValue("A6", true)
         .setCellValue("A7", ErrorCode::NA)
@@ -238,10 +238,10 @@ TEST(validation_and_conditional_format) {
 TEST(xlsx_special_fields) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();
-    s.fromArray({{"Ay", "Sales"}, {"January", 5}, {"February", 8}});
+    s.fromArray({{"Month", "Sales"}, {"January", 5}, {"February", 8}});
     Chart chart(ChartType::LineMarkers, "Monthly");
     chart.addSeries({"Sheet1!$B$1", "Sheet1!$A$2:$A$3", "Sheet1!$B$2:$B$3", Color("C00000")}).setPosition("D2", "J15");
-    chart.xAxisTitle = "Ay";
+    chart.xAxisTitle = "Month";
     chart.showValues = true;
     s.addChart(chart);
     s.addConditionalRule("B2:B3", ConditionalRule::colorScale("F8696B", "FFEB84", "63BE7B"));
@@ -522,8 +522,8 @@ TEST(xls_document_properties) {
     wb.getProperties().setCategory("Sales").setCompany("Müller & Söhne").setManager("José").setTitle("Report");
     wb.getProperties()
         .setCustomProperty("Customer", std::string("Ñ-1"))
-        .setCustomProperty("Adet", 42.0)
-        .setCustomProperty("Oran", 0.25)
+        .setCustomProperty("Quantity", 42.0)
+        .setCustomProperty("Rate", 0.25)
         .setCustomProperty("Approved", false)
         .setCustomProperty("Date", DateProperty{1766534400})
         .setCustomProperty("Empty", std::string());
@@ -535,8 +535,8 @@ TEST(xls_document_properties) {
     EQUAL(p.manager, "José");
     EQUAL(p.custom.size(), 6);
     EQUAL(std::get<std::string>(p.custom.at("Customer")), "Ñ-1");
-    EQUAL(std::get<double>(p.custom.at("Adet")), 42);
-    EQUAL(std::get<double>(p.custom.at("Oran")), 0.25);
+    EQUAL(std::get<double>(p.custom.at("Quantity")), 42);
+    EQUAL(std::get<double>(p.custom.at("Rate")), 0.25);
     EQUAL(std::get<bool>(p.custom.at("Approved")), false);
     EQUAL(std::get<DateProperty>(p.custom.at("Date")).timestamp, 1766534400);
     EQUAL(std::get<std::string>(p.custom.at("Empty")), "");
