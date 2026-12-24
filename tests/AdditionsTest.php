@@ -243,6 +243,7 @@ final class AdditionsTest extends TestCase
     {
         $helper = new PHPExcel_Helper_HTML();
         self::assertSame("Title\nfirst\nsecond", $helper->toRichTextObject("<h1>Title</h1>\n<p>first</p><div>second</div><script>no()</script>")->getPlainText());
+        self::assertSame("before\ninside\nafter", $helper->toRichTextObject('before<p>inside</p>after')->getPlainText());
         $runs = $helper->toRichTextObject('<h2>big</h2><font color="rebeccapurple">violet</font><font color="nothing">plain</font>')->getRichTextElements();
         self::assertSame([true, 18.0], [$runs[0]->getFont()->getBold(), (float) $runs[0]->getFont()->getSize()]);
         self::assertSame('663399', $runs[1]->getFont()->getColor()->getRGB());

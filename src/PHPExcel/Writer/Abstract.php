@@ -5,6 +5,8 @@ use SharpExcel\Compat\Files;
 /** Settings shared by the writers. */
 abstract class PHPExcel_Writer_Abstract implements PHPExcel_Writer_IWriter
 {
+    use \SharpExcel\Compat\NotSerializable;
+
     /** Name of the format in the engine */
     protected const FORMAT = '';
 

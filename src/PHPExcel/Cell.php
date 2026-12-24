@@ -357,7 +357,7 @@ class PHPExcel_Cell
             throw new PHPExcel_Exception('Cell coordinate string can not be a range of cells');
         }
 
-        return ctype_digit($coordinate) || ctype_alpha($coordinate) ? $sheet . '$' . $coordinate : $sheet . self::absoluteCoordinate($coordinate);
+        return preg_match('/^(?:[A-Z]+|[0-9]+)$/Di', $coordinate) ? $sheet . '$' . $coordinate : $sheet . self::absoluteCoordinate($coordinate);
     }
 
     private static function splitSheet(string $reference): array
@@ -394,10 +394,10 @@ class PHPExcel_Cell
     {
         $corners = explode(':', strtoupper(str_replace('$', '', $pRange === '' || $pRange === null ? self::DEFAULT_RANGE : $pRange)));
         [$first, $last] = [$corners[0], $corners[1] ?? $corners[0]];
-        if (ctype_alpha($first) && ctype_alpha($last)) {
+        if (preg_match('/^[A-Z]+:[A-Z]+$/D', "$first:$last")) {
             return [[self::columnIndexFromString($first), 1], [self::columnIndexFromString($last), 1048576]];
         }
-        if (ctype_digit($first) && ctype_digit($last)) {
+        if (preg_match('/^[0-9]+:[0-9]+$/D', "$first:$last")) {
             return [[1, (int) $first], [16384, (int) $last]];
         }
         $bounds = [];

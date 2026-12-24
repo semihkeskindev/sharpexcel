@@ -23,7 +23,8 @@ final class RangeStyle extends StyleStore
         $this->worksheet = $worksheet;
         $this->ranges = $ranges;
         $corner = strtok($ranges, ': ');
-        $this->first = ctype_alpha($corner) ? $corner . '1' : (ctype_digit($corner) ? 'A' . $corner : $corner);
+        $letters = strspn($corner, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+        $this->first = $letters === strlen($corner) ? $corner . '1' : ($letters === 0 ? 'A' . $corner : $corner);  // "B" and "7" are a column and a row
     }
 
     public function read(): array

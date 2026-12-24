@@ -110,6 +110,9 @@ class PHPExcel_Shared_String
                 // Unknown encoding (PHP 8)
             }
         }
+        if (!function_exists('iconv') && !function_exists('mb_convert_encoding')) {
+            throw new PHPExcel_Exception('Converting text to another encoding needs the PHP mbstring extension.');
+        }
         throw new PHPExcel_Exception("Cannot convert text from $from to $to.");
     }
 

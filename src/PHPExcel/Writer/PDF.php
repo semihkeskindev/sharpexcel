@@ -7,6 +7,8 @@
  */
 class PHPExcel_Writer_PDF implements PHPExcel_Writer_IWriter
 {
+    use \SharpExcel\Compat\NotSerializable;
+
     /** Name of the library → its class */
     private const RENDERERS = [
         PHPExcel_Settings::PDF_RENDERER_MPDF => 'Mpdf\Mpdf',

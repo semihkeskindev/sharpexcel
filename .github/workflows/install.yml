@@ -42,7 +42,7 @@ jobs:
           - image: archlinux:latest
             packages: pacman -Syu --noconfirm --needed php composer base-devel git unzip
           - image: alpine:latest
-            packages: apk add php85 php85-dev php85-ctype php85-dom php85-mbstring composer g++ make autoconf git
+            packages: apk add php85 php85-dev php85-dom php85-mbstring composer g++ make autoconf git
           - image: php:8.5-cli
             packages: &docker apt-get update && apt-get install -y --no-install-recommends git unzip
             composer: true

@@ -8,7 +8,6 @@
     "require": {
         "php": ">=7.4",
         "php-64bit": "*",
-        "ext-ctype": "*",
         "ext-dom": "*",
         "ext-libxml": "*",
         "ext-mbstring": "*"

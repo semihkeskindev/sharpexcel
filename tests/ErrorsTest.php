@@ -5,6 +5,7 @@ namespace SharpExcel\Tests;
 use PHPExcel;
 use PHPExcel_Calculation_Exception;
 use PHPExcel_Calculation_MathTrig;
+use PHPExcel_Calculation_TextData;
 use PHPExcel_Cell;
 use PHPExcel_Cell_DataType;
 use PHPExcel_Chart;
@@ -21,6 +22,7 @@ use PHPExcel_RichText;
 use PHPExcel_Shared_Drawing;
 use PHPExcel_Shared_String;
 use PHPExcel_Worksheet;
+use PHPExcel_Worksheet_BaseDrawing;
 use PHPExcel_Worksheet_MemoryDrawing;
 use PHPExcel_Writer_Excel2007;
 use PHPExcel_Writer_Exception;
@@ -125,6 +127,7 @@ final class ErrorsTest extends TestCase
         $sheet = self::sheet();
         self::assertSame($sheet, $sheet->setTitle('Data'));
         self::assertSame($sheet, $sheet->insertNewRowBefore(5, 1)->insertNewColumnBefore('E', 1)->removeRow(7)->removeColumnByIndex(9));
+        self::assertSame($sheet, $sheet->insertNewRowBefore(1, 0)->insertNewColumnBefore('A', 0)->removeRow(1, 0)->removeColumnByIndex(0, 0));
         self::assertSame([[1, 2], [3, 4]], $sheet->toArray());
         self::assertSame([], $sheet->setMergeCells(['A1:B1'])->setMergeCells([])->getMergeCells());
         self::assertSame($sheet, $sheet->duplicateConditionalStyle([], 'A1:B2'));
@@ -187,6 +190,20 @@ final class ErrorsTest extends TestCase
         $values->setDataSource('Data!$A$1:$A$2');
         self::assertSame([1, 3], array_values($values->getDataValues() ?? []));
 
+        // Colors and lines without markers; a number in the plot order without a series is skipped.
+        $values->setPointMarker('none');
+        $series = new PHPExcel_Chart_DataSeries('lineChart', null, [0, 7], [], [], [$values]);
+        $sheet->getChartByIndex(0)->getPlotArea()->setPlotSeries([$series]);
+        $native = $sheet->getParent()->getNativeWorkbook()->getSheet(0);
+        $charts = $native->getCharts();
+        self::assertSame(['line', 1], [$charts[0]['type'], count($charts[0]['series'])]);
+        $charts[0]['series'][0]['color'] = 'FF112233';
+        $native->setCharts($charts);
+        $read = PHPExcel_IOFactory::loadString($native->getWorkbook()->toString('Excel2007'));
+        self::assertStringContainsString('112233', json_encode($read->getNativeWorkbook()->getSheet(0)->getCharts()[0]['series'][0]));
+        $read->getActiveSheet()->getChartCollection();
+        self::assertStringContainsString('112233', json_encode($read->getNativeWorkbook()->getSheet(0)->getCharts()[0]['series'][0]));
+
         $legend = new PHPExcel_Chart_Legend(PHPExcel_Chart_Legend::POSITION_TOP);
         self::assertTrue($legend->setPositionXL(PHPExcel_Chart_Legend::xlLegendPositionCustom));
         self::assertSame(PHPExcel_Chart_Legend::POSITION_TOP, $legend->getPosition());
@@ -224,8 +241,11 @@ final class ErrorsTest extends TestCase
         self::assertFalse(PHPExcel_Shared_Drawing::imagecreatefrombmp('phar://x/y.bmp'));
         $sheet = self::sheet();
         (new PHPExcel_Worksheet_MemoryDrawing())->setWorksheet($sheet);
+        (new PHPExcel_Worksheet_BaseDrawing())->setWorksheet($sheet);
         self::assertCount(0, PHPExcel_IOFactory::loadString($sheet->getParent()->toString())->getActiveSheet()->getDrawingCollection(), 'nothing to draw');
-        self::assertSame(3.0, (float) PHPExcel_Calculation_MathTrig::SUM(1, 2, null));
+        self::assertCount(2, $sheet->getDrawingCollection());
+        self::assertCount(0, $sheet->insertNewRowBefore(1)->getDrawingCollection());
+        self::assertSame([3.0, 'a'], [(float) PHPExcel_Calculation_MathTrig::SUM(1, 2, null), PHPExcel_Calculation_TextData::LEFT('abc', null)]);
     }
 
     public function testCsvIntoAWorkbookWithFewerSheets(): void

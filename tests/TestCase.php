@@ -26,10 +26,23 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         restore_error_handler();
         if ($this->directory !== null) {
-            array_map('unlink', glob($this->directory . '/{,.}[!.]*', GLOB_BRACE) ?: []);
-            rmdir($this->directory);
+            self::delete($this->directory);
             $this->directory = null;
         }
+    }
+
+    private static function delete(string $path): void
+    {
+        if (!is_dir($path) || is_link($path)) {
+            unlink($path);
+
+            return;
+        }
+        chmod($path, 0700);
+        foreach (array_diff(scandir($path), ['.', '..']) as $name) {
+            self::delete("$path/$name");
+        }
+        rmdir($path);
     }
 
     /** A directory of the test's own that is deleted when the test ends. */
@@ -47,6 +60,33 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected function temporary(string $name): string
     {
         return $this->directory() . '/' . $name;
+    }
+
+    /** Path of the extension that is being tested, for starting another PHP process with it. */
+    protected static function extension(): string
+    {
+        $file = getenv('SHARPEXCEL_SO') ?: ini_get('extension_dir') . '/sharpexcel.so';
+        if (!is_file($file)) {
+            self::markTestSkipped('Set SHARPEXCEL_SO to the path of sharpexcel.so to run this test.');
+        }
+
+        return $file;
+    }
+
+    /**
+     * Runs a program.
+     *
+     * @param string[] $command
+     * @param array<string, string>|null $environment
+     * @return array{int, string} exit code, standard output and errors
+     */
+    protected static function execute(array $command, ?array $environment = null): array
+    {
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, $environment);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        return [proc_close($process), $output];
     }
 
     /** The same value and type, except that 3 is accepted for 3.0 and floats may differ by a rounding error. */

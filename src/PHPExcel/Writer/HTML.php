@@ -98,10 +98,7 @@ class PHPExcel_Writer_HTML extends PHPExcel_Writer_Abstract implements PHPExcel_
     {
         $html = $this->toString();
         $start = strpos($html, $from);
-        $end = strpos($html, $to, (int) $start);
-        if ($start === false || $end === false) {
-            return '';
-        }
+        $end = strpos($html, $to, $start);
 
         return $inclusive ? substr($html, $start, $end + strlen($to) - $start) : substr($html, $start + strlen($from), $end - $start - strlen($from));
     }

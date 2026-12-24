@@ -207,6 +207,8 @@ final class DifferencesTest extends TestCase
         $moved->addExternalSheet($sheet);
         $text->createText(' here');
         self::assertSame('still attached here', $moved->getSheetByName('Data')->toArray()[0][0]);
+        unset($text);
+        self::assertSame('still attached here', $sheet->getCell('A1')->getFormattedValue());
         self::assertSame('', (new PHPExcel_RichText($sheet->getCell('B1')))->getPlainText());
     }
 

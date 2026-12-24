@@ -18,7 +18,7 @@ SharpExcel has two parts and you need both: a PHP extension that does the work, 
 
 | | |
 |---|---|
-| PHP | 7.4 – 8.6, 64-bit, with `ctype`, `dom`, `libxml` and `mbstring` |
+| PHP | 7.4 – 8.6, 64-bit, with `dom`, `libxml` and `mbstring` |
 | Composer | version 2 |
 | To build the extension | a C++17 compiler (GCC 9 or newer, or a recent Clang), `make`, `autoconf` and the development files of PHP (`phpize`, `php-config`) |
 | Operating system | Linux or macOS; on Windows inside WSL or Docker |
@@ -47,7 +47,7 @@ sudo dnf install php-cli php-devel php-mbstring php-xml gcc-c++ make autoconf co
 sudo pacman -S --needed php composer base-devel git unzip
 
 # Alpine (use the numbers of your PHP version)
-sudo apk add php85 php85-dev php85-ctype php85-dom php85-mbstring composer g++ make autoconf git
+sudo apk add php85 php85-dev php85-dom php85-mbstring composer g++ make autoconf git
 ```
 
 If you have several versions of PHP, install the development package of the one your site uses, such as `php8.4-dev`.

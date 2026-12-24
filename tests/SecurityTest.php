@@ -22,6 +22,7 @@ use PHPExcel_Writer_CSV;
 use PHPExcel_Writer_Exception;
 use PHPExcel_Writer_HTML;
 use ReflectionClass;
+use SharpExcel\Compat\NotSerializable;
 use Throwable;
 
 /** Behavior with untrusted files, paths and text. */
@@ -263,10 +264,10 @@ final class SecurityTest extends TestCase
                 serialize($object);
             });
         }
-        foreach (['PHPExcel', 'PHPExcel_Worksheet', 'PHPExcel_Cell'] as $class) {
-            self::assertThrows(Exception::class, function () use ($class) {
+        foreach (['PHPExcel', 'PHPExcel_Worksheet', 'PHPExcel_Cell', 'PHPExcel_Writer_CSV', 'PHPExcel_Writer_PDF', 'PHPExcel_Writer_PDF_mPDF'] as $class) {
+            self::assertThrows(PHPExcel_Exception::class, function () use ($class) {
                 unserialize('O:' . strlen($class) . ':"' . $class . '":0:{}');
-            });
+            }, "$class objects cannot be unserialized.");
         }
         // There are no classes with destructors: unserialize() cannot build a chain that deletes or writes files
         // with this package.
@@ -274,7 +275,8 @@ final class SecurityTest extends TestCase
             $r = new ReflectionClass($class);
             if (strncmp($class, 'PHPExcel', 8) === 0 || strncmp($class, 'SharpExcel\\', 11) === 0) {
                 foreach (['__destruct', '__invoke', '__call', '__get'] as $method) {
-                    self::assertTrue(!$r->hasMethod($method) || $r->isSubclassOf(Throwable::class), "$class::$method");
+                    $harmless = $r->isSubclassOf(Throwable::class) || in_array(NotSerializable::class, $r->getTraitNames(), true);
+                    self::assertTrue(!$r->hasMethod($method) || $harmless, "$class::$method");
                 }
             }
         }
@@ -439,10 +441,7 @@ final class SecurityTest extends TestCase
 
     public function testOpenBasedirAndWritePermissions(): void
     {
-        $extension = getenv('SHARPEXCEL_SO') ?: ini_get('extension_dir') . '/sharpexcel.so';
-        if (!is_file($extension)) {
-            self::markTestSkipped('Set SHARPEXCEL_SO to the path of sharpexcel.so to run this test.');
-        }
+        $extension = self::extension();
         $package = dirname(__DIR__);
         $code = 'require ' . var_export("$package/src/autoload.php", true) . ';'
             . 'try { PHPExcel_IOFactory::load("/etc/hostname"); echo "read"; }'
@@ -450,11 +449,7 @@ final class SecurityTest extends TestCase
             . 'try { PHPExcel_IOFactory::createWriter(new PHPExcel(), "CSV")->save("/tmp/../var/tmp/sharpexcel-escaped.csv"); echo " written"; }'
             . ' catch (PHPExcel_Writer_Exception $e) { echo " blocked"; }';
         $allowed = $package . PATH_SEPARATOR . $this->directory();
-        $command = [PHP_BINARY, '-n', '-d', "extension=$extension", '-d', "open_basedir=$allowed", '-r', $code];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
-        proc_close($process);
-        self::assertSame('blocked blocked', trim($output));
+        self::assertSame([0, 'blocked blocked'], self::execute([PHP_BINARY, '-n', '-d', "extension=$extension", '-d', "open_basedir=$allowed", '-r', $code]));
     }
 
     public function testNoStateLeaksInALongRunningProcess(): void

@@ -211,7 +211,9 @@ function install(array $arguments): void
     say('Building for PHP ' . read([$phpConfig, '--version']) . '; this may take a few minutes.');
     run([$phpize], $build, $log);
     run(["$build/configure", "--with-php-config=$phpConfig", '--enable-sharpexcel'], $build, $log);
-    run([(string) findProgram('make'), '-j' . max(1, (int) ($options['jobs'] ?? coreCount()))], $build, $log);
+    $make = (string) findProgram('make');
+    run([$make, 'clean'], $build, $log);  // in case the source directory holds the result of a build for another PHP
+    run([$make, '-j' . max(1, (int) ($options['jobs'] ?? coreCount()))], $build, $log);
 
     $so = "$build/modules/sharpexcel.so";
     if (findProgram('strip') !== null) {
