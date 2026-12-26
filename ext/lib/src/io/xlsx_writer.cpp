@@ -161,7 +161,7 @@ public:
             w.open("vertAlign").attr("val", f.superscript ? "superscript" : "subscript").close();
         w.open("sz").attr("val", f.size).close();
         if (!f.color.isAuto()) writeColor(w, "color", f.color);
-        w.open(nameElement).attr("val", f.name).close();
+        w.open(nameElement).attr("val", io::limited(f.name, io::kMaxFontName)).close();
         w.open("family").attr("val", 2).close();
         w.close();
     }
@@ -183,9 +183,12 @@ private:
         return borders_.add(w.take());
     }
 
+    /// A code cannot be cut; one that is too long for Excel becomes "General".
+    static bool isUsable(const std::string& code) { return text::utf16Length(code) <= io::kMaxFormatCode; }
     int format(const std::string& code) {
         const int builtin = NumberFormat::builtinId(code);
         if (builtin >= 0) return builtin;
+        if (!isUsable(code)) return 0;
         return formats_.try_emplace(code, 164 + static_cast<int>(formats_.size())).first->second;
     }
     std::map<int, std::string> orderedFormats() const {
@@ -263,7 +266,7 @@ private:
             if (d.fontColor) writeColor(w, "color", *d.fontColor);
             w.close();
         }
-        if (d.numberFormat)
+        if (d.numberFormat && isUsable(*d.numberFormat))
             w.open("numFmt").attr("numFmtId", format(*d.numberFormat)).attr("formatCode", *d.numberFormat).close();
         if (d.fill) fill(w, *d.fill, true);
         if (d.borders) borders(w, *d.borders);
@@ -875,10 +878,13 @@ private:
             if (!v.showDropDown) w.attr("showDropDown", true);  // reversed in the XML: "1" hides the arrow
             if (v.showInputMessage) w.attr("showInputMessage", true);
             if (v.showErrorMessage) w.attr("showErrorMessage", true);
-            if (!v.errorTitle.empty()) w.attr("errorTitle", escapeText(v.errorTitle));
-            if (!v.error.empty()) w.attr("error", escapeText(v.error));
-            if (!v.promptTitle.empty()) w.attr("promptTitle", escapeText(v.promptTitle));
-            if (!v.prompt.empty()) w.attr("prompt", escapeText(v.prompt));
+            const auto message = [&](std::string_view name, const std::string& value, std::size_t size) {
+                if (!value.empty()) w.attr(name, escapeText(io::limited(value, size)));
+            };
+            message("errorTitle", v.errorTitle, io::kMaxMessageTitle);
+            message("error", v.error, io::kMaxMessage);
+            message("promptTitle", v.promptTitle, io::kMaxMessageTitle);
+            message("prompt", v.prompt, io::kMaxMessage);
             w.attr("sqref", refText(ranges));
             if (!v.formula1.empty()) w.element("formula1", formula::addFunctionPrefixes(v.formula1));
             if (!v.formula2.empty()) w.element("formula2", formula::addFunctionPrefixes(v.formula2));
@@ -888,13 +894,17 @@ private:
     }
 
     static void hyperlinks(xml::Writer& w, const Worksheet& sheet, Relations& relations) {
-        if (sheet.getHyperlinks().empty()) return;
+        const auto& all = sheet.getHyperlinks();
+        const auto isUsable = [](const auto& item) { return text::utf16Length(item.second.url) <= io::kMaxUrl; };
+        if (std::none_of(all.begin(), all.end(), isUsable)) return;
         w.open("hyperlinks");
-        for (const auto& [cell, link] : sheet.getHyperlinks()) {
+        for (const auto& item : all) {
+            const auto& [cell, link] = item;
+            if (!isUsable(item)) continue;
             w.open("hyperlink").attr("ref", cell.toString());
             if (link.isInternal()) w.attr("location", link.url.substr(8));
             else w.attr("r:id", relations.add("hyperlink", text::replaceAll(link.url, " ", "%20"), true));
-            if (!link.tooltip.empty()) w.attr("tooltip", escapeText(link.tooltip));
+            if (!link.tooltip.empty()) w.attr("tooltip", escapeText(io::limited(link.tooltip, io::kMaxMessage)));
             w.close();
         }
         w.close();
@@ -911,13 +921,14 @@ private:
             w.close();
         }
         const PageMargins& m = sheet.getPageMargins();
+        const auto margin = [](double inches) { return inches > 0 ? std::min(inches, 48.99) : 0; };
         w.open("pageMargins")
-            .attr("left", m.left)
-            .attr("right", m.right)
-            .attr("top", m.top)
-            .attr("bottom", m.bottom)
-            .attr("header", m.header)
-            .attr("footer", m.footer)
+            .attr("left", margin(m.left))
+            .attr("right", margin(m.right))
+            .attr("top", margin(m.top))
+            .attr("bottom", margin(m.bottom))
+            .attr("header", margin(m.header))
+            .attr("footer", margin(m.footer))
             .close();
         if (p.paperSize > 0 || p.orientation != Orientation::Default || p.scale != 100 || p.fitToPage ||
             p.firstPageNumber >= 0) {
@@ -936,7 +947,7 @@ private:
             if (h.differentOddEven) w.attr("differentOddEven", true);
             if (h.differentFirst) w.attr("differentFirst", true);
             const auto write = [&](std::string_view name, const std::string& value) {
-                if (!value.empty()) w.element(name, escapeText(value));
+                if (!value.empty()) w.element(name, escapeText(io::limitedHeader(value)));
             };
             write("oddHeader", h.oddHeader);
             write("oddFooter", h.oddFooter);
@@ -987,7 +998,7 @@ private:
             w.open("xdr:pic").open("xdr:nvPicPr");
             w.open("xdr:cNvPr")
                 .attr("id", id)
-                .attr("name", d.name.empty() ? "Resim " + std::to_string(id - 1) : d.name);
+                .attr("name", d.name.empty() ? "Picture " + std::to_string(id - 1) : d.name);
             if (!d.description.empty()) w.attr("descr", d.description);
             w.close();
             w.open("xdr:cNvPicPr").open("a:picLocks").attr("noChangeAspect", true).close().close().close();
@@ -1021,7 +1032,7 @@ private:
             w.open("xdr:graphicFrame").attr("macro", "").open("xdr:nvGraphicFramePr");
             w.open("xdr:cNvPr")
                 .attr("id", id)
-                .attr("name", chart.name.empty() ? "Grafik " + std::to_string(id - 1) : chart.name)
+                .attr("name", chart.name.empty() ? "Chart " + std::to_string(id - 1) : chart.name)
                 .close();
             w.open("xdr:cNvGraphicFramePr").close().close();
             w.open("xdr:xfrm")

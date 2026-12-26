@@ -282,6 +282,7 @@ private:
     unsigned format(const std::string& code) {
         const int builtin = NumberFormat::builtinId(code);
         if (builtin >= 0) return static_cast<unsigned>(builtin);
+        if (text::utf16Length(code) > io::kMaxFormatCode) return 0;  // it cannot be cut: "General"
         return formats_.try_emplace(code, 164 + static_cast<unsigned>(formats_.size())).first->second;
     }
 
@@ -335,7 +336,8 @@ private:
             b.u16(static_cast<unsigned>(std::lround(f.size * 20)));
             b.u16((f.bold ? 1 : 0) | (f.italic ? 2 : 0) | (underline > 0 ? 4 : 0) | (f.strikethrough ? 8 : 0));
             b.u16(palette_.index(f.color, 0x7FFF)).u16(f.bold ? 700 : 400).u16(f.superscript ? 1 : f.subscript ? 2 : 0);
-            b.u8(underline >= 3 ? 0x21 + underline - 3 : underline).u8(0).u8(0).u8(0).string(f.name, 1);
+            b.u8(underline >= 3 ? 0x21 + underline - 3 : underline).u8(0).u8(0).u8(0);
+            b.string(io::limited(f.name, io::kMaxFontName), 1);
             fonts.push_back(std::move(b));
         }
 
@@ -649,7 +651,7 @@ private:
         const HeaderFooter& h = sheet.getHeaderFooter();
         const auto text = [&](unsigned id, const std::string& value) {
             Bytes b;
-            if (!value.empty()) b.string(value, 2);
+            if (!value.empty()) b.string(io::limitedHeader(value), 2);
             s.record(id, b);
         };
         text(kHeader, h.oddHeader);
@@ -897,7 +899,7 @@ private:
         static constexpr char kUrlId[] = "\xE0\xC9\xEA\x79\xF9\xBA\xCE\x11\x8C\x82\x00\xAA\x00\x4B\xA9\x0B";
         for (const auto& [cell, link] : sheet.getHyperlinks()) {
             const CellRange range(cell, cell);
-            if (!fits(range)) continue;
+            if (!fits(range) || text::utf16Length(link.url) > io::kMaxUrl) continue;
             Bytes b;
             putRange(b, range);
             b.raw({kLinkId, 16}).u32(2);
@@ -916,7 +918,7 @@ private:
                 Bytes tip;
                 tip.u16(kHyperlinkTip);
                 putRange(tip, range);
-                s.record(kHyperlinkTip, tip.raw(text::encode(link.tooltip, 1200)).u16(0));
+                s.record(kHyperlinkTip, tip.raw(text::encode(io::limited(link.tooltip, io::kMaxMessage), 1200)).u16(0));
             }
         }
     }
@@ -949,10 +951,14 @@ private:
                 (v.showErrorMessage ? 0x80000u : 0) | static_cast<std::uint32_t>(v.op) << 20;
             Bytes b;
             b.u32(flags);
-            for (const std::string* text : {&v.promptTitle, &v.errorTitle, &v.prompt, &v.error}) {
-                if (text->empty()) b.u16(1).u8(0).u8(0);
-                else b.string(*text, 2);
-            }
+            const auto message = [&](const std::string& text, std::size_t size) {
+                if (text.empty()) b.u16(1).u8(0).u8(0);
+                else b.string(io::limited(text, size), 2);
+            };
+            message(v.promptTitle, io::kMaxMessageTitle);
+            message(v.errorTitle, io::kMaxMessageTitle);
+            message(v.prompt, io::kMaxMessage);
+            message(v.error, io::kMaxMessage);
             b.u16(static_cast<unsigned>(first.tokens.size())).u16(0).raw(first.tokens);
             b.u16(static_cast<unsigned>(second.tokens.size())).u16(0).raw(second.tokens);
             records.push_back(b.raw(rangeList(ranges).str()));

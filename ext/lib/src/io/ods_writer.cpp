@@ -33,7 +33,10 @@ constexpr std::pair<std::string_view, std::string_view> kNamespaces[] = {
     {"xmlns:number", "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"},
     {"xmlns:svg", "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"},
     {"xmlns:config", "urn:oasis:names:tc:opendocument:xmlns:config:1.0"},
-    {"xmlns:of", "urn:oasis:names:tc:opendocument:xmlns:of:1.2"}, {"xmlns:ooo", "http://openoffice.org/2004/office"}};
+    {"xmlns:of", "urn:oasis:names:tc:opendocument:xmlns:of:1.2"}, {"xmlns:ooo", "http://openoffice.org/2004/office"},
+    // Attributes that OpenDocument has only had since version 1.3. Older versions of Excel do not open files of that
+    // version, so they are written the way LibreOffice extends version 1.2.
+    {"xmlns:loext", "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"}};
 
 xml::Writer& openRoot(xml::Writer& w, std::string_view name) {
     w.declaration();
@@ -43,6 +46,25 @@ xml::Writer& openRoot(xml::Writer& w, std::string_view name) {
 }
 
 std::string inches(double pixels) { return text::numberToText(text::roundDecimal(pixels / 96, 4)) + "in"; }
+
+/// The parts of a number format. Texts that follow each other have to be a single element.
+class FormatParts {
+public:
+    explicit FormatParts(xml::Writer& w) : w_(w) {}
+    void text(const std::string& s) { pending_ += s; }
+    xml::Writer& open(std::string_view element) {
+        flush();
+        return w_.open(element);
+    }
+    void flush() {
+        if (!pending_.empty()) w_.element("number:text", pending_);
+        pending_.clear();
+    }
+
+private:
+    xml::Writer& w_;
+    std::string pending_;
+};
 
 class OdsPackage {
 public:
@@ -145,9 +167,7 @@ private:
         for (const format::Token& t : s.tokens) elapsed |= t.type >= T::ElapsedHour;
         if (elapsed) w.attr("number:truncate-on-overflow", "false");
         if (s.color) w.open("style:text-properties").attr("fo:color", color(*s.color)).close();
-        const auto literal = [&](const std::string& text) {
-            if (!text.empty()) w.element("number:text", text);
-        };
+        FormatParts parts(w);
         if (std::all_of(s.tokens.begin(), s.tokens.end(),
                 [](const format::Token& t) { return t.type == T::Literal && t.text.empty(); }))
             w.open("number:text").close();  // nothing is displayed
@@ -156,13 +176,13 @@ private:
             for (std::size_t i = 0; i < s.tokens.size(); ++i) {
                 const format::Token& t = s.tokens[i];
                 const auto part = [&](std::string_view tag, bool isLong, bool textual = false) {
-                    w.open(tag);
+                    parts.open(tag);
                     if (isLong) w.attr("number:style", "long");
                     if (textual) w.attr("number:textual", "true");
                     w.close();
                 };
                 switch (t.type) {
-                    case T::Literal: literal(t.text); break;
+                    case T::Literal: parts.text(t.text); break;
                     case T::Year: part("number:year", t.count > 2); break;
                     case T::Month: part("number:month", t.count == 2 || t.count == 4, t.count > 2); break;
                     case T::Day:
@@ -175,29 +195,30 @@ private:
                     case T::ElapsedMinute: part("number:minutes", t.count > 1); break;
                     case T::Second:
                     case T::ElapsedSecond:
-                        w.open("number:seconds");
+                        parts.open("number:seconds");
                         if (t.count > 1) w.attr("number:style", "long");
                         if (i + 1 < s.tokens.size() && s.tokens[i + 1].type == T::Fraction)
                             w.attr("number:decimal-places", s.tokens[i + 1].count);
                         w.close();
                         break;
-                    case T::AmPm: w.open("number:am-pm").close(); break;
+                    case T::AmPm: parts.open("number:am-pm").close(); break;
                     default: break;
                 }
             }
         } else if (s.kind == Kind::Text) {
             for (const format::Token& t : s.tokens) {
-                if (t.type == T::TextPlaceholder) w.open("number:text-content").close();
-                else literal(t.text);
+                if (t.type == T::TextPlaceholder) parts.open("number:text-content").close();
+                else parts.text(t.text);
             }
         } else if (s.kind == Kind::Literal || s.kind == Kind::General) {
             for (const format::Token& t : s.tokens) {
-                if (t.type == T::General) w.open("number:number").attr("number:min-integer-digits", 1).close();
-                else literal(t.text);
+                if (t.type == T::General) parts.open("number:number").attr("number:min-integer-digits", 1).close();
+                else parts.text(t.text);
             }
         } else {
-            digits(s, literal);
+            digits(s, parts);
         }
+        parts.flush();
         for (const auto& [condition, target] : maps)
             w.open("style:map").attr("style:condition", condition).attr("style:apply-style-name", target).close();
         w.close();
@@ -209,19 +230,18 @@ private:
         });
     }
 
-    template <class Literal>
-    void digits(const format::Section& s, const Literal& literal) {
+    void digits(const format::Section& s, FormatParts& out) {
         using format::T;
         xml::Writer& w = styles_;
         const std::vector<format::Token>& tokens = s.tokens;
         const auto isDigit = [&](std::size_t i) { return format::isDigitToken(tokens[i].type); };
         std::size_t first = 0;
         while (!isDigit(first) && tokens[first].type != T::Point) ++first;
-        for (std::size_t i = 0; i < first; ++i) literal(tokens[i].text);
+        for (std::size_t i = 0; i < first; ++i) out.text(tokens[i].text);
         std::size_t end = first;  // the token after the number
         if (s.kind == format::Kind::Fraction) {
             const format::FractionParts parts = format::fractionParts(s);
-            w.open("number:fraction");
+            out.open("number:fraction");
             if (parts.hasInteger) {
                 int whole = 0;
                 for (std::size_t i = first; i < parts.numerator; ++i) whole += tokens[i].type == T::Zero;
@@ -231,7 +251,7 @@ private:
             if (parts.fixed.empty()) w.attr("number:min-denominator-digits", std::max(parts.slots, 1));
             else w.attr("number:denominator-value", parts.fixed);
             w.close();
-            literal(parts.rest);
+            out.text(parts.rest);
             end = parts.end;
         } else {
             // Digits before the point and after it; zeros are always displayed.
@@ -256,15 +276,15 @@ private:
                 }
             }
             const bool scientific = s.kind == format::Kind::Scientific;
-            w.open(scientific ? "number:scientific-number" : "number:number")
+            out.open(scientific ? "number:scientific-number" : "number:number")
                 .attr("number:decimal-places", places)
                 .attr("number:min-integer-digits", whole);
             if (required < places)
-                w.attr("number:min-decimal-places", required).attr("number:decimal-replacement", blank ? " " : "");
+                w.attr("loext:min-decimal-places", required).attr("number:decimal-replacement", blank ? " " : "");
             if (scientific) {
                 w.attr("number:min-exponent-digits", exponent);
-                if (integer > std::max(whole, 1)) w.attr("number:exponent-interval", integer);
-                if (tokens[exponentAt].text.back() == '-') w.attr("number:forced-exponent-sign", "false");
+                if (integer > std::max(whole, 1)) w.attr("loext:exponent-interval", integer);
+                if (tokens[exponentAt].text.back() == '-') w.attr("loext:forced-exponent-sign", "false");
             } else {
                 if (s.grouping) w.attr("number:grouping", "true");
                 if (s.thousandScale > 0) w.attr("number:display-factor", std::pow(1000.0, s.thousandScale));
@@ -277,7 +297,7 @@ private:
             }
             w.close();
         }
-        for (std::size_t i = end; i < tokens.size(); ++i) literal(tokens[i].text);
+        for (std::size_t i = end; i < tokens.size(); ++i) out.text(tokens[i].text);
     }
 
     // --- Cell, row and column styles ------
@@ -493,11 +513,13 @@ private:
             const auto& [pixels, visible, style] = description;
             const double width = pixels;
             const std::string name = shared("co", "table-column", [&](xml::Writer& p) {
-                p.open("style:table-column-properties").attr("style:column-width", inches(width)).close();
+                p.open("style:table-column-properties");
+                if (width > 0) p.attr("style:column-width", inches(width));
+                p.close();
             });
             w.open("table:table-column").attr("table:style-name", name);
             if (end - c > 1) w.attr("table:number-columns-repeated", end - c);
-            if (!visible) w.attr("table:visibility", "collapse");
+            if (!visible || width <= 0) w.attr("table:visibility", "collapse");  // a width of 0 is not allowed
             w.attr("table:default-cell-style-name", cellStyle(style)).close();
             c = end;
         }
@@ -510,13 +532,12 @@ private:
         const bool custom = d && d->height >= 0;
         const double points = custom ? d->height : io::defaultRowPoints(sheet);
         const std::string name = shared("ro", "table-row", [&](xml::Writer& p) {
-            p.open("style:table-row-properties")
-                .attr("style:row-height", text::numberToText(points) + "pt")
-                .attr("style:use-optimal-row-height", custom ? "false" : "true")
-                .close();
+            p.open("style:table-row-properties");
+            if (points > 0) p.attr("style:row-height", text::numberToText(points) + "pt");
+            p.attr("style:use-optimal-row-height", custom ? "false" : "true").close();
         });
         w.open("table:table-row").attr("table:style-name", name);
-        if (d && !d->visible) w.attr("table:visibility", "collapse");
+        if ((d && !d->visible) || points <= 0) w.attr("table:visibility", "collapse");
 
         // Columns that need an element of their own, and the edges of merges. All cells between two edges are
         // the same, so the 16,384 columns are not visited one by one.

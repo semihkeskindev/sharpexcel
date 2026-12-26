@@ -152,6 +152,11 @@ final class RoundTripTest extends TestCase
         self::assertSame(['containsText', 'containsText', 'a'], [$read->getConditionType(), $read->getOperatorType(), $read->getText()]);
         $sheet->getStyle('A2:A5')->setConditionalStyles([$rule(PHPExcel_Style_Conditional::CONDITION_CONTAINSTEXT, PHPExcel_Style_Conditional::OPERATOR_BEGINSWITH, '"b"')]);
         self::assertCount(1, self::reread($sheet->getParent())['Excel2007']->getConditionalStyles('A2'));
+        // PHPExcel also accepts these combinations: a text operator for the value of a cell, and an operator for an expression.
+        $sheet->getStyle('A2:A5')->setConditionalStyles([$rule(PHPExcel_Style_Conditional::CONDITION_CELLIS, PHPExcel_Style_Conditional::OPERATOR_ENDSWITH, '"b"'), $rule(PHPExcel_Style_Conditional::CONDITION_EXPRESSION, PHPExcel_Style_Conditional::OPERATOR_BEGINSWITH, '$A2=1')]);
+        self::assertSame([['containsText', 'endsWith', 'b'], ['expression', '', null]], array_map(static function (PHPExcel_Style_Conditional $rule) {
+            return [$rule->getConditionType(), $rule->getOperatorType(), $rule->getText()];
+        }, self::reread($sheet->getParent())['Excel2007']->getConditionalStyles('A2')));
     }
 
     public function testCharts(): void

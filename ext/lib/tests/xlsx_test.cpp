@@ -491,6 +491,55 @@ TEST(xlsx_of_other_programs) {
         ReaderException);
 }
 
+TEST(xlsx_strict_variant) {
+    // What is written back unchanged from a "Strict Open XML Spreadsheet" has to suit an ordinary file.
+    Workbook wb;
+    wb.getActiveSheet().setCellValue("A1", 1);
+    const std::string file = "xl/theme/theme1.xml";
+    const Package plain(wb);
+    const auto theme = [&](const std::string& from, const std::string& to) {
+        const auto book = Package(plain).replace(file, from, to).load();
+        return Package(*book).part(file);
+    };
+    const std::string main = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"SharpExcel\"";
+    const auto strict = [&](const std::string& attributes) {
+        return theme(main, "xmlns:a=\"http://purl.oclc.org/ooxml/drawingml/main\" name=\"Mine\" " + attributes);
+    };
+    const auto start = [](const std::string& xml) {
+        const std::size_t at = xml.find("<a:theme ");
+        return xml.substr(at, xml.find('>', at) - at + 1);
+    };
+    EQUAL(start(strict("a=\"50%\" b=\"-12.5%\" c=\"x%\" d=\"%\" e=\"1e9%\"")),
+        "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Mine\" a=\"50000\" b=\"-12500\" c=\"x%\" d=\"%\" e=\"1e9%\">");
+    // An ordinary theme stays exactly as it is.
+    CHECK(theme(main, main + " a=\"50%\"").find("a=\"50%\"") != std::string::npos);
+    // Pictures of a theme are not kept, so neither is the theme itself; its colors are.
+    for (const std::string reference : {"r:embed", "r:link", "r:id"}) {
+        const std::string blue = "<a:accent1><a:srgbClr val=\"4F81BD\"/>";
+        const auto book = Package(plain)
+                              .replace(file, main, main + " xmlns:r=\"x\" " + reference + "=\"rId1\"")
+                              .replace(file, blue, "<a:accent1><a:srgbClr val=\"123456\"/>")
+                              .load();
+        const std::string written = Package(*book).part(file);
+        CHECK(written.find(reference) == std::string::npos && written.find("123456") != std::string::npos);
+    }
+}
+
+TEST(xlsx_names_of_pictures_and_charts) {
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.fromArray({{"x", 1}, {"y", 2}});
+    Drawing picture;
+    picture.data = "\x89PNG";
+    s.addDrawing(picture);
+    Chart chart;
+    chart.series.emplace_back();
+    chart.series.back().values = "Sheet1!$B$1:$B$2";
+    s.addChart(chart);
+    const std::string xml = Package(wb).part("xl/drawings/drawing1.xml");
+    CHECK(xml.find("name=\"Picture 1\"") != std::string::npos && xml.find("name=\"Chart 2\"") != std::string::npos);
+}
+
 TEST(xlsx_text_limits) {
     Workbook wb;
     Worksheet& s = wb.getActiveSheet();

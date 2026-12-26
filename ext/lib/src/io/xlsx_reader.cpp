@@ -447,8 +447,34 @@ bool isPlainXml(std::string_view xml) {
         text::lower(head.substr(encoding, 20)).find("utf-8") != std::string::npos;
 }
 
+/// Parts of a "Strict" file that are written back go into an ordinary file, which has other namespaces and
+/// percentages such as "50000" instead of "50%".
+std::string toTransitional(std::string xml) {
+    const std::string strict = kStrict;
+    if (xml.find(strict) == std::string::npos) return xml;
+    xml = text::replaceAll(std::move(xml), strict + "spreadsheetml/main", kMain);
+    xml = text::replaceAll(std::move(xml), strict + "drawingml/main", kDrawingMain);
+    xml = text::replaceAll(std::move(xml), strict + "officeDocument/relationships", kRelationships);
+    std::string out;
+    std::size_t done = 0;
+    for (std::size_t end = xml.find("%\""); end != std::string::npos; end = xml.find("%\"", end + 2)) {
+        const std::size_t start = xml.rfind('"', end) + 1;
+        const auto percent = text::parseNumber(std::string_view(xml).substr(start, end - start));
+        if (!percent || std::abs(*percent) > 1e6) continue;
+        out.append(xml, done, start - done).append(std::to_string(std::lround(*percent * 1000)));
+        done = end + 1;
+    }
+    return out.append(xml, done);
+}
+
+/// Pictures in the background of a theme are not kept, so what refers to them cannot be written back either.
+bool refersToOtherParts(const std::string& xml) {
+    return xml.find("r:embed=") != std::string::npos || xml.find("r:link=") != std::string::npos ||
+        xml.find("r:id=") != std::string::npos;
+}
+
 void readTheme(const std::string& xml, Theme& theme) {
-    if (isPlainXml(xml)) theme.xml = xml;
+    if (isPlainXml(xml) && !refersToOtherParts(xml)) theme.xml = toTransitional(xml);
     xml::Reader r(xml);
     for (Event event = r.next(); event != Event::Eof; event = r.next()) {
         if (event != Event::Start || r.name() != "clrScheme") continue;
@@ -1290,10 +1316,10 @@ std::unique_ptr<Workbook> XlsxReader::loadFromMemory(std::string_view data) {
     for (const std::string& path : book.externalLinks) {
         if (path.empty() || !archive.contains(path)) break;
         detail::ExternalLink link;
-        link.xml = archive.read(path);
+        link.xml = toTransitional(archive.read(path));
         const std::size_t slash = path.rfind('/');
         const std::string relations = path.substr(0, slash + 1) + "_rels/" + path.substr(slash + 1) + ".rels";
-        if (archive.contains(relations)) link.relations = archive.read(relations);
+        if (archive.contains(relations)) link.relations = toTransitional(archive.read(relations));
         if (!isPlainXml(link.xml) || (!link.relations.empty() && !isPlainXml(link.relations))) break;
         detail::Access::externalLinks(*workbook).push_back(std::move(link));
     }

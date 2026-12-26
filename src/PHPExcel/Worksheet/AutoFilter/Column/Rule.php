@@ -153,10 +153,11 @@ class PHPExcel_Worksheet_AutoFilter_Column_Rule
 
     public function setOperator($pOperator = self::AUTOFILTER_COLUMN_RULE_EQUAL)
     {
-        if (!in_array($pOperator, self::OPERATORS, true)) {
+        $operator = $pOperator ?: self::AUTOFILTER_COLUMN_RULE_EQUAL;
+        if (!in_array($operator, self::OPERATORS, true)) {
             throw new PHPExcel_Exception('Invalid operator for column AutoFilter Rule.');
         }
-        $this->operator = $pOperator;
+        $this->operator = $operator;
 
         return $this;
     }

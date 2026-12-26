@@ -397,6 +397,68 @@ TEST(dates_1904) {
     }
 }
 
+TEST(texts_beyond_the_limits_of_excel) {
+    // Excel reports a file as damaged if one of these texts is longer than its own dialogs allow.
+    const std::string face = "\xF0\x9F\x98\x80";  // one character that counts twice
+    const auto times = [](int n, const std::string& s) {
+        std::string out;
+        while (n-- > 0) out += s;
+        return out;
+    };
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    s.setCellValue("A1", 5).setCellValue("A2", 5).setCellValue("A3", 5);
+    s.getStyle("A1").getFont().setName("a" + times(20, face));
+    s.getStyle("A2").getNumberFormat().setFormatCode("\"" + times(253, "x") + "\"");
+    s.getStyle("A3").getNumberFormat().setFormatCode("\"" + times(254, "x") + "\"");
+    DataValidation validation = DataValidation::whole(1, 9);
+    validation.errorTitle = times(40, "a");
+    validation.error = times(300, "b");
+    validation.promptTitle = times(40, "ö");
+    validation.prompt = times(300, "ş");
+    s.addDataValidation("A1", validation);
+    s.setHyperlink("A1", {"https://example.com/" + times(2059, "x"), ""});
+    s.setHyperlink("A2", {"https://example.com/" + times(2060, "x"), ""});
+    s.setHyperlink("A3", {"https://example.com/", times(300, "t")});
+    HeaderFooter& h = s.getHeaderFooter();
+    h.oddHeader = times(253, "h") + "&P";
+    h.oddFooter = times(250, "f") + "&\"Arial,Bold\"text";
+    PageMargins& m = s.getPageMargins();
+    m.left = std::nan("");
+    m.right = 100;
+    m.top = -1;
+    for (const FileFormat format : {FileFormat::Xlsx, FileFormat::Xls}) {
+        const auto back = reload(wb, format);
+        const Worksheet& r = back->getSheet(0);
+        EQUAL(r.findCell("A1")->getStyle().font.name, "a" + times(15, face));
+        EQUAL(r.findCell("A2")->getStyle().numberFormat, "\"" + times(253, "x") + "\"");
+        EQUAL(r.findCell("A3")->getStyle().numberFormat, "General");
+        const DataValidation& v = r.getDataValidations().at(0).second;
+        CHECK(v.errorTitle == times(32, "a") && v.error == times(255, "b"));
+        CHECK(v.promptTitle == times(32, "ö") && v.prompt == times(255, "ş"));
+        EQUAL(r.getHyperlinks().size(), 2);
+        EQUAL(r.getHyperlinks().at(CellAddress::parse("A3")).tooltip, times(255, "t"));
+        EQUAL(r.getHeaderFooter().oddHeader, times(253, "h") + "&P");
+        EQUAL(r.getHeaderFooter().oddFooter, times(250, "f"));
+    }
+    h.oddHeader = times(254, "h") + "&P";
+    h.oddFooter = "&\"Arial\"&&" + times(300, "f");
+    s.addConditionalRule("A1", ConditionalRule::expression("A1>1", {}));
+    DifferentialStyle style;
+    style.numberFormat = "\"" + times(254, "x") + "\"";
+    s.addConditionalRule("A2", ConditionalRule::expression("A2>1", style));
+    const auto xlsx = reload(wb, FileFormat::Xlsx);
+    const Worksheet& r = xlsx->getSheet(0);
+    EQUAL(r.getHeaderFooter().oddHeader, times(254, "h"));
+    EQUAL(r.getHeaderFooter().oddFooter, "&\"Arial\"&&" + times(245, "f"));
+    CHECK(r.getPageMargins().left == 0 && r.getPageMargins().right == 48.99 && r.getPageMargins().top == 0);
+    CHECK(!r.getConditionalFormats().at(1).rules.at(0).style.numberFormat);
+    // A sheet whose only link is not written
+    Workbook link;
+    link.getActiveSheet().setHyperlink("A1", {"https://example.com/" + times(2060, "x"), ""});
+    CHECK(reload(link, FileFormat::Xlsx)->getSheet(0).getHyperlinks().empty());
+}
+
 TEST(xls_limits) {
     Workbook wb;
     wb.getActiveSheet().setCellValue("IW1", 1);

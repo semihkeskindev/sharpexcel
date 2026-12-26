@@ -71,10 +71,10 @@ std::string colorTag(const Color& color) {
     return "";
 }
 
-std::string quoteLiteral(const std::string& s) {
-    if (s.empty()) return "";
+/// Text in a number format; in quotes unless it consists of characters without a meaning of their own.
+std::string quoteLiteral(const std::string& s, std::string_view plain = " -+():") {
+    if (s.find_first_not_of(plain) == std::string::npos) return s;
     if (s == "." || s == ",") return "\\" + s;
-    if (s.size() == 1 && std::string_view(" -+/():%").find(s[0]) != std::string_view::npos) return s;
     return "\"" + text::replaceAll(s, "\"", "\"\\\"\"") + "\"";
 }
 
@@ -193,6 +193,8 @@ private:
         NumberStyle out;
         std::string color;
         bool elapsedUsed = false, nothing = false;
+        const bool isDate = kind == "date-style" || kind == "time-style", isPercentage = kind == "percentage-style";
+        bool percentSign = false;
         const int depth = r.depth();
         while (r.nextChild(depth)) {
             const std::string tag(r.name());
@@ -220,11 +222,13 @@ private:
             };
             if (tag == "text" || tag == "currency-symbol") {
                 const std::string literal = r.readText();
-                const bool separator =
-                    (kind == "date-style" || kind == "time-style") && (literal == "." || literal == ",");
-                if (separator) out.code += literal;
-                else if (literal == "%" && kind != "percentage-style") out.code += "\"%\"";
-                else out.code += quoteLiteral(literal);
+                const std::size_t sign = isPercentage && !percentSign ? literal.find('%') : std::string::npos;
+                if (sign != std::string::npos) {  // often " %"; only this one multiplies by 100
+                    percentSign = true;
+                    out.code += quoteLiteral(literal.substr(0, sign)) + "%" + quoteLiteral(literal.substr(sign + 1));
+                } else {
+                    out.code += isDate ? quoteLiteral(literal, " -+():/.,") : quoteLiteral(literal);
+                }
                 nothing |= literal.empty();
                 continue;
             }
@@ -233,7 +237,7 @@ private:
             } else if (tag == "number") {
                 if (!r.hasAttr("number:decimal-places") && !r.hasAttr("number:grouping") &&
                     r.intAttr("number:min-integer-digits", 1) <= 1) {
-                    out.code += "General";
+                    out.code += isPercentage ? "0" : "General";
                 } else {
                     const std::string decimals = digits("");
                     std::string scale;
@@ -302,7 +306,7 @@ private:
             }
             r.skip();
         }
-        if (kind == "percentage-style" && out.code.find('%') == std::string::npos) out.code += "%";
+        if (isPercentage && !percentSign) out.code += "%";
         if (locale && !text::startsWith(locale->code, "en") && kind == "date-style")
             out.code.insert(0, "[$-" + text::hex(locale->lcid, locale->lcid < 0x1000 ? 3 : 4) + "]");
         out.nothing = out.code.empty() && nothing;
@@ -336,7 +340,7 @@ private:
         }
         code += it->second.code;
         if (code.empty() && it->second.nothing) return "\"\"";
-        return code == "General%" ? "0%" : io::usableFormat(std::move(code));
+        return io::usableFormat(std::move(code));
     }
 
     std::map<std::string, std::string> inherited(

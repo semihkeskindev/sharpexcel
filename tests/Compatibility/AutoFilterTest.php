@@ -103,6 +103,9 @@ final class AutoFilterTest extends TestCase
         self::assertSame([], $column->clearRules()->getRules());
         $second->setValue(['year' => 2020, 'month' => 5, 'colour' => 'red']);
         self::assertLike([['year' => 2020, 'month' => 5], 'month'], [$second->getValue(), $second->getGrouping()]);
+        foreach ([null, '', false] as $empty) {
+            self::assertSame('equal', $second->setOperator('greaterThan')->setRule($empty, 'x')->getOperator());
+        }
         foreach ([['setRuleType', 'unknown', 'Invalid rule type for column AutoFilter Rule.'], ['setOperator', 'about', 'Invalid operator for column AutoFilter Rule.'], ['setValue', ['colour' => 'red'], 'Invalid rule value for column AutoFilter Rule.'], ['setGrouping', 'century', 'Invalid rule type for column AutoFilter Rule.']] as [$method, $value, $message]) {
             self::assertThrows(PHPExcel_Exception::class, static function () use ($second, $method, $value) {
                 $second->$method($value);

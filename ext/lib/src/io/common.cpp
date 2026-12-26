@@ -53,6 +53,31 @@ std::string usableFormat(std::string code) { return code.empty() || code.size() 
 
 std::string usableFontName(std::string name) { return name.size() > 255 ? "Calibri" : name; }
 
+std::string limited(const std::string& text, std::size_t size) {
+    if (text.size() <= size) return text;
+    std::size_t end = 0;
+    for (std::size_t units = 0; end < text.size();) {
+        std::size_t next = end;
+        units += text::decodeUtf8(text, next) >= 0x10000 ? 2u : 1u;
+        if (units > size) break;
+        end = next;
+    }
+    return text.substr(0, end);
+}
+
+std::string limitedHeader(const std::string& text) {
+    std::string out = limited(text, kMaxHeader);
+    if (out.size() == text.size()) return out;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (out[i] != '&') continue;
+        const bool quoted = i + 1 < out.size() && out[i + 1] == '"';
+        const std::size_t end = quoted ? out.find('"', i + 2) : i + 1;
+        if (end >= out.size()) out.resize(i);
+        else i = end;
+    }
+    return out;
+}
+
 std::string imageExtension(std::string_view data, std::string_view path) {
     const auto starts = [&](std::string_view magic) { return text::startsWith(data, magic); };
     if (starts("\x89PNG")) return "png";

@@ -59,13 +59,14 @@ class PHPExcel_Style_Conditional implements PHPExcel_IComparable
             'text' => (string) $this->text,
             'style' => $this->style->export(),
         ] + $this->extra;
-        if ($this->conditionType === self::CONDITION_CONTAINSTEXT) {
+        $comparesCell = $this->conditionType === self::CONDITION_CELLIS;
+        if ($this->conditionType === self::CONDITION_CONTAINSTEXT || ($comparesCell && isset(self::TEXT_RULES[$this->operatorType]))) {
             $rule['type'] = self::TEXT_RULES[$this->operatorType] ?? 'containsText';
             if ($rule['text'] === '' && $rule['formulas']) {
                 $rule['text'] = trim($rule['formulas'][0], '"');
             }
             $rule['formulas'] = [];
-        } elseif ($this->operatorType !== self::OPERATOR_NONE) {
+        } elseif ($comparesCell && $this->operatorType !== self::OPERATOR_NONE) {
             $rule['operator'] = $this->operatorType;
         }
 

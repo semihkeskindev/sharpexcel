@@ -71,6 +71,28 @@ TEST(ods_number_formats) {
     }
 }
 
+TEST(ods_follows_the_schema) {
+    // Rules of OpenDocument that LibreOffice itself does not insist on
+    Workbook wb;
+    Worksheet& s = wb.getActiveSheet();
+    std::uint32_t row = 0;
+    for (const char* code : {"0 %", "\"a\"\\b0\\c\"d\"\\e", "dd. mm. yyyy", "hh:mm:ss.00\" h\"\\!", "\"x\"\\y@\\z\"!\"",
+             "0.0#", "##0.0E-0"})
+        s.getStyle(1, ++row).getNumberFormat().setFormatCode(code);
+    s.getColumnDimension("B").setWidth(0);
+    s.getRowDimension(3).setRowHeight(0);
+    const std::string file = IOFactory::createWriter(wb, "Ods")->saveToMemory();
+    const std::string xml = zip::ZipReader(file).read("content.xml");
+    for (const char* wrong : {"</number:text><number:text>", "\"0in\"", "\"0pt\"", "number:min-decimal-places",
+             "number:exponent-interval", "number:forced-exponent-sign"})
+        check::equal(__FILE__, __LINE__, wrong, xml.find(wrong) == std::string::npos, true);
+    const auto back = OdsReader().loadFromMemory(file);
+    const Worksheet& r = back->getSheet(0);
+    EQUAL(r.findCell("A1")->getStyle().numberFormat, "0 %");
+    EQUAL(r.findCell("A3")->getStyle().numberFormat, "dd. mm. yyyy");
+    CHECK(!r.getColumnDimensions().at(2).visible && !r.getRowDimensions().at(3).visible);
+}
+
 TEST(ods_number_formats_of_other_programs) {
     const auto code = [](const std::string& styles) {
         return load(
@@ -101,9 +123,16 @@ TEST(ods_number_formats_of_other_programs) {
     EQUAL(
         number(
             "<number:number number:min-integer-digits=\"2\"><number:embedded-text number:position=\"1\">/</number:embedded-text><number:other/></number:number>"),
-        "0/0");
+        "0\"/\"0");
     EQUAL(number(""), "General");
-    EQUAL(code("<number:percentage-style style:name=\"N1\"><number:number/></number:percentage-style>"), "0%");
+    const auto percentage = [&](const std::string& content) {
+        return code("<number:percentage-style style:name=\"N1\">" + content + "</number:percentage-style>");
+    };
+    EQUAL(percentage("<number:number/>"), "0%");
+    EQUAL(percentage("<number:number/><number:text> %</number:text>"), "0 %");
+    EQUAL(
+        percentage("<number:text>%</number:text><number:number/><number:text>of 100%</number:text>"), "%0\"of 100%\"");
+    EQUAL(number("<number:number/><number:text>%</number:text>"), "General\"%\"");
     EQUAL(
         code(
             "<number:currency-style style:name=\"N1\"><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\" number:grouping=\"true\"/><number:currency-symbol>zł</number:currency-symbol></number:currency-style>"),
@@ -112,6 +141,10 @@ TEST(ods_number_formats_of_other_programs) {
         code(
             "<number:date-style style:name=\"N1\" number:language=\"de\" number:country=\"DE\"><number:day number:style=\"long\"/><number:text>.</number:text><number:month number:textual=\"true\"/></number:date-style>"),
         "[$-407]dd.mmm");
+    EQUAL(
+        code(
+            "<number:date-style style:name=\"N1\"><number:day/><number:text>. </number:text><number:month/><number:text>. at </number:text><number:year/></number:date-style>"),
+        "d. m\". at \"yy");
     // Conditions beyond those of Excel, and parts that are missing
     EQUAL(
         code(

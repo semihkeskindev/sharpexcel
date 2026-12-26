@@ -18,6 +18,8 @@ inline constexpr char kRelationships[] = "http://schemas.openxmlformats.org/offi
 inline constexpr char kPackageRelationships[] = "http://schemas.openxmlformats.org/package/2006/relationships";
 inline constexpr char kDrawing[] = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
 inline constexpr char kDrawingMain[] = "http://schemas.openxmlformats.org/drawingml/2006/main";
+/// The files that Excel saves as "Strict Open XML Spreadsheet" have namespaces of their own.
+inline constexpr char kStrict[] = "http://purl.oclc.org/ooxml/";
 inline constexpr char kChart[] = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 
 /// Enumeration value = position in the array.

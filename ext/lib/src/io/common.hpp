@@ -1,4 +1,4 @@
-// Helpers shared by the readers.
+// Helpers shared by the readers and writers.
 #pragma once
 
 #include <map>
@@ -30,6 +30,18 @@ private:
 /// limits (255 and 31 characters) are not used, so that they cannot inflate memory.
 std::string usableFormat(std::string code);
 std::string usableFontName(std::string name);
+
+/// Excel reports a file as damaged if some texts in it are longer than its own dialogs allow.
+inline constexpr std::size_t kMaxFontName = 31;
+inline constexpr std::size_t kMaxFormatCode = 255;
+inline constexpr std::size_t kMaxMessageTitle = 32;  ///< of data validation
+inline constexpr std::size_t kMaxMessage = 255;      ///< of data validation, and the tooltip of a link
+inline constexpr std::size_t kMaxHeader = 255;
+inline constexpr std::size_t kMaxUrl = 2079;
+/// At most `size` characters from the beginning, counted like Excel does (UTF-16 units).
+std::string limited(const std::string& text, std::size_t size);
+/// The same for a header or footer, without leaving half of a code such as &"Arial,Bold" at the end.
+std::string limitedHeader(const std::string& text);
 
 /// The type of a picture is detected from its bytes. The extension in the file is not trusted: it ends up in
 /// the data: address of HTML output and in part names inside xlsx.
