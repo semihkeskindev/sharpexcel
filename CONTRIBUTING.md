@@ -80,11 +80,10 @@ make test
 
 1. Create a branch and keep the change about one thing.
 2. Run `make format` and `make test`.
-3. Add a line to [CHANGELOG.md](CHANGELOG.md) if users will notice the change.
-4. Open a pull request that says what changes and why. GitHub tests it with every supported version of PHP on Linux, macOS and ARM, and the engine on Windows.
+3. Open a pull request that says what changes and why, and what users will notice. GitHub tests it with every supported version of PHP on Linux, macOS and ARM, and the engine on Windows.
 
 By contributing you agree that your work is published under the [MIT license](LICENSE).
 
 ## Releasing a version
 
-For maintainers. The version number is in three places, and a test checks that they are the same: `ext/lib/CMakeLists.txt`, `ext/php_sharpexcel.h` and `ext/composer.json`. Move the entries under "Unreleased" in the changelog to the new version, commit, and create a release named `v1.2.3` on GitHub.
+For maintainers. The version number is in three places, and a test checks that they are the same: `ext/lib/CMakeLists.txt`, `ext/php_sharpexcel.h` and `ext/composer.json`. Change it there, commit, and create a release named `v1.2.3` on GitHub, from where Packagist takes it over. Its description says what has changed for users; there is no other change log.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Follows the installation steps of the README in an empty project; install.yml runs it on several systems.
-# The package comes from this checkout instead of from GitHub. The arguments are put in front of the command
+# The package comes from this checkout instead of from Packagist. The arguments are put in front of the command
 # that installs the extension: "try-install.sh sudo".
 set -eux
 

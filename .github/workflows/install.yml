@@ -86,9 +86,10 @@ jobs:
           printf '{"github-oauth": {"github.com": "%s"}}' "$GITHUB_TOKEN" > auth.json
           printf 'auth.json\nvendor\n' > .dockerignore
           sed -n '/^```dockerfile$/,/^```$/p' ../README.md | sed '1d;$d' > Dockerfile
-          # The commands of the README; they take the package from the main branch on GitHub.
-          sed -n '/^docker run .* composer:2 /p' ../README.md > steps.sh
-          test "$(wc -l < steps.sh)" = 2
+          # The command of the README, but with the package from the main branch instead of the latest release.
+          docker run --rm -v "$PWD:/app" composer:2 composer config repositories.sharpexcel vcs "https://github.com/$GITHUB_REPOSITORY"
+          sed -n '/^docker run .* composer:2 /s/$/:dev-main/p' ../README.md > steps.sh
+          test "$(wc -l < steps.sh)" = 1
           sh -eux steps.sh
           docker build -t my-app .
           docker run --rm my-app php -m | grep sharpexcel

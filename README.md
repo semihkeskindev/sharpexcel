@@ -55,9 +55,8 @@ If you have several versions of PHP, install the development package of the one 
 **2. Add the package to your project**
 
 ```sh
-composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
 composer remove phpoffice/phpexcel      # only if it is installed
-composer require semihkeskindev/sharpexcel:dev-main
+composer require semihkeskindev/sharpexcel
 ```
 
 **3. Build the extension and turn it on**
@@ -91,9 +90,8 @@ Use the PHP of Homebrew: `php --version` has to show the version you have just i
 **2. Add the package to your project**
 
 ```sh
-composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
 composer remove phpoffice/phpexcel      # only if it is installed
-composer require semihkeskindev/sharpexcel:dev-main
+composer require semihkeskindev/sharpexcel
 ```
 
 **3. Build the extension and turn it on** (without `sudo`; the directories of Homebrew belong to you)
@@ -137,8 +135,7 @@ Keep your project in the Linux file system (such as `~/my-project`; in Explorer 
 **2. Add the package to your project.** Run this in the project directory (in a terminal or in PowerShell):
 
 ```sh
-docker run --rm -v "${PWD}:/app" composer:2 composer config repositories.sharpexcel vcs https://github.com/semihkeskindev/sharpexcel
-docker run --rm -v "${PWD}:/app" composer:2 composer require semihkeskindev/sharpexcel:dev-main
+docker run --rm -v "${PWD}:/app" composer:2 composer require semihkeskindev/sharpexcel
 ```
 
 **3. Build the extension into your image.** With this `Dockerfile`, and `vendor` in a file named `.dockerignore`:
